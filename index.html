@@ -215,7 +215,6 @@
     <select id="buildType">
       <option value="baldr">Baldr Ratio (100:80:72:72)</option>
       <option value="hank">Hank Ratio (100:80:80:28)</option>
-      <option value="preferred">Preferred List</option>
     </select>
     <select id="horizon">
       <option value="7">7d Forecast</option>
@@ -240,7 +239,7 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'tp4_web_cfg_v45';
+  const CFG_KEY = 'tp4_web_cfg_v46';
   const DB_NAME = 'TornPlannerDB_v4';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -279,7 +278,6 @@
     return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
   };
 
-  // Formats Unix timestamp (seconds) as 18Nov26
   function fmtDate(ts) {
     if (!ts) return '—';
     const d = new Date(Number(ts) * 1000);
@@ -289,7 +287,6 @@
     return `${dd}${mon}${yy}`;
   }
 
-  // Parses 18Nov26 or YYYY-MM-DD into YYYYMMDD key
   function parseFlexibleDateToKey(str) {
     if (!str) return null;
     const trimmed = str.trim();
@@ -365,24 +362,13 @@
     page: 'overview',
     stopRequested: false,
     user: null,
+    factionPerks: [],
     logs: [],
-    gymFilter: 'everyday', // 'everyday' | 'missed_gains' | 'on_target'
-    gymPreset: 'last7d',   // 'last7d' | 'last14d' | 'last30d' | 'all' | 'custom'
+    gymFilter: 'everyday',
+    gymPreset: 'last7d',
     gymStartStr: '',
     gymEndStr: '',
-    statFocus: 'auto',     // 'auto' | 'Strength' | 'Defense' | 'Speed' | 'Dexterity'
-    steadfast: { Strength: 6, Defense: 6, Speed: 6, Dexterity: 0 },
-    preferredOrder: ['Strength', 'Defense', 'Speed', 'Dexterity'],
-    preferredLists: [
-      { name: 'Main Priority', order: ['Strength', 'Defense', 'Speed', 'Dexterity'] },
-      { name: 'Brawler Core', order: ['Strength', 'Speed', 'Defense', 'Dexterity'] }
-    ],
-    ext: {
-      ffsKey: '', ffsUrl: '',
-      intelKey: '', intelUrl: '',
-      reportsKey: '', reportsUrl: '',
-      weav3rUrl: ''
-    }
+    statFocus: 'auto'
   };
 
   function openDB() {
@@ -446,7 +432,7 @@
     }
 
     document.getElementById('apiKey').value = cfg.apiKey || '';
-    document.getElementById('buildType').value = cfg.buildType || 'baldr';
+    document.getElementById('buildType').value = cfg.buildType === 'hank' ? 'hank' : 'baldr';
     document.getElementById('horizon').value = cfg.horizon || '30';
     document.getElementById('travelCap').value = cfg.travelCap || '29';
     document.getElementById('rehabCostEst').value = cfg.rehabCostEst || '7500000';
@@ -457,14 +443,6 @@
     if (cfg.gymStartStr) state.gymStartStr = cfg.gymStartStr;
     if (cfg.gymEndStr) state.gymEndStr = cfg.gymEndStr;
     if (cfg.statFocus) state.statFocus = cfg.statFocus;
-    if (cfg.steadfast) state.steadfast = { ...state.steadfast, ...cfg.steadfast };
-    if (Array.isArray(cfg.preferredOrder) && cfg.preferredOrder.length === 4) {
-      state.preferredOrder = cfg.preferredOrder;
-    }
-    if (Array.isArray(cfg.preferredLists) && cfg.preferredLists.length) {
-      state.preferredLists = cfg.preferredLists;
-    }
-    if (cfg.ext) state.ext = { ...state.ext, ...cfg.ext };
   }
 
   function saveConfig() {
@@ -479,11 +457,7 @@
       gymPreset: state.gymPreset,
       gymStartStr: state.gymStartStr,
       gymEndStr: state.gymEndStr,
-      statFocus: state.statFocus,
-      steadfast: state.steadfast,
-      preferredOrder: state.preferredOrder,
-      preferredLists: state.preferredLists,
-      ext: state.ext
+      statFocus: state.statFocus
     };
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     return cfg;
@@ -493,7 +467,7 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function fetchTornWithWait(url, statusEl) {
+  async function fetchTornWithWait(url, statusEl, allowNonFatalError = false) {
     while (!state.stopRequested) {
       const res = await fetch(url);
       const data = await res.json();
@@ -505,6 +479,7 @@
           }
           continue;
         }
+        if (allowNonFatalError) return null;
         throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
       }
       return data;
@@ -539,6 +514,40 @@
     };
   }
 
+  // Parses faction Steadfast % from Torn user perks (and optional faction perks)
+  function parseFactionSteadfast(userData, factionData) {
+    const sf = { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 };
+    const lines = [];
+    if (Array.isArray(userData?.faction_perks)) lines.push(...userData.faction_perks);
+    if (Array.isArray(factionData?.upgrades)) {
+      for (const upg of factionData.upgrades) {
+        if (upg && upg.name) lines.push(String(upg.name));
+      }
+    }
+    state.factionPerks = lines;
+
+    for (const rawLine of lines) {
+      const line = String(rawLine);
+      const lower = line.toLowerCase();
+      if (!lower.includes('gym gains') && !lower.includes('steadfast')) continue;
+      const pctMatch = line.match(/\+?(\d+(?:\.\d+)?)\s*%/);
+      const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
+      if (!pct) continue;
+
+      if (lower.includes('strength')) sf.Strength = Math.max(sf.Strength, pct);
+      if (lower.includes('defense') || lower.includes('defence')) sf.Defense = Math.max(sf.Defense, pct);
+      if (lower.includes('speed')) sf.Speed = Math.max(sf.Speed, pct);
+      if (lower.includes('dexterity')) sf.Dexterity = Math.max(sf.Dexterity, pct);
+      if (lower.includes('all battle stats') || lower.includes('all stats')) {
+        sf.Strength = Math.max(sf.Strength, pct);
+        sf.Defense = Math.max(sf.Defense, pct);
+        sf.Speed = Math.max(sf.Speed, pct);
+        sf.Dexterity = Math.max(sf.Dexterity, pct);
+      }
+    }
+    return sf;
+  }
+
   async function runSync(fullMode) {
     const cfg = saveConfig();
     if (!cfg.apiKey) return alert('Please enter your Torn API key.');
@@ -549,11 +558,19 @@
     stopBtn.style.display = 'inline-block';
 
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, Day 1 signup date, battle stats, gym, cooldowns, and networth...';
-      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,gym,cooldowns,networth,money&key=${encodeURIComponent(cfg.apiKey)}`;
+      statusEl.innerHTML = '⏳ Fetching profile, faction perks, battle stats, cooldowns, and networth...';
+      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,gym,cooldowns,networth,money,perks&key=${encodeURIComponent(cfg.apiKey)}`;
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
       state.user = userData;
+
+      const factionId = userData?.faction?.faction_id;
+      let factionData = null;
+      if (factionId) {
+        const facUrl = `https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic&key=${encodeURIComponent(cfg.apiKey)}`;
+        factionData = await fetchTornWithWait(facUrl, statusEl, true);
+      }
+      parseFactionSteadfast(userData, factionData);
 
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
       const existingLogs = await getAllLogs();
@@ -617,12 +634,7 @@
     const currentGym = GYM_TIERS[currentIdx];
     const nextGym = GYM_TIERS[currentIdx + 1] || null;
     if (!nextGym) {
-      return {
-        currentGym,
-        nextGym: null,
-        pctToNext: 100,
-        statsNeeded: 0
-      };
+      return { currentGym, nextGym: null, pctToNext: 100, statsNeeded: 0 };
     }
     const span = Math.max(1, nextGym.reqStats - currentGym.reqStats);
     const gainedInTier = Math.max(0, curStats - currentGym.reqStats);
@@ -635,7 +647,7 @@
     const cfg = saveConfig();
     const u = state.user || {};
     const logs = state.logs || [];
-    const buildType = cfg.buildType; // 'baldr' | 'hank' | 'preferred'
+    const buildType = cfg.buildType === 'hank' ? 'hank' : 'baldr';
     const horizonDays = Math.max(1, parseInt(cfg.horizon, 10) || 30);
     const travelCap = Math.max(5, parseInt(cfg.travelCap, 10) || 29);
     const rehabCostEst = Math.max(0, parseFloat(cfg.rehabCostEst) || 7500000);
@@ -649,6 +661,9 @@
     const cd = u.cooldowns || {};
     const liveDrugCd = Number(cd.drug || 0);
     const liveBoosterCd = Number(cd.booster || 0);
+    const hasCdNow = liveDrugCd > 0 || liveBoosterCd > 0;
+
+    const steadfast = parseFactionSteadfast(u, null);
 
     const dayMap = {};
     const flightsList = [];
@@ -722,16 +737,14 @@
 
     const rawStats = {
       Strength: Number(u.strength || 0),
-      Speed: Number(u.speed || 0),
       Defense: Number(u.defense || 0),
+      Speed: Number(u.speed || 0),
       Dexterity: Number(u.dexterity || 0)
     };
     const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const estGainPerE = Math.max(0.4, Math.min(8.0, (curStats / 100000) * 1.35 + 0.75));
     const gymProg = getGymProgression(curStats);
-
-    const hasCdNow = liveDrugCd > 0 || liveBoosterCd > 0;
 
     const dailyRows = Object.values(dayMap)
       .sort((a, b) => b.key.localeCompare(a.key))
@@ -785,42 +798,21 @@
         };
       });
 
-    // Build / Preferred list target calculation
-    let targets = [];
-    if (buildType === 'preferred') {
-      const weightsMap = {};
-      const baseWeights = [1.0, 0.85, 0.70, 0.55];
-      state.preferredOrder.forEach((stName, idx) => {
-        weightsMap[stName] = baseWeights[idx] ?? 0.5;
-      });
-      const leaderVal = Math.max(...state.preferredOrder.map((s) => rawStats[s] || 0), 1);
-      targets = state.preferredOrder.map((name) => {
-        const current = rawStats[name] || 0;
-        const w = weightsMap[name] ?? 0.5;
-        const target = leaderVal * w;
-        const deficit = target - current;
-        const deficitPct = target > 0 ? deficit / target : 0;
-        return { name, current, target, deficit, deficitPct, weightPct: Math.round(w * 100) };
-      });
-    } else {
-      const ratioMap = buildType === 'hank'
-        ? { Strength: 1.0, Speed: 0.80, Defense: 0.80, Dexterity: 0.28 }
-        : { Strength: 1.0, Speed: 0.80, Defense: 0.72, Dexterity: 0.72 };
-      const topStat = statsSorted[0][1];
-      targets = ['Strength', 'Defense', 'Speed', 'Dexterity'].map((name) => {
-        const current = rawStats[name] || 0;
-        const w = ratioMap[name];
-        const target = topStat * w;
-        const deficit = target - current;
-        const deficitPct = target > 0 ? deficit / target : 0;
-        return { name, current, target, deficit, deficitPct, weightPct: Math.round(w * 100) };
-      });
-    }
+    const ratioMap = buildType === 'hank'
+      ? { Strength: 1.0, Speed: 0.80, Defense: 0.80, Dexterity: 0.28 }
+      : { Strength: 1.0, Speed: 0.80, Defense: 0.72, Dexterity: 0.72 };
+
+    const topStat = statsSorted[0][1];
+    const targets = ['Strength', 'Defense', 'Speed', 'Dexterity'].map((name) => {
+      const current = rawStats[name] || 0;
+      const w = ratioMap[name];
+      const target = topStat * w;
+      const deficit = target - current;
+      const deficitPct = target > 0 ? deficit / target : 0;
+      return { name, current, target, deficit, deficitPct, weightPct: Math.round(w * 100) };
+    });
 
     const ratioRecommended = targets.reduce((best, cur) => (cur.deficitPct > best.deficitPct ? cur : best), targets[0]);
-
-    // Stat focus + Faction Steadfast comparison
-    const steadfast = state.steadfast || {};
     const boostedStats = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((s) => (Number(steadfast[s]) || 0) > 0);
     const bestBoostedStat = boostedStats.length
       ? boostedStats.reduce((a, b) => ((Number(steadfast[b]) || 0) > (Number(steadfast[a]) || 0) ? b : a))
@@ -843,20 +835,19 @@
 
       if (chosenSf <= 0) {
         statAdvice.recommendedStat = bestBoostedStat;
-        statAdvice.note = `Faction Steadfast isn't active on ${chosen} (${chosenSf}%), so ${chosen} is not recommended for peak efficiency. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
+        statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended for peak efficiency. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
         statAdvice.gainDiffText = `Per ${sampleE}E: ${chosen} gives ~${fmtNum(chosenGain)} stats vs. ${bestBoostedStat} at ~${fmtNum(bestGain)} stats (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
       } else {
         statAdvice.recommendedStat = chosen;
-        statAdvice.note = `${chosen} has ${chosenSf}% Faction Steadfast active.`;
+        statAdvice.note = `${chosen} has +${chosenSf}% Faction Steadfast active.`;
         statAdvice.gainDiffText = `Per ${sampleE}E on ${chosen}: ~${fmtNum(chosenGain)} est. stats (includes +${chosenSf}% Steadfast).`;
       }
     } else {
       const recSf = Number(steadfast[ratioRecommended.name]) || 0;
-      statAdvice.note = `Based on ${buildType.toUpperCase()} priority, ${ratioRecommended.name} has the biggest gap (${recSf}% Steadfast).`;
+      statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Steadfast).`;
       statAdvice.gainDiffText = `Est. gain per 250E on ${ratioRecommended.name}: ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
     }
 
-    // Next gym unlock stat recommendation
     const unlockStat = boostedStats.includes(statsSorted[0][0]) ? statsSorted[0][0] : bestBoostedStat;
     const unlockSuggestion = gymProg.nextGym
       ? `Train ${unlockStat} to push toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} total stats remaining; ${gymProg.pctToNext.toFixed(1)}% complete).`
@@ -916,7 +907,7 @@
 
     return {
       signupTs, earliestTs, spanDays,
-      dailyRows, targets, statAdvice, gymProg, unlockSuggestion, curStats,
+      dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
       avgXanaxDay, totalXanax, totalEcstasy,
       odEvents, odRatePct, liveDrugCd, liveBoosterCd, hasCdNow,
       habitDailyStats, optDailyStats,
@@ -1022,7 +1013,7 @@
       `;
     } else if (state.page === 'gym') {
       const filteredRows = filterGymRows(a.dailyRows);
-      const sf = state.steadfast;
+      const sf = a.steadfast;
 
       root.innerHTML = `
         <div class="kpi-grid">
@@ -1052,13 +1043,12 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Suggested Habit, Ratio / Preferred List & Faction Steadfast</h3>
+          <h3 style="margin-top:0;">Suggested Habit, Ratio & Faction Steadfast</h3>
           <div class="controls-row">
             <label class="muted">Plan:
               <select id="gymPlanSelect">
                 <option value="baldr" ${document.getElementById('buildType').value === 'baldr' ? 'selected' : ''}>Baldr (100:80:72:72)</option>
                 <option value="hank" ${document.getElementById('buildType').value === 'hank' ? 'selected' : ''}>Hank (100:80:80:28)</option>
-                <option value="preferred" ${document.getElementById('buildType').value === 'preferred' ? 'selected' : ''}>Preferred List</option>
               </select>
             </label>
             <label class="muted">Stat Focus:
@@ -1070,20 +1060,6 @@
                 <option value="Dexterity" ${state.statFocus === 'Dexterity' ? 'selected' : ''}>Dexterity</option>
               </select>
             </label>
-            <label class="muted">STR SF%: <input id="sfStr" type="number" min="0" max="50" step="0.5" value="${sf.Strength ?? 0}" style="width:58px;" /></label>
-            <label class="muted">DEF SF%: <input id="sfDef" type="number" min="0" max="50" step="0.5" value="${sf.Defense ?? 0}" style="width:58px;" /></label>
-            <label class="muted">SPD SF%: <input id="sfSpd" type="number" min="0" max="50" step="0.5" value="${sf.Speed ?? 0}" style="width:58px;" /></label>
-            <label class="muted">DEX SF%: <input id="sfDex" type="number" min="0" max="50" step="0.5" value="${sf.Dexterity ?? 0}" style="width:58px;" /></label>
-          </div>
-
-          <div class="controls-row">
-            <label class="muted">Preferred Order (1→4):
-              <input id="prefOrderInput" type="text" value="${state.preferredOrder.join(', ')}" style="width:250px;" placeholder="Strength, Defense, Speed, Dexterity" />
-            </label>
-            <button id="btnSavePref" class="secondary">Save Preferred Order</button>
-            <select id="prefPresetSelect">
-              ${state.preferredLists.map((pl, idx) => `<option value="${idx}">${pl.name} (${pl.order.map((x) => x.slice(0,3).toUpperCase()).join('>')})</option>`).join('')}
-            </select>
           </div>
 
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-top:8px;">
@@ -1093,17 +1069,20 @@
           </div>
 
           <table style="margin-top:12px;">
-            <thead><tr><th>Stat</th><th>Current</th><th>Target</th><th>Weight</th><th>Steadfast</th></tr></thead>
+            <thead><tr><th>Stat</th><th>Current</th><th>Target</th><th>Weight</th><th>Faction Steadfast</th></tr></thead>
             <tbody>
-              ${a.targets.map((t) => `
-                <tr>
-                  <td><b>${t.name}</b></td>
-                  <td>${fmtNum(t.current)}</td>
-                  <td>${fmtNum(t.target)}</td>
-                  <td>${t.weightPct}%</td>
-                  <td>+${Number(sf[t.name] || 0)}%</td>
-                </tr>
-              `).join('')}
+              ${a.targets.map((t) => {
+                const val = Number(sf[t.name] || 0);
+                return `
+                  <tr>
+                    <td><b>${t.name}</b></td>
+                    <td>${fmtNum(t.current)}</td>
+                    <td>${fmtNum(t.target)}</td>
+                    <td>${t.weightPct}%</td>
+                    <td class="${val > 0 ? 'tag-green' : 'muted'}">${val > 0 ? `+${val}%` : '0%'}</td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -1178,7 +1157,6 @@
         </div>
       `;
 
-      // Bind Gym controls
       document.getElementById('gymPlanSelect').addEventListener('change', (e) => {
         document.getElementById('buildType').value = e.target.value;
         saveConfig();
@@ -1189,49 +1167,11 @@
         saveConfig();
         renderPage();
       });
-      const bindSf = (id, key) => {
-        document.getElementById(id).addEventListener('change', (e) => {
-          state.steadfast[key] = parseFloat(e.target.value) || 0;
-          saveConfig();
-          renderPage();
-        });
-      };
-      bindSf('sfStr', 'Strength');
-      bindSf('sfDef', 'Defense');
-      bindSf('sfSpd', 'Speed');
-      bindSf('sfDex', 'Dexterity');
-
-      document.getElementById('btnSavePref').addEventListener('click', () => {
-        const parts = document.getElementById('prefOrderInput').value
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => ['Strength', 'Defense', 'Speed', 'Dexterity'].includes(s));
-        const unique = [...new Set(parts)];
-        for (const req of ['Strength', 'Defense', 'Speed', 'Dexterity']) {
-          if (!unique.includes(req)) unique.push(req);
-        }
-        state.preferredOrder = unique;
-        document.getElementById('buildType').value = 'preferred';
-        saveConfig();
-        renderPage();
-      });
-
-      document.getElementById('prefPresetSelect').addEventListener('change', (e) => {
-        const pl = state.preferredLists[parseInt(e.target.value, 10)];
-        if (pl) {
-          state.preferredOrder = pl.order.slice();
-          document.getElementById('buildType').value = 'preferred';
-          saveConfig();
-          renderPage();
-        }
-      });
-
       document.getElementById('gymViewSelect').addEventListener('change', (e) => {
         state.gymFilter = e.target.value;
         saveConfig();
         renderPage();
       });
-
       document.querySelectorAll('.preset-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.gymPreset = btn.dataset.preset;
@@ -1239,7 +1179,6 @@
           renderPage();
         });
       });
-
       const btnApplyRange = document.getElementById('btnApplyRange');
       if (btnApplyRange) {
         btnApplyRange.addEventListener('click', () => {
