@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Torn Wealth, Gym & Intel Dashboard</title>
+<style>
+  :root {
+    --bg: #0c0c0f;
+    --panel: #141419;
+    --panel-2: #1b1b22;
+    --border: #2a2a35;
+    --text: #e4e4e7;
+    --muted: #a1a1aa;
+    --accent: #dc2626;
+    --accent-soft: rgba(220, 38, 38, 0.14);
+    --green: #34d399;
+    --amber: #fbbf24;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    min-height: 100vh;
+  }
+  aside {
+    width: 245px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .brand {
+    font-size: 17px;
+    font-weight: 800;
+    color: #f87171;
+    margin-bottom: 4px;
+  }
+  .sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .nav-btn {
+    text-align: left;
+    padding: 10px 12px;
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--muted);
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .nav-btn:hover { background: var(--panel-2); color: var(--text); }
+  .nav-btn.active {
+    background: var(--accent-soft);
+    border-color: rgba(248, 113, 113, 0.35);
+    color: #fca5a5;
+  }
+  main {
+    flex: 1;
+    padding: 22px;
+    max-width: 1240px;
+    width: 100%;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+  }
+  input, select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  button.primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.secondary {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .banner {
+    background: #1c1917;
+    border: 1px solid #44403c;
+    border-left: 4px solid var(--amber);
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 16px;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 860px) {
+    body { flex-direction: column; }
+    aside { width: 100%; flex-direction: row; flex-wrap: wrap; }
+    .split { grid-template-columns: 1fr; }
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--muted); font-weight: 600; }
+  .tag-green { color: var(--green); font-weight: 700; }
+  .tag-amber { color: var(--amber); font-weight: 700; }
+  .tag-red { color: #f87171; font-weight: 700; }
+  .tag-blue { color: var(--blue); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<aside>
+  <div>
+    <div class="brand">🦇 Torn Report & Planner</div>
+    <div class="sub">IndexedDB Lifetime Sync • Habit vs. Optimized</div>
+  </div>
+  <button class="nav-btn active" data-page="overview">📈 Overview & Trajectory</button>
+  <button class="nav-btn" data-page="gym">🏋️ Gym (Current vs Suggested)</button>
+  <button class="nav-btn" data-page="flights">✈️ Flights (Current vs Suggested)</button>
+  <button class="nav-btn" data-page="trading">🛒 Trading & Bazaar</button>
+  <button class="nav-btn" data-page="networth">🏦 Networth & Compounding</button>
+  <button class="nav-btn" data-page="intel">🔌 Intel, Connectors & Data</button>
+</aside>
+
+<main>
+  <div class="topbar">
+    <input id="apiKey" type="password" placeholder="Torn API Key (log, battlestats, cooldowns, networth, profile)" style="min-width:250px; flex:1;" />
+    <select id="buildType">
+      <option value="baldr">Baldr Ratio (100:80:72:72)</option>
+      <option value="hank">Hank Ratio (100:80:80:28)</option>
+    </select>
+    <select id="horizon">
+      <option value="7">7d Forecast</option>
+      <option value="14">14d Forecast</option>
+      <option value="30" selected>30d Forecast</option>
+      <option value="90">90d Forecast</option>
+    </select>
+    <label style="font-size:12px;">Capacity: <input id="travelCap" type="number" min="5" max="45" value="29" style="width:54px;" /></label>
+    <label style="font-size:12px;">Bank APR%: <input id="bankApr" type="number" min="0" max="200" value="65" style="width:54px;" /></label>
+    <button id="btnQuickSync" class="secondary">Sync Latest</button>
+    <button id="btnFullSync" class="primary">Full Sync (to Day 1)</button>
+    <button id="btnStopSync" class="secondary" style="display:none;">Stop</button>
+  </div>
+
+  <div class="banner" id="syncStatus">
+    ℹ️ <b>First Full Sync Notice:</b> Scraping logs back to your Torn Day 1 can take a few minutes. If Torn's rate limit triggers, the scraper pauses automatically and resumes after the cooldown reset.
+  </div>
+
+  <div id="pageRoot"></div>
+</main>
+
+<script>
+(() => {
+  const CFG_KEY = 'tp4_web_cfg';
+  const DB_NAME = 'TornPlannerDB_v4';
+  const STORE_LOGS = 'logs';
+
+  const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtDate = (ts) => ts ? new Date(ts * 1000).toISOString().slice(0, 10) : '—';
+  const fmtCd = (sec) => {
+    sec = Math.max(0, Number(sec) || 0);
+    if (!sec) return 'Ready';
+    return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  };
+
+  // Reference Destination Catalog (Fallback when live foreign stock history isn't connected)
+  const COUNTRY_CATALOG = {
+    mexico: [
+      { name: 'Jaguar Plushie', buy: 10000, sellEst: 18500 },
+      { name: 'Dahlia', buy: 300, sellEst: 3200 },
+      { name: 'Sombrero', buy: 3000, sellEst: 4100 }
+    ],
+    cayman: [
+      { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
+      { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
+    ],
+    canada: [
+      { name: 'Wolverine Plushie', buy: 30, sellEst: 10200 },
+      { name: 'Crocus', buy: 600, sellEst: 10400 }
+    ],
+    hawaii: [
+      { name: 'Orchid', buy: 700, sellEst: 24500 }
+    ],
+    uk: [
+      { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
+      { name: 'Red Fox Plushie', buy: 1000, sellEst: 41000 },
+      { name: 'Heather', buy: 5000, sellEst: 42500 }
+    ],
+    argentina: [
+      { name: 'Monkey Plushie', buy: 400, sellEst: 46500 },
+      { name: 'Ceibo Flower', buy: 500, sellEst: 46000 }
+    ],
+    switzerland: [
+      { name: 'Chamois Plushie', buy: 400, sellEst: 42000 },
+      { name: 'Edelweiss', buy: 900, sellEst: 41500 }
+    ],
+    japan: [
+      { name: 'Cherry Blossom', buy: 500, sellEst: 57500 }
+    ],
+    china: [
+      { name: 'Panda Plushie', buy: 400, sellEst: 67500 },
+      { name: 'Peony', buy: 5000, sellEst: 69000 }
+    ],
+    uae: [
+      { name: 'Camel Plushie', buy: 14000, sellEst: 92000 },
+      { name: 'Tribulus Omanense', buy: 6000, sellEst: 91000 }
+    ],
+    'south africa': [
+      { name: 'Lion Plushie', buy: 400, sellEst: 84500 },
+      { name: 'African Violet', buy: 2000, sellEst: 83000 },
+      { name: 'Xanax', buy: 750000, sellEst: 835000 }
+    ]
+  };
+
+  let state = {
+    page: 'overview',
+    stopRequested: false,
+    user: null,
+    logs: [],
+    ext: {
+      ffsKey: '', ffsUrl: '',
+      intelKey: '', intelUrl: '',
+      reportsKey: '', reportsUrl: '',
+      weav3rUrl: ''
+    },
+    extStatus: {}
+  };
+
+  // --- IndexedDB Helpers ---
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains(STORE_LOGS)) {
+          const store = db.createObjectStore(STORE_LOGS, { keyPath: 'id' });
+          store.createIndex('timestamp', 'timestamp', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLogsBatch(records) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_LOGS, 'readwrite');
+      const store = tx.objectStore(STORE_LOGS);
+      for (const r of records) store.put(r);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function getAllLogs() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_LOGS, 'readonly');
+      const req = tx.objectStore(STORE_LOGS).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function clearAllLogs() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_LOGS, 'readwrite');
+      tx.objectStore(STORE_LOGS).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // --- Config & Session Handover ---
+  function loadConfig() {
+    let cfg = {};
+    try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch {}
+
+    if (location.hash.startsWith('#session=')) {
+      try {
+        const raw = decodeURIComponent(escape(atob(location.hash.slice('#session='.length))));
+        const incoming = JSON.parse(raw);
+        if (incoming.apiKey) cfg.apiKey = incoming.apiKey;
+        if (incoming.buildType) cfg.buildType = incoming.buildType;
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch {}
+    }
+
+    document.getElementById('apiKey').value = cfg.apiKey || '';
+    document.getElementById('buildType').value = cfg.buildType || 'baldr';
+    document.getElementById('horizon').value = cfg.horizon || '30';
+    document.getElementById('travelCap').value = cfg.travelCap || '29';
+    document.getElementById('bankApr').value = cfg.bankApr || '65';
+    if (cfg.ext) state.ext = { ...state.ext, ...cfg.ext };
+  }
+
+  function saveConfig() {
+    const cfg = {
+      apiKey: document.getElementById('apiKey').value.trim(),
+      buildType: document.getElementById('buildType').value,
+      horizon: document.getElementById('horizon').value,
+      travelCap: document.getElementById('travelCap').value,
+      bankApr: document.getElementById('bankApr').value,
+      ext: state.ext
+    };
+    localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    return cfg;
+  }
+
+  // --- Torn API Fetch with Rate-Limit Auto-Wait ---
+  async function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
+
+  async function fetchTornWithWait(url, statusEl) {
+    while (!state.stopRequested) {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.error) {
+        // Code 5 = Too many requests
+        if (data.error.code === 5) {
+          for (let sec = 60; sec > 0 && !state.stopRequested; sec--) {
+            statusEl.innerHTML = `⏳ <b>Rate limit reached (Code 5).</b> Waiting <b>${sec}s</b> for Torn API limit reset before resuming automatically...`;
+            await sleep(1000);
+          }
+          continue;
+        }
+        throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
+      }
+      return data;
+    }
+    return null;
+  }
+
+  function normalizeLogEntry(id, raw) {
+    const d = raw.data || {};
+    return {
+      id: String(id),
+      timestamp: Number(raw.timestamp || 0),
+      title: String(raw.title || ''),
+      category: String(raw.category || ''),
+      cost: Number(d.cost_total || d.cost || 0),
+      money: Number(d.money || d.total || 0),
+      item: d.item || null,
+      qty: Number(d.quantity || d.qty || 1),
+      statGain: Number(d.strength || d.speed || d.defense || d.dexterity || d.gain || 0),
+      happy: Number(d.happy || 0),
+      energy: Number(d.energy || 0),
+      destination: String(d.destination || d.country || '')
+    };
+  }
+
+  async function runSync(fullMode) {
+    const cfg = saveConfig();
+    if (!cfg.apiKey) return alert('Please enter your Torn API key.');
+
+    state.stopRequested = false;
+    const statusEl = document.getElementById('syncStatus');
+    const stopBtn = document.getElementById('btnStopSync');
+    stopBtn.style.display = 'inline-block';
+
+    try {
+      statusEl.innerHTML = '⏳ Fetching profile, Day 1 signup date, battle stats, cooldowns, and networth...';
+      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,cooldowns,networth,money&key=${encodeURIComponent(cfg.apiKey)}`;
+      const userData = await fetchTornWithWait(userUrl, statusEl);
+      if (!userData) return;
+      state.user = userData;
+
+      const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
+      const existingLogs = await getAllLogs();
+      let oldestSavedTs = existingLogs.length
+        ? Math.min(...existingLogs.map((l) => l.timestamp || Infinity))
+        : null;
+
+      let toTs = fullMode && oldestSavedTs ? oldestSavedTs : null;
+      const maxBatches = fullMode ? 1000 : 3;
+      let batches = 0;
+
+      while (batches < maxBatches && !state.stopRequested) {
+        batches++;
+        const currentCount = (await getAllLogs()).length;
+        statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync (may take a few minutes)' : 'Quick Sync'}:</b> Batch ${batches} • Stored in IndexedDB: <b>${fmtNum(currentCount)}</b> logs • Oldest reached: <b>${fmtDate(toTs)}</b> (Account Day 1: <b>${fmtDate(signupTs)}</b>)`;
+
+        const toQuery = toTs ? `&to=${toTs - 1}` : '';
+        const logUrl = `https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`;
+        const logResp = await fetchTornWithWait(logUrl, statusEl);
+        if (!logResp) break;
+
+        const entries = Object.entries(logResp.log || {});
+        if (!entries.length) break;
+
+        const normalized = entries.map(([id, item]) => normalizeLogEntry(id, item));
+        await saveLogsBatch(normalized);
+
+        const batchMinTs = Math.min(...normalized.map((n) => n.timestamp || Infinity));
+        if (!Number.isFinite(batchMinTs) || batchMinTs <= 0) break;
+        toTs = batchMinTs;
+
+        if (signupTs && toTs <= signupTs) break;
+        if (entries.length < 95) break;
+
+        // Steady pacing (~75 calls/min max) to avoid hitting rate limit unnecessarily
+        await sleep(800);
+      }
+
+      state.logs = await getAllLogs();
+      const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
+      statusEl.innerHTML = `✅ <b>Sync Complete:</b> <b>${fmtNum(state.logs.length)}</b> unique logs stored in IndexedDB • Earliest log: <b>${fmtDate(earliestFinal)}</b> • Account Day 1: <b>${fmtDate(signupTs)}</b>.`;
+      renderPage();
+    } catch (err) {
+      statusEl.innerHTML = `❌ <b>Sync Error:</b> ${err.message}`;
+    } finally {
+      stopBtn.style.display = 'none';
+    }
+  }
+
+  // --- Analytics Engine ---
+  function computeAnalytics() {
+    const cfg = saveConfig();
+    const u = state.user || {};
+    const logs = state.logs || [];
+    const buildType = cfg.buildType;
+    const horizonDays = Math.max(1, parseInt(cfg.horizon, 10) || 30);
+    const travelCap = Math.max(5, parseInt(cfg.travelCap, 10) || 29);
+    const bankApr = Math.max(0, parseFloat(cfg.bankApr) || 65);
+
+    const signupTs = u.signup ? Math.floor(new Date(u.signup).getTime() / 1000) : 0;
+    const earliestTs = logs.length ? Math.min(...logs.map((l) => l.timestamp || Infinity)) : 0;
+    const latestTs = logs.length ? Math.max(...logs.map((l) => l.timestamp || 0)) : 0;
+    const spanDays = Math.max((latestTs - earliestTs) / 86400, 1);
+
+    // Group logs by UTC Day (YYYY-MM-DD)
+    const dayMap = {};
+    const flightsList = [];
+    let bazaarBuy = 0, bazaarSell = 0, tradeIn = 0, tradeOut = 0;
+
+    for (const l of logs) {
+      const day = fmtDate(l.timestamp);
+      if (!dayMap[day]) {
+        dayMap[day] = { day, gymTrains: 0, gymGain: 0, xanax: 0, ecstasy: 0, boosters: 0 };
+      }
+      const t = l.title.toLowerCase();
+
+      if (t.includes('gym') || t.includes('train')) {
+        dayMap[day].gymTrains++;
+        dayMap[day].gymGain += l.statGain;
+      } else if (t.includes('use') && t.includes('xanax')) {
+        dayMap[day].xanax++;
+      } else if (t.includes('use') && t.includes('ecstasy')) {
+        dayMap[day].ecstasy++;
+      } else if (t.includes('use') && (t.includes('dvd') || t.includes('candy') || t.includes('feathery') || t.includes('can'))) {
+        dayMap[day].boosters++;
+      } else if (t.includes('travel') && (t.includes('initiate') || t.includes('board'))) {
+        flightsList.push({ ts: l.timestamp, day, dest: l.destination || detectCountry(t), spent: 0, qty: 0, item: 'Unknown' });
+      } else if (t.includes('abroad') && t.includes('buy')) {
+        const lastFlight = flightsList[flightsList.length - 1];
+        if (lastFlight && Math.abs(l.timestamp - lastFlight.ts) < 43200) {
+          lastFlight.spent += l.cost;
+          lastFlight.qty += l.qty;
+          lastFlight.item = l.item ? `Item #${l.item}` : l.title;
+        }
+      } else if (t.includes('bazaar buy') || t.includes('item market buy')) {
+        bazaarBuy += l.cost;
+      } else if (t.includes('bazaar sell') || t.includes('item market sell')) {
+        bazaarSell += (l.money || l.cost);
+      } else if (t.includes('trade')) {
+        if (t.includes('receive') || t.includes('in')) tradeIn += l.money;
+        if (t.includes('send') || t.includes('out')) tradeOut += l.money;
+      }
+    }
+
+    const dailyRows = Object.values(dayMap).sort((a, b) => b.day.localeCompare(a.day));
+    const dryTrainingDays = dailyRows.filter((d) => d.gymTrains > 0 && d.xanax === 0 && d.ecstasy === 0);
+
+    // Gym Ratio Math
+    const stats = [
+      ['Strength', Number(u.strength || 0)],
+      ['Speed', Number(u.speed || 0)],
+      ['Defense', Number(u.defense || 0)],
+      ['Dexterity', Number(u.dexterity || 0)]
+    ].sort((a, b) => b[1] - a[1]);
+
+    const weights = buildType === 'hank' ? [1.0, 0.80, 0.80, 0.28] : [1.0, 0.80, 0.72, 0.72];
+    const topStat = stats[0][1];
+    const targets = stats.map(([name, current], i) => {
+      const target = topStat * weights[i];
+      const deficit = target - current;
+      const deficitPct = target > 0 ? deficit / target : 0;
+      return { name, current, target, deficit, deficitPct, weightPct: weights[i] * 100 };
+    });
+    const trainNext = targets.reduce((best, cur) => (cur.deficitPct > best.deficitPct ? cur : best), targets[0]);
+
+    // Flight Opportunity Comparison
+    const enrichedFlights = flightsList.slice().reverse().slice(0, 25).map((f) => {
+      const key = (f.dest || '').toLowerCase();
+      const catalog = COUNTRY_CATALOG[key] || [{ name: 'Top Plushie/Flower', buy: 1000, sellEst: 42000 }];
+      const bestItem = catalog.reduce((a, b) => ((b.sellEst - b.buy) > (a.sellEst - a.buy) ? b : a));
+      const bestUnitProfit = bestItem.sellEst - bestItem.buy;
+      const bestTripProfit = bestUnitProfit * travelCap;
+      const actualEstProfit = f.qty > 0 ? f.qty * 35000 : bestTripProfit * 0.65;
+      const missedProfit = Math.max(0, bestTripProfit - actualEstProfit);
+      return { ...f, bestItem: bestItem.name, bestTripProfit, actualEstProfit, missedProfit };
+    });
+
+    const totalMissedFlightProfit = enrichedFlights.reduce((s, f) => s + f.missedProfit, 0);
+
+    // Trajectory Simulation (Current Habit vs Suggested Habit)
+    const nw = u.networth || {};
+    const curNW = Number(nw.total || 0);
+    const curBank = Number(nw.bank || 0);
+    const curStats = stats.reduce((s, x) => s + x[1], 0);
+
+    const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
+    const avgFlightsDay = flightsList.length / spanDays;
+    const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays;
+    const tradeNetDay = (tradeIn - tradeOut) / spanDays;
+
+    const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + tradeNetDay - (avgXanaxDay * 835000);
+    const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
+    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay, 0) * 1.2 + Math.max(tradeNetDay, 0) - (3 * 835000);
+
+    const gainPerE = Math.max(0.45, Math.min(8.0, (curStats / 100000) * 1.4 + 0.8));
+    const habitDailyStats = (360 + avgXanaxDay * 250) * gainPerE;
+    const optDailyStats = (360 + 3 * 250) * gainPerE * 1.1;
+
+    const dailyRate = (bankApr / 100) / 365;
+    const series = [];
+    let hNW = curNW, hBank = curBank, hS = curStats;
+    let oNW = curNW, oBank = curBank, oS = curStats;
+
+    for (let d = 0; d <= horizonDays; d++) {
+      series.push({ day: d, hNW, oNW, hS, oS });
+      const hy = hBank * dailyRate;
+      hBank = Math.min(2000000000, hBank + hy);
+      hNW = Math.max(0, hNW + hy + habitDailyCash);
+      hS += habitDailyStats;
+
+      const oy = oBank * dailyRate;
+      oBank = Math.min(2000000000, oBank + oy);
+      oNW = Math.max(0, oNW + oy + optDailyCash);
+      oS += optDailyStats;
+    }
+
+    return {
+      signupTs, earliestTs, spanDays,
+      dailyRows, dryTrainingDays,
+      targets, trainNext, curStats,
+      avgXanaxDay, habitDailyStats, optDailyStats,
+      enrichedFlights, avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
+      bazaarBuy, bazaarSell, bazaarNetDay, tradeIn, tradeOut, tradeNetDay,
+      curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
+      wallet: Number(u.money_onhand || 0),
+      cooldowns: u.cooldowns || {},
+      habitDailyCash, optDailyCash, series
+    };
+  }
+
+  function detectCountry(title) {
+    for (const c of Object.keys(COUNTRY_CATALOG)) {
+      if (title.includes(c)) return c.toUpperCase();
+    }
+    return 'Abroad';
+  }
+
+  function renderChartSvg(series) {
+    if (!series || series.length < 2) return '';
+    const w = 860, h = 210, pad = 32;
+    const maxV = Math.max(...series.map((p) => Math.max(p.hNW, p.oNW)), 1);
+    const minV = Math.min(...series.map((p) => Math.min(p.hNW, p.oNW)), 0);
+    const span = Math.max(maxV - minV, 1);
+    const x = (i) => pad + (i / (series.length - 1)) * (w - pad * 2);
+    const y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
+    const hPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.hNW).toFixed(1)}`).join(' ');
+    const oPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.oNW).toFixed(1)}`).join(' ');
+
+    return `
+      <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
+        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" />
+        <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" />
+        <path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" />
+        <path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" />
+        <text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${fmtMoney(series[0].hNW)})</text>
+        <text x="${w - pad - 110}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day}</text>
+        <text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${fmtMoney(maxV)}</text>
+      </svg>
+    `;
+  }
+
+  // --- Page Renderers ---
+  function renderPage() {
+    const root = document.getElementById('pageRoot');
+    if (!state.user) {
+      root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to populate your dashboard.</div>`;
+      return;
+    }
+
+    const a = computeAnalytics();
+    const lastPt = a.series[a.series.length - 1];
+
+    if (state.page === 'overview') {
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card"><div style="color:var(--muted);font-size:12px;">Account Day 1 / Earliest Log</div><div style="font-size:16px;font-weight:700;">${fmtDate(a.signupTs)} / ${fmtDate(a.earliestTs)}</div><div style="font-size:12px;color:var(--muted);">${fmtNum(state.logs.length)} logs stored</div></div>
+          <div class="card"><div style="color:var(--muted);font-size:12px;">Current Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(lastPt.hNW)}</div><div style="font-size:12px;">Net flow: ${fmtMoney(a.habitDailyCash)}/d</div></div>
+          <div class="card"><div style="color:var(--muted);font-size:12px;">Suggested Plan (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(lastPt.oNW)}</div><div style="font-size:12px;" class="tag-green">Upside: +${fmtMoney(lastPt.oNW - lastPt.hNW)}</div></div>
+          <div class="card"><div style="color:var(--muted);font-size:12px;">Battle Stats (${lastPt.day}d)</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(lastPt.oS)}</div><div style="font-size:12px;">Habit path: ${fmtNum(lastPt.hS)}</div></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <b>Networth Trajectory: Current Habit (Amber) vs. Suggested Changes (Green)</b>
+          </div>
+          ${renderChartSvg(a.series)}
+        </div>
+      `;
+    } else if (state.page === 'gym') {
+      const ratioRows = a.targets.map((t) => `
+        <tr>
+          <td><b>${t.name}</b> (${t.weightPct}%)</td>
+          <td>${fmtNum(t.current)}</td>
+          <td>${fmtNum(t.target)}</td>
+          <td class="${t.deficit <= 100 ? 'tag-green' : 'tag-red'}">${t.deficit <= 100 ? 'On Ratio' : '-' + fmtNum(t.deficit)}</td>
+        </tr>
+      `).join('');
+
+      const dryRows = a.dryTrainingDays.slice(0, 12).map((d) => `
+        <tr>
+          <td>${d.day}</td>
+          <td>${d.gymTrains} sessions</td>
+          <td class="tag-red">0 Xanax / 0 Ecstasy</td>
+          <td class="tag-green">+3 Xanax (+750E) → +${fmtNum(750 * (a.optDailyStats / 1110))} est. stats</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No dry training days detected in synced logs.</td></tr>';
+
+      root.innerHTML = `
+        <div class="split">
+          <div class="card">
+            <h3 style="margin-top:0;color:var(--amber);">Current Habit (Gym & Cooldowns)</h3>
+            <p><b>Live Cooldowns:</b> Drug: <span class="tag-blue">${fmtCd(a.cooldowns.drug)}</span> | Booster: <span class="tag-blue">${fmtCd(a.cooldowns.booster)}</span></p>
+            <p><b>Average Xanax Usage:</b> ${a.avgXanaxDay.toFixed(2)}/day (~${fmtNum(a.habitDailyStats)} est. stats/day)</p>
+            <p><b>Flagged Dry Training Days (Trained with 0 Drugs):</b> <span class="tag-red">${a.dryTrainingDays.length} days</span></p>
+            <table>
+              <thead><tr><th>Date</th><th>Training</th><th>Drugs Used</th><th>Missed Stack Potential</th></tr></thead>
+              <tbody>${dryRows}</tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;color:var(--green);">Suggested Habit (Exact Action Plan)</h3>
+            <p>👉 <b>Step 1 — Train Exclusively:</b> <span class="tag-blue">${a.trainNext.name}</span> until it reaches <b>${fmtNum(a.trainNext.target)}</b> (Deficit: <b>${fmtNum(Math.max(0, a.trainNext.deficit))}</b>).</p>
+            <p>👉 <b>Step 2 — Fill Drug Cooldowns:</b> Take <b>3x Xanax/day</b> (+750 energy) on training days to lift gain from <b>${fmtNum(a.habitDailyStats)}/d</b> to <b>${fmtNum(a.optDailyStats)}/d</b>.</p>
+            <table>
+              <thead><tr><th>Stat (Ratio)</th><th>Current</th><th>Target</th><th>Gap</th></tr></thead>
+              <tbody>${ratioRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (state.page === 'flights') {
+      const flightRows = a.enrichedFlights.slice(0, 12).map((f) => `
+        <tr>
+          <td>${f.day}</td>
+          <td>${f.dest}</td>
+          <td>${f.item} (${f.qty})</td>
+          <td>${fmtMoney(f.actualEstProfit)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No travel logs found yet.</td></tr>';
+
+      const altRows = a.enrichedFlights.slice(0, 12).map((f) => `
+        <tr>
+          <td>${f.dest}</td>
+          <td class="tag-blue">${f.bestItem}</td>
+          <td>${fmtMoney(f.bestTripProfit)}</td>
+          <td class="tag-green">+${fmtMoney(f.missedProfit)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">Sync travel logs to see item comparisons.</td></tr>';
+
+      root.innerHTML = `
+        <div class="split">
+          <div class="card">
+            <h3 style="margin-top:0;color:var(--amber);">Current Habit (Logged Flights)</h3>
+            <p><b>Average Cadence:</b> ${a.avgFlightsDay.toFixed(2)} flights/day | <b>Carry Capacity:</b> ${document.getElementById('travelCap').value} items</p>
+            <table>
+              <thead><tr><th>Date</th><th>Destination</th><th>Bought</th><th>Est. Profit</th></tr></thead>
+              <tbody>${flightRows}</tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;color:var(--green);">Suggested Habit (Best Item Alternative)</h3>
+            <p>👉 <b>Target Cadence:</b> Increase from <b>${a.avgFlightsDay.toFixed(1)}/d</b> to <b>${a.optFlightsDay.toFixed(1)}/d</b>. Missed margin across recent trips: <span class="tag-green">+${fmtMoney(a.totalMissedFlightProfit)}</span>.</p>
+            <table>
+              <thead><tr><th>Destination</th><th>Higher-Margin Pick</th><th>Full-Cap Profit</th><th>Profit Delta</th></tr></thead>
+              <tbody>${altRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (state.page === 'trading') {
+      const dailyBurn = 3 * 835000;
+      const combinedDaily = a.bazaarNetDay + a.tradeNetDay;
+      root.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">🛒 Trading & Bazaar Cashflow Breakdown</h3>
+          <p><b>Bazaar/Market Buys:</b> ${fmtMoney(a.bazaarBuy)} | <b>Sells:</b> ${fmtMoney(a.bazaarSell)} | <b>Daily Bazaar Delta:</b> <span class="${a.bazaarNetDay >= 0 ? 'tag-green' : 'tag-red'}">${fmtMoney(a.bazaarNetDay)}/d</span></p>
+          <p><b>Trade Cash In:</b> ${fmtMoney(a.tradeIn)} | <b>Trade Cash Out:</b> ${fmtMoney(a.tradeOut)} | <b>Daily Trade Delta:</b> ${fmtMoney(a.tradeNetDay)}/d</p>
+          <p><b>Idle Capital Listed in Bazaar:</b> ${fmtMoney(a.curBazaar)} | <b>3x Xanax Daily Burn:</b> ${fmtMoney(dailyBurn)}/d</p>
+          <p>👉 <b>Exact Action:</b> ${combinedDaily >= dailyBurn
+            ? `Your trading & bazaar net flow (${fmtMoney(combinedDaily)}/d) covers your 3x Xanax habit. Sweep surplus daily into your City Bank.`
+            : `You have a <b>${fmtMoney(dailyBurn - combinedDaily)}/d</b> gap to fully fund 3x Xanax/day from trading alone—combine 2–3 plushie flights/day with rapid bazaar restocks.`}</p>
+        </div>
+      `;
+    } else if (state.page === 'networth') {
+      const bankGap = Math.max(0, 2000000000 - a.curBank);
+      root.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">🏦 Networth & Compounding Waterfall</h3>
+          <p><b>Total Networth:</b> ${fmtMoney(a.curNW)} | <b>City Bank:</b> ${fmtMoney(a.curBank)} | <b>Stocks:</b> ${fmtMoney(a.curStocks)} | <b>Wallet:</b> <span class="${a.wallet > 5000000 ? 'tag-red' : 'tag-green'}">${fmtMoney(a.wallet)}</span></p>
+          <p>👉 <b>Step 1 — Max City Bank ($2B Cap):</b> ${bankGap > 0 ? `Deposit <b>${fmtMoney(bankGap)}</b> more to cap the $2B bank with 10/10 Bank Interest merits.` : `<span class="tag-green">$2B City Bank Capped!</span>`}</p>
+          <p>👉 <b>Step 2 — Dividend Stock Priority:</b> Route post-$2B profits into <b>SYM</b> (Drug Pack), <b>FHG</b> (Feathery Hotel Coupon), and <b>TCI</b> (+10% Bank Interest).</p>
+          <p>👉 <b>Step 3 — Mug Protection:</b> Keep wallet cash below <b>$5,000,000</b> by parking cash in stocks or faction vault immediately after bazaar sales.</p>
+        </div>
+      `;
+    } else if (state.page === 'intel') {
+      root.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">🔌 External Connectors (FFScouter, Torn Intel, Torn Reports, Weav3r)</h3>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:14px;">
+            <div>
+              <b>FFScouter</b>
+              <input id="ffsKey" type="password" placeholder="FFScouter Key" value="${state.ext.ffsKey}" style="width:100%;margin:5px 0;" />
+              <input id="ffsUrl" type="text" placeholder="Optional FFScouter Endpoint" value="${state.ext.ffsUrl}" style="width:100%;" />
+            </div>
+            <div>
+              <b>Torn Intel (Foreign Stock / War)</b>
+              <input id="intelKey" type="password" placeholder="Torn Intel Key" value="${state.ext.intelKey}" style="width:100%;margin:5px 0;" />
+              <input id="intelUrl" type="text" placeholder="Torn Intel Endpoint URL" value="${state.ext.intelUrl}" style="width:100%;" />
+            </div>
+            <div>
+              <b>Torn Reports & Weav3r Price List</b>
+              <input id="reportsUrl" type="text" placeholder="Torn Reports JSON URL" value="${state.ext.reportsUrl}" style="width:100%;margin:5px 0;" />
+              <input id="weav3rUrl" type="text" placeholder="Weav3r Price List URL" value="${state.ext.weav3rUrl}" style="width:100%;" />
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="saveExtBtn" class="primary">Save Connector Settings</button>
+            <button id="exportDbBtn" class="secondary">Export IndexedDB Logs (JSON)</button>
+            <button id="clearDbBtn" class="secondary">Clear IndexedDB Cache</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('saveExtBtn').onclick = () => {
+        state.ext.ffsKey = document.getElementById('ffsKey').value.trim();
+        state.ext.ffsUrl = document.getElementById('ffsUrl').value.trim();
+        state.ext.intelKey = document.getElementById('intelKey').value.trim();
+        state.ext.intelUrl = document.getElementById('intelUrl').value.trim();
+        state.ext.reportsUrl = document.getElementById('reportsUrl').value.trim();
+        state.ext.weav3rUrl = document.getElementById('weav3rUrl').value.trim();
+        saveConfig();
+        alert('Connector settings saved.');
+      };
+      document.getElementById('exportDbBtn').onclick = () => {
+        const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
+        const aEl = document.createElement('a');
+        aEl.href = URL.createObjectURL(blob);
+        aEl.download = `torn-logs-${Date.now()}.json`;
+        aEl.click();
+      };
+      document.getElementById('clearDbBtn').onclick = async () => {
+        if (!confirm('Clear all cached IndexedDB logs?')) return;
+        await clearAllLogs();
+        state.logs = [];
+        renderPage();
+      };
+    }
+  }
+
+  // --- Event Wiring ---
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.page = btn.getAttribute('data-page');
+      renderPage();
+    };
+  });
+
+  document.getElementById('btnQuickSync').onclick = () => runSync(false);
+  document.getElementById('btnFullSync').onclick = () => runSync(true);
+  document.getElementById('btnStopSync').onclick = () => { state.stopRequested = true; };
+  ['buildType', 'horizon', 'travelCap', 'bankApr'].forEach((id) => {
+    document.getElementById(id).onchange = () => { saveConfig(); renderPage(); };
+  });
+
+  (async () => {
+    loadConfig();
+    state.logs = await getAllLogs();
+    if (document.getElementById('apiKey').value) {
+      await runSync(false);
+    } else {
+      renderPage();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
