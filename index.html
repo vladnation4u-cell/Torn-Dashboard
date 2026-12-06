@@ -239,7 +239,7 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'tp4_web_cfg_v46';
+  const CFG_KEY = 'tp4_web_cfg_v47';
   const DB_NAME = 'TornPlannerDB_v4';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -362,7 +362,6 @@
     page: 'overview',
     stopRequested: false,
     user: null,
-    factionPerks: [],
     logs: [],
     gymFilter: 'everyday',
     gymPreset: 'last7d',
@@ -467,7 +466,7 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function fetchTornWithWait(url, statusEl, allowNonFatalError = false) {
+  async function fetchTornWithWait(url, statusEl) {
     while (!state.stopRequested) {
       const res = await fetch(url);
       const data = await res.json();
@@ -479,7 +478,6 @@
           }
           continue;
         }
-        if (allowNonFatalError) return null;
         throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
       }
       return data;
@@ -514,22 +512,14 @@
     };
   }
 
-  // Parses faction Steadfast % from Torn user perks (and optional faction perks)
-  function parseFactionSteadfast(userData, factionData) {
+  function parseFactionSteadfast(userData) {
     const sf = { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 };
-    const lines = [];
-    if (Array.isArray(userData?.faction_perks)) lines.push(...userData.faction_perks);
-    if (Array.isArray(factionData?.upgrades)) {
-      for (const upg of factionData.upgrades) {
-        if (upg && upg.name) lines.push(String(upg.name));
-      }
-    }
-    state.factionPerks = lines;
+    const lines = Array.isArray(userData?.faction_perks) ? userData.faction_perks : [];
 
     for (const rawLine of lines) {
       const line = String(rawLine);
       const lower = line.toLowerCase();
-      if (!lower.includes('gym gains') && !lower.includes('steadfast')) continue;
+      if (!lower.includes('gym gains')) continue;
       const pctMatch = line.match(/\+?(\d+(?:\.\d+)?)\s*%/);
       const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
       if (!pct) continue;
@@ -563,14 +553,6 @@
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
       state.user = userData;
-
-      const factionId = userData?.faction?.faction_id;
-      let factionData = null;
-      if (factionId) {
-        const facUrl = `https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic&key=${encodeURIComponent(cfg.apiKey)}`;
-        factionData = await fetchTornWithWait(facUrl, statusEl, true);
-      }
-      parseFactionSteadfast(userData, factionData);
 
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
       const existingLogs = await getAllLogs();
@@ -663,7 +645,7 @@
     const liveBoosterCd = Number(cd.booster || 0);
     const hasCdNow = liveDrugCd > 0 || liveBoosterCd > 0;
 
-    const steadfast = parseFactionSteadfast(u, null);
+    const steadfast = parseFactionSteadfast(u);
 
     const dayMap = {};
     const flightsList = [];
@@ -833,18 +815,20 @@
       const bestGain = sampleE * estGainPerE * (1 + bestSf / 100);
       const diff = bestGain - chosenGain;
 
-      if (chosenSf <= 0) {
+      if (chosenSf <= 0 && bestSf > 0) {
         statAdvice.recommendedStat = bestBoostedStat;
-        statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended for peak efficiency. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
+        statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
         statAdvice.gainDiffText = `Per ${sampleE}E: ${chosen} gives ~${fmtNum(chosenGain)} stats vs. ${bestBoostedStat} at ~${fmtNum(bestGain)} stats (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
       } else {
         statAdvice.recommendedStat = chosen;
-        statAdvice.note = `${chosen} has +${chosenSf}% Faction Steadfast active.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E on ${chosen}: ~${fmtNum(chosenGain)} est. stats (includes +${chosenSf}% Steadfast).`;
+        statAdvice.note = chosenSf > 0
+          ? `${chosen} has +${chosenSf}% Faction Steadfast from API.`
+          : `No Faction Steadfast perk detected on ${chosen} in API.`;
+        statAdvice.gainDiffText = `Per ${sampleE}E on ${chosen}: ~${fmtNum(chosenGain)} est. stats.`;
       }
     } else {
       const recSf = Number(steadfast[ratioRecommended.name]) || 0;
-      statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Steadfast).`;
+      statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Faction Steadfast).`;
       statAdvice.gainDiffText = `Est. gain per 250E on ${ratioRecommended.name}: ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
     }
 
@@ -1043,7 +1027,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Suggested Habit, Ratio & Faction Steadfast</h3>
+          <h3 style="margin-top:0;">Suggested Habit</h3>
           <div class="controls-row">
             <label class="muted">Plan:
               <select id="gymPlanSelect">
