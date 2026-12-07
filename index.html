@@ -33,7 +33,7 @@
     }
 
     .container {
-      max-width: 1180px;
+      max-width: 1220px;
       margin: 0 auto;
     }
 
@@ -70,18 +70,23 @@
     }
 
     input[type="password"],
-    input[type="text"] {
+    input[type="text"],
+    select {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 9px 12px;
-      font-size: 0.92rem;
-      min-width: 220px;
+      font-size: 0.9rem;
       outline: none;
     }
 
-    input:focus {
+    input[type="password"] {
+      min-width: 220px;
+    }
+
+    input:focus,
+    select:focus {
       border-color: var(--accent);
     }
 
@@ -183,9 +188,23 @@
       display: block;
     }
 
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
       margin-bottom: 18px;
     }
@@ -199,21 +218,27 @@
 
     .stat-label {
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       margin-bottom: 4px;
     }
 
     .stat-value {
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 700;
+    }
+
+    .stat-sub {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 4px;
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
 
     th, td {
@@ -231,16 +256,34 @@
       color: var(--muted);
     }
 
-    .raw-box {
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    details {
       margin-top: 16px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.85rem;
+      user-select: none;
+    }
+
+    .raw-box {
+      margin-top: 8px;
       background: #0b0d12;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: #cbd5e1;
-      max-height: 260px;
+      max-height: 240px;
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-word;
@@ -280,7 +323,7 @@
 
     <div class="meta-bar">
       <span id="lastSyncText">Last sync: Never</span>
-      <span id="tctClockText">TCT: --:--:--</span>
+      <span id="tctClockText">TCT (UTC): --:--:--</span>
     </div>
 
     <div class="tabs" role="tablist">
@@ -305,21 +348,18 @@
   <script>
     const V1_BASE = "https://api.torn.com";
     const STORAGE_KEY = "tcc_v1_api_key";
-    const CACHE_KEY = "tcc_v1_cache_v1";
+    const CACHE_KEY = "tcc_v1_state_cache_v2";
 
-    // Only safe, supported v1 selections are configured here.
-    // Selections requiring v2 or deprecated in v1 bundles are intentionally excluded
-    // so Torn never returns error 23 ("This selection is only available in API v2").
+    // Strictly API v1 selections. Selections requiring API v2 are omitted
+    // so Torn does not return error 23 ("This selection is only available in API v2").
     const V1_SELECTION_MAP = {
       basic: { section: "user", selection: "basic" },
       bars: { section: "user", selection: "bars" },
       cooldowns: { section: "user", selection: "cooldowns" },
-      profile: { section: "user", selection: "profile" },
+      money: { section: "user", selection: "money" },
       gym: { section: "user", selection: "gym" },
       travel: { section: "user", selection: "travel" },
       bazaar: { section: "user", selection: "bazaar" },
-      display: { section: "user", selection: "display" },
-      money: { section: "user", selection: "money" },
       factionBasic: { section: "faction", selection: "basic" },
     };
 
@@ -327,10 +367,10 @@
       overview: ["basic", "bars", "cooldowns", "money"],
       gym: ["gym", "bars"],
       flights: ["travel", "basic"],
-      trading: ["money", "display"],
-      bazaar: ["bazaar", "display"],
+      trading: ["money", "bazaar"],
+      bazaar: ["bazaar", "money"],
       faction: ["factionBasic", "basic"],
-      networth: ["money", "display", "bazaar"],
+      networth: ["money", "bazaar", "gym"],
     };
 
     const ALL_V1_KEYS = Object.keys(V1_SELECTION_MAP);
@@ -340,6 +380,9 @@
       lastSync: null,
       data: {},
       errors: [],
+      logs: [],
+      logFilterCategory: "all",
+      logFilterQuery: "",
       syncing: false,
     };
 
@@ -363,13 +406,35 @@
     };
 
     function formatNum(n) {
-      if (typeof n !== "number" || Number.isNaN(n)) return "—";
-      return n.toLocaleString("en-US");
+      const num = Number(n);
+      if (!Number.isFinite(num)) return "—";
+      return num.toLocaleString("en-US");
     }
 
     function formatCash(n) {
-      if (typeof n !== "number" || Number.isNaN(n)) return "—";
-      return "$" + n.toLocaleString("en-US");
+      const num = Number(n);
+      if (!Number.isFinite(num)) return "—";
+      return "$" + num.toLocaleString("en-US");
+    }
+
+    function formatDuration(sec) {
+      const s = Number(sec);
+      if (!Number.isFinite(s) || s <= 0) return "0s";
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = Math.floor(s % 60);
+      if (h > 0) return `${h}h ${m}m ${rem}s`;
+      if (m > 0) return `${m}m ${rem}s`;
+      return `${rem}s`;
+    }
+
+    function getTctStamp(date = new Date()) {
+      const ymd = date.toISOString().slice(0, 10);
+      const hms = date.toLocaleTimeString("en-GB", {
+        timeZone: "UTC",
+        hour12: false,
+      });
+      return `${ymd} ${hms} TCT`;
     }
 
     function updateTctClock() {
@@ -391,6 +456,18 @@
       els.statusBanner.textContent = message;
     }
 
+    function appendLog(category, message) {
+      state.logs.unshift({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        tct: getTctStamp(),
+        category,
+        message,
+      });
+      if (state.logs.length > 250) {
+        state.logs = state.logs.slice(0, 250);
+      }
+    }
+
     function saveCache() {
       try {
         localStorage.setItem(
@@ -398,6 +475,7 @@
           JSON.stringify({
             lastSync: state.lastSync,
             data: state.data,
+            logs: state.logs,
           })
         );
       } catch (_) {}
@@ -411,6 +489,7 @@
         if (parsed && typeof parsed === "object") {
           state.lastSync = parsed.lastSync || null;
           state.data = parsed.data || {};
+          state.logs = Array.isArray(parsed.logs) ? parsed.logs : [];
         }
       } catch (_) {}
     }
@@ -424,8 +503,16 @@
       return `${V1_BASE}/${cfg.section}${cleanId}?${params.toString()}`;
     }
 
-    // Fetch each v1 selection on its own so a single unsupported/restricted selection
-    // cannot fail an entire multi-selection sync batch.
+    // Torn v1 often nests the selection payload under `json[selection]` (e.g. `json.cooldowns`),
+    // while some endpoints return fields at the root (`json.player_id`, `json.strength`).
+    function normalizeV1Payload(selectionName, json) {
+      if (!json || typeof json !== "object") return {};
+      if (json[selectionName] && typeof json[selectionName] === "object") {
+        return json[selectionName];
+      }
+      return json;
+    }
+
     async function fetchSingleV1(keyName, apiKey, id = "") {
       const cfg = V1_SELECTION_MAP[keyName];
       if (!cfg) {
@@ -459,7 +546,11 @@
           };
         }
 
-        return { ok: true, keyName, data: json };
+        return {
+          ok: true,
+          keyName,
+          data: normalizeV1Payload(cfg.selection, json),
+        };
       } catch (err) {
         return {
           ok: false,
@@ -469,10 +560,16 @@
       }
     }
 
-    async function runSync(mode = "latest") {
+    function extractBazaarItems(rawBazaar) {
+      if (!rawBazaar || typeof rawBazaar !== "object") return [];
+      if (Array.isArray(rawBazaar)) return rawBazaar;
+      return Object.values(rawBazaar).filter((item) => item && typeof item === "object");
+    }
+
+    async function runSync(mode = "latest", customKeys = null) {
       const apiKey = els.apiKeyInput.value.trim();
       if (!apiKey) {
-        setBanner("error", "Please enter a valid Torn API key before syncing.");
+        setBanner("error", "Enter your Torn API key first.");
         return;
       }
 
@@ -481,31 +578,50 @@
       state.errors = [];
       els.syncLatestBtn.disabled = true;
       els.fullSyncBtn.disabled = true;
-      setBanner(
-        "info",
-        mode === "full"
-          ? "Running Full Sync on API v1 selections..."
-          : `Syncing ${state.activeTab.toUpperCase()} selections on API v1...`
-      );
 
       const keysToFetch =
-        mode === "full"
+        customKeys ||
+        (mode === "full"
           ? ALL_V1_KEYS
-          : Array.from(new Set([...(TAB_SELECTIONS[state.activeTab] || []), "basic"]));
+          : Array.from(new Set([...(TAB_SELECTIONS[state.activeTab] || []), "basic"])));
+
+      setBanner(
+        "info",
+        `Syncing ${keysToFetch.length} API v1 selection(s): ${keysToFetch.join(", ")}...`
+      );
 
       const results = await Promise.all(
         keysToFetch.map((k) => fetchSingleV1(k, apiKey))
       );
 
+      let updatedCount = 0;
       for (const item of results) {
         if (item.ok) {
           state.data[item.keyName] = item.data;
+          updatedCount += 1;
         } else {
           state.errors.push(item);
+          appendLog("error", `${item.keyName} failed [${item.error.code}]: ${item.error.message}`);
         }
       }
 
       state.lastSync = new Date().toISOString();
+      appendLog(
+        "sync",
+        `${mode === "full" ? "Full Sync" : "Sync Latest"} finished: ${updatedCount}/${keysToFetch.length} selections updated.`
+      );
+
+      if (state.data.basic?.name) {
+        appendLog(
+          "player",
+          `Player ${state.data.basic.name} [${state.data.basic.player_id}] — Level ${state.data.basic.level}, Status: ${state.data.basic.status?.state || "Unknown"}`
+        );
+      }
+
+      if (typeof state.data.money?.money_onhand === "number") {
+        appendLog("trading", `Wallet Cash snapshot: ${formatCash(state.data.money.money_onhand)}`);
+      }
+
       state.syncing = false;
       els.syncLatestBtn.disabled = false;
       els.fullSyncBtn.disabled = false;
@@ -513,16 +629,27 @@
       renderAll();
 
       if (state.errors.length === 0) {
-        setBanner("info", `Sync complete (${results.length} v1 selections updated).`);
+        setBanner("info", `Sync complete (${updatedCount}/${keysToFetch.length} v1 selections updated).`);
       } else {
         const summary = state.errors
           .map((e) => `${e.keyName} [${e.error.code}]: ${e.error.message}`)
           .join(" | ");
-        setBanner(
-          "warn",
-          `Partial sync completed with warnings — ${summary}`
-        );
+        setBanner("warn", `Updated ${updatedCount}/${keysToFetch.length} selections — ${summary}`);
       }
+    }
+
+    function getFilteredLogs() {
+      return state.logs.filter((entry) => {
+        const matchesCat =
+          state.logFilterCategory === "all" || entry.category === state.logFilterCategory;
+        const q = state.logFilterQuery.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          entry.message.toLowerCase().includes(q) ||
+          entry.tct.toLowerCase().includes(q) ||
+          entry.category.toLowerCase().includes(q);
+        return matchesCat && matchesQuery;
+      });
     }
 
     function renderOverview() {
@@ -531,42 +658,137 @@
       const cooldowns = state.data.cooldowns || {};
       const money = state.data.money || {};
 
-      const energy = bars.energy ? `${bars.energy.current}/${bars.energy.maximum}` : "—";
-      const nerve = bars.nerve ? `${bars.nerve.current}/${bars.nerve.maximum}` : "—";
-      const happy = bars.happy ? `${bars.happy.current}/${bars.happy.maximum}` : "—";
-      const life = bars.life ? `${bars.life.current}/${bars.life.maximum}` : "—";
+      const energy = bars.energy ? `${formatNum(bars.energy.current)}/${formatNum(bars.energy.maximum)}` : "—";
+      const nerve = bars.nerve ? `${formatNum(bars.nerve.current)}/${formatNum(bars.nerve.maximum)}` : "—";
+      const happy = bars.happy ? `${formatNum(bars.happy.current)}/${formatNum(bars.happy.maximum)}` : "—";
+      const life = bars.life ? `${formatNum(bars.life.current)}/${formatNum(bars.life.maximum)}` : "—";
+
+      const bankVal = money.vault_amount ?? money.city_bank ?? money.bank;
+      const filteredLogs = getFilteredLogs();
 
       els.panels.overview.innerHTML = `
+        <div class="section-head">
+          <h2>Overview &amp; TCT Activity Logs</h2>
+          <button type="button" onclick="runSync('latest', ['basic','bars','cooldowns','money'])">Refresh Overview</button>
+        </div>
+
         <div class="grid">
           <div class="stat-card">
             <div class="stat-label">Player</div>
-            <div class="stat-value">${basic.name ? `${basic.name} [${basic.player_id}]` : "—"}</div>
+            <div class="stat-value">${basic.name ? `${basic.name} [${basic.player_id ?? ""}]` : "—"}</div>
+            <div class="stat-sub">Faction ID: ${basic.faction?.faction_id ?? "None / Unknown"}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Level / Status</div>
             <div class="stat-value">${basic.level ?? "—"} · ${basic.status?.state || "—"}</div>
+            <div class="stat-sub">${basic.status?.description || ""}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Cash on Hand</div>
             <div class="stat-value">${formatCash(money.money_onhand)}</div>
+            <div class="stat-sub">Points: ${formatNum(money.points)}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Bank Balance</div>
-            <div class="stat-value">${formatCash(money.vault ?? money.bank)}</div>
+            <div class="stat-label">Bank / Vault</div>
+            <div class="stat-value">${formatCash(bankVal)}</div>
+            <div class="stat-sub">Cayman: ${formatCash(money.cayman_bank)}</div>
           </div>
         </div>
+
         <div class="grid">
           <div class="stat-card"><div class="stat-label">Energy</div><div class="stat-value">${energy}</div></div>
           <div class="stat-card"><div class="stat-label">Nerve</div><div class="stat-value">${nerve}</div></div>
           <div class="stat-card"><div class="stat-label">Happy</div><div class="stat-value">${happy}</div></div>
           <div class="stat-card"><div class="stat-label">Life</div><div class="stat-value">${life}</div></div>
         </div>
-        <div class="stat-card">
+
+        <div class="stat-card" style="margin-bottom: 18px;">
           <div class="stat-label">Cooldowns</div>
-          <div>Drug: ${cooldowns.drug ?? "—"}s · Medical: ${cooldowns.medical ?? "—"}s · Booster: ${cooldowns.booster ?? "—"}s</div>
+          <div>
+            Drug: <strong>${formatDuration(cooldowns.drug)}</strong> ·
+            Medical: <strong>${formatDuration(cooldowns.medical)}</strong> ·
+            Booster: <strong>${formatDuration(cooldowns.booster)}</strong>
+          </div>
         </div>
-        <div class="raw-box">${JSON.stringify({ basic, bars, cooldowns, money }, null, 2)}</div>
+
+        <div class="section-head">
+          <h2>TCT Logs</h2>
+          <button type="button" id="clearLogsBtn">Clear Logs</button>
+        </div>
+
+        <div class="filter-row">
+          <select id="logCategorySelect">
+            <option value="all" ${state.logFilterCategory === "all" ? "selected" : ""}>All Categories</option>
+            <option value="sync" ${state.logFilterCategory === "sync" ? "selected" : ""}>Sync</option>
+            <option value="player" ${state.logFilterCategory === "player" ? "selected" : ""}>Player</option>
+            <option value="trading" ${state.logFilterCategory === "trading" ? "selected" : ""}>Trading</option>
+            <option value="error" ${state.logFilterCategory === "error" ? "selected" : ""}>Errors</option>
+          </select>
+          <input
+            id="logSearchInput"
+            type="text"
+            placeholder="Filter TCT logs..."
+            value="${state.logFilterQuery.replace(/"/g, "&quot;")}"
+          />
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>TCT Timestamp</th>
+              <th>Category</th>
+              <th>Event</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              filteredLogs.length
+                ? filteredLogs
+                    .slice(0, 40)
+                    .map(
+                      (l) => `
+                  <tr>
+                    <td>${l.tct}</td>
+                    <td>${l.category}</td>
+                    <td>${l.message}</td>
+                  </tr>
+                `
+                    )
+                    .join("")
+                : `<tr><td colspan="3" class="muted">No TCT log entries match the current filter.</td></tr>`
+            }
+          </tbody>
+        </table>
+
+        <details>
+          <summary>Raw Overview Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify({ basic, bars, cooldowns, money }, null, 2)}</div>
+        </details>
       `;
+
+      const catSelect = document.getElementById("logCategorySelect");
+      const searchInput = document.getElementById("logSearchInput");
+      const clearBtn = document.getElementById("clearLogsBtn");
+
+      if (catSelect) {
+        catSelect.addEventListener("change", (e) => {
+          state.logFilterCategory = e.target.value;
+          renderOverview();
+        });
+      }
+      if (searchInput) {
+        searchInput.addEventListener("input", (e) => {
+          state.logFilterQuery = e.target.value;
+          renderOverview();
+        });
+      }
+      if (clearBtn) {
+        clearBtn.addEventListener("click", () => {
+          state.logs = [];
+          saveCache();
+          renderOverview();
+        });
+      }
     }
 
     function renderGym() {
@@ -578,11 +800,15 @@
         ["Dexterity", gym.dexterity],
       ];
       const total = stats.reduce(
-        (acc, [, val]) => (typeof val === "number" ? acc + val : acc),
+        (sum, [, val]) => (Number.isFinite(Number(val)) ? sum + Number(val) : sum),
         0
       );
 
       els.panels.gym.innerHTML = `
+        <div class="section-head">
+          <h2>Gym Progression</h2>
+          <button type="button" onclick="runSync('latest', ['gym','bars'])">Sync Gym</button>
+        </div>
         <div class="grid">
           ${stats
             .map(
@@ -599,78 +825,134 @@
             <div class="stat-value">${total > 0 ? formatNum(total) : "—"}</div>
           </div>
         </div>
-        <div class="raw-box">${JSON.stringify(gym, null, 2)}</div>
+        <details>
+          <summary>Raw Gym Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify(gym, null, 2)}</div>
+        </details>
       `;
     }
 
     function renderFlights() {
       const travel = state.data.travel || {};
       const basic = state.data.basic || {};
+
       els.panels.flights.innerHTML = `
+        <div class="section-head">
+          <h2>Travel &amp; Flight Logistics</h2>
+          <button type="button" onclick="runSync('latest', ['travel','basic'])">Sync Travel</button>
+        </div>
         <div class="grid">
           <div class="stat-card">
-            <div class="stat-label">Destination</div>
+            <div class="stat-label">Current Location / Destination</div>
             <div class="stat-value">${travel.destination || basic.status?.description || "Torn"}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Method</div>
+            <div class="stat-label">Travel Method</div>
             <div class="stat-value">${travel.method || "—"}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Time Left</div>
-            <div class="stat-value">${typeof travel.time_left === "number" ? `${travel.time_left}s` : "—"}</div>
+            <div class="stat-value">${travel.time_left ? formatDuration(travel.time_left) : "0s"}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Departed At</div>
+            <div class="stat-value">${travel.departed ? new Date(travel.departed * 1000).toISOString().replace("T", " ").slice(0, 19) + " TCT" : "—"}</div>
           </div>
         </div>
-        <div class="raw-box">${JSON.stringify(travel, null, 2)}</div>
+        <details>
+          <summary>Raw Travel Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify(travel, null, 2)}</div>
+        </details>
       `;
     }
 
     function renderTrading() {
       const money = state.data.money || {};
+      const items = extractBazaarItems(state.data.bazaar);
+      const totalMarket = items.reduce(
+        (acc, it) => acc + (Number(it.quantity) || 0) * (Number(it.market_price) || 0),
+        0
+      );
+      const totalListed = items.reduce(
+        (acc, it) => acc + (Number(it.quantity) || 0) * (Number(it.cost) || 0),
+        0
+      );
+
       els.panels.trading.innerHTML = `
+        <div class="section-head">
+          <h2>Trading &amp; Liquidity Snapshot</h2>
+          <button type="button" onclick="runSync('latest', ['money','bazaar'])">Sync Trading</button>
+        </div>
         <div class="grid">
           <div class="stat-card">
-            <div class="stat-label">Wallet Cash</div>
+            <div class="stat-label">Cash on Hand</div>
             <div class="stat-value">${formatCash(money.money_onhand)}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Company / Caymans</div>
-            <div class="stat-value">${formatCash(money.company)} / ${formatCash(money.cayman_bank)}</div>
+            <div class="stat-label">Cayman Bank</div>
+            <div class="stat-value">${formatCash(money.cayman_bank)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Bazaar Listed Value</div>
+            <div class="stat-value">${formatCash(totalListed)}</div>
+            <div class="stat-sub">Market Value: ${formatCash(totalMarket)}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Points</div>
             <div class="stat-value">${formatNum(money.points)}</div>
           </div>
         </div>
-        <p class="muted">API v1 mode active — no v2-only selections requested.</p>
-        <div class="raw-box">${JSON.stringify(money, null, 2)}</div>
+        <details>
+          <summary>Raw Money Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify(money, null, 2)}</div>
+        </details>
       `;
     }
 
     function renderBazaar() {
-      const bazaar = state.data.bazaar;
-      const items = Array.isArray(bazaar) ? bazaar : [];
+      const items = extractBazaarItems(state.data.bazaar);
+      const totalUnits = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
+      const totalValue = items.reduce(
+        (sum, i) => sum + (Number(i.quantity) || 0) * (Number(i.cost) || 0),
+        0
+      );
 
       const rows = items.length
         ? items
-            .map(
-              (item) => `
-          <tr>
-            <td>${item.name || item.ID || "Item"}</td>
-            <td>${formatNum(item.quantity)}</td>
-            <td>${formatCash(item.market_price)}</td>
-            <td>${formatCash(item.cost)}</td>
-          </tr>
-        `
-            )
+            .map((item) => {
+              const qty = Number(item.quantity) || 0;
+              const cost = Number(item.cost) || 0;
+              const mkt = Number(item.market_price) || 0;
+              return `
+                <tr>
+                  <td>${item.name || "Item"} [${item.ID ?? ""}]</td>
+                  <td>${formatNum(qty)}</td>
+                  <td>${formatCash(mkt)}</td>
+                  <td>${formatCash(cost)}</td>
+                  <td>${formatCash(qty * cost)}</td>
+                </tr>
+              `;
+            })
             .join("")
-        : `<tr><td colspan="4" class="muted">No bazaar items loaded yet.</td></tr>`;
+        : `<tr><td colspan="5" class="muted">No bazaar items found (bazaar empty or not synced yet).</td></tr>`;
 
       els.panels.bazaar.innerHTML = `
+        <div class="section-head">
+          <h2>Bazaar Inventory</h2>
+          <button type="button" onclick="runSync('latest', ['bazaar'])">Sync Bazaar</button>
+        </div>
         <div class="grid">
           <div class="stat-card">
-            <div class="stat-label">Listed Bazaar Slots / Items</div>
-            <div class="stat-value">${items.length}</div>
+            <div class="stat-label">Unique Listings</div>
+            <div class="stat-value">${formatNum(items.length)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Stock Units</div>
+            <div class="stat-value">${formatNum(totalUnits)}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Listed Value</div>
+            <div class="stat-value">${formatCash(totalValue)}</div>
           </div>
         </div>
         <table>
@@ -679,49 +961,59 @@
               <th>Item</th>
               <th>Qty</th>
               <th>Market Price</th>
-              <th>Bazaar Price</th>
+              <th>Listed Price</th>
+              <th>Line Value</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
-        <div class="raw-box">${JSON.stringify(bazaar || {}, null, 2)}</div>
+        <details>
+          <summary>Raw Bazaar Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify(state.data.bazaar || {}, null, 2)}</div>
+        </details>
       `;
     }
 
     function renderFaction() {
       const faction = state.data.factionBasic || {};
-      const members = faction.members && typeof faction.members === "object"
-        ? Object.entries(faction.members)
-        : [];
+      const members =
+        faction.members && typeof faction.members === "object"
+          ? Object.entries(faction.members)
+          : [];
 
-      const memberRows = members.length
+      const rows = members.length
         ? members
-            .slice(0, 25)
+            .slice(0, 50)
             .map(
               ([id, m]) => `
           <tr>
             <td>${m.name || "Member"} [${id}]</td>
             <td>${m.position || "—"}</td>
+            <td>${formatNum(m.level)}</td>
             <td>${m.status?.description || m.status?.state || "—"}</td>
           </tr>
         `
             )
             .join("")
-        : `<tr><td colspan="3" class="muted">No faction data synced yet.</td></tr>`;
+        : `<tr><td colspan="4" class="muted">No faction members loaded yet.</td></tr>`;
 
       els.panels.faction.innerHTML = `
+        <div class="section-head">
+          <h2>Faction Overview</h2>
+          <button type="button" onclick="runSync('latest', ['factionBasic'])">Sync Faction</button>
+        </div>
         <div class="grid">
           <div class="stat-card">
-            <div class="stat-label">Faction</div>
-            <div class="stat-value">${faction.name ? `${faction.name} [${faction.ID}]` : "—"}</div>
+            <div class="stat-label">Faction Name</div>
+            <div class="stat-value">${faction.name ? `${faction.name} [${faction.ID ?? ""}]` : "—"}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Respect</div>
             <div class="stat-value">${formatNum(faction.respect)}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Members Shown</div>
-            <div class="stat-value">${members.length ? Math.min(members.length, 25) : 0} / ${members.length}</div>
+            <div class="stat-label">Members</div>
+            <div class="stat-value">${formatNum(members.length)}</div>
           </div>
         </div>
         <table>
@@ -729,45 +1021,55 @@
             <tr>
               <th>Member</th>
               <th>Position</th>
+              <th>Level</th>
               <th>Status</th>
             </tr>
           </thead>
-          <tbody>${memberRows}</tbody>
+          <tbody>${rows}</tbody>
         </table>
-        <div class="raw-box">${JSON.stringify(faction, null, 2)}</div>
+        <details>
+          <summary>Raw Faction Payload (v1)</summary>
+          <div class="raw-box">${JSON.stringify(faction, null, 2)}</div>
+        </details>
       `;
     }
 
     function renderNetworth() {
       const money = state.data.money || {};
-      const bazaar = Array.isArray(state.data.bazaar) ? state.data.bazaar : [];
-      const bazaarValue = bazaar.reduce((sum, item) => {
-        const qty = typeof item.quantity === "number" ? item.quantity : 0;
-        const price = typeof item.cost === "number" ? item.cost : 0;
-        return sum + qty * price;
-      }, 0);
+      const items = extractBazaarItems(state.data.bazaar);
+      const bazaarValue = items.reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.cost) || 0),
+        0
+      );
 
-      const liquidCash =
-        (typeof money.money_onhand === "number" ? money.money_onhand : 0) +
-        (typeof money.vault === "number" ? money.vault : 0) +
-        (typeof money.cayman_bank === "number" ? money.cayman_bank : 0);
+      const wallet = Number(money.money_onhand) || 0;
+      const bank = Number(money.vault_amount ?? money.city_bank ?? money.bank) || 0;
+      const cayman = Number(money.cayman_bank) || 0;
+      const company = Number(money.company) || 0;
+      const subtotal = wallet + bank + cayman + company + bazaarValue;
 
       els.panels.networth.innerHTML = `
+        <div class="section-head">
+          <h2>Networth Breakdown (v1 Tracked Assets)</h2>
+          <button type="button" onclick="runSync('latest', ['money','bazaar'])">Sync Assets</button>
+        </div>
         <div class="grid">
           <div class="stat-card">
-            <div class="stat-label">Liquid Cash &amp; Vault/Cayman</div>
-            <div class="stat-value">${formatCash(liquidCash)}</div>
+            <div class="stat-label">Cash + Bank + Cayman</div>
+            <div class="stat-value">${formatCash(wallet + bank + cayman)}</div>
           </div>
           <div class="stat-card">
             <div class="stat-label">Bazaar Stock Value</div>
             <div class="stat-value">${formatCash(bazaarValue)}</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Tracked Subtotal (v1)</div>
-            <div class="stat-value">${formatCash(liquidCash + bazaarValue)}</div>
+            <div class="stat-label">Tracked v1 Subtotal</div>
+            <div class="stat-value">${formatCash(subtotal)}</div>
           </div>
         </div>
-        <p class="muted">Note: Dedicated v2 networth snapshots are omitted in API v1-only mode.</p>
+        <p class="muted">
+          Dedicated networth snapshots are omitted in API v1-only mode, so this calculates live cash, bank/cayman balances, and bazaar stock value from v1 endpoints.
+        </p>
       `;
     }
 
@@ -795,8 +1097,16 @@
 
     els.tabButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.activeTab = btn.dataset.tab;
+        const nextTab = btn.dataset.tab;
+        state.activeTab = nextTab;
         renderAll();
+
+        const apiKey = els.apiKeyInput.value.trim();
+        const needed = TAB_SELECTIONS[nextTab] || [];
+        const missing = needed.filter((k) => !state.data[k]);
+        if (apiKey && missing.length > 0 && !state.syncing) {
+          runSync("latest", missing);
+        }
       });
     });
 
