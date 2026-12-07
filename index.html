@@ -12,7 +12,7 @@
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 48px; }
     .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
     .brand h1 { margin: 0; font-size: 18px; }
     .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
@@ -23,8 +23,9 @@
     button.secondary.active { border-color: var(--accent); color: var(--accent); }
     button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
     #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
-    .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .cd-lines { margin-top: 4px; font-size: 12.5px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
     .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
@@ -66,14 +67,14 @@
         <p>TCT logs • Travel &amp; FIFO profit tracker • Gym, Bazaar, Trading, Faction &amp; Networth</p>
       </div>
       <div class="sync-controls">
-        <input id="apiKey" type="password" placeholder="Torn API Key" style="width: 190px;" />
+        <input id="apiKey" type="password" placeholder="Full Access API Key" style="width: 205px;" />
         <button id="btnQuickSync">Sync Latest</button>
-        <button id="btnFullSync" class="secondary">Full Sync (to Day 1)</button>
+        <button id="btnFullSync" class="secondary">Full Sync</button>
         <button id="btnStopSync" class="danger" style="display: none;">Stop</button>
       </div>
     </div>
 
-    <div id="syncStatus">Ready. Enter your Torn API key to sync profile, travel, logs, and market history.</div>
+    <div id="syncStatus">Enter a <b>Full Access API key</b> above and click <b>Sync Latest</b> or <b>Full Sync</b> to sync your account and logs.</div>
     <div id="liveTopStrip" class="live-strip"></div>
 
     <div class="nav">
@@ -154,7 +155,7 @@
     }
     return Math.round(v).toLocaleString('en-US');
   };
-  const fmtCd = (sec) => { sec = Math.max(0, Number(sec) || 0); return !sec ? '0m (Ready)' : `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`; };
+  const fmtCd = (sec) => { sec = Math.max(0, Number(sec) || 0); return !sec ? 'Ready' : `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`; };
   function fmtDurationSec(sec) {
     const s = Number(sec || 0);
     if (!Number.isFinite(s) || s <= 0) return '';
@@ -638,6 +639,17 @@
     return sf;
   }
 
+  function hasMedicalCapUpgrade(userData, factionData) {
+    const lines = [
+      ...(Array.isArray(userData?.faction_perks) ? userData.faction_perks : []),
+      ...(Array.isArray(factionData?.upgrades) ? factionData.upgrades.map((u) => u?.name || u?.title || '') : [])
+    ];
+    return lines.some((raw) => {
+      const low = String(raw || '').toLowerCase();
+      return (low.includes('medical cooldown') || low.includes('fortitude')) && (low.includes('9') || low.includes('hour') || low.includes('fortitude'));
+    });
+  }
+
   function extractWarDates(factionPayload) {
     const keys = new Set(), windows = [], nowSec = Math.floor(Date.now() / 1000);
     const addRange = (startTs, endTs, label) => {
@@ -729,13 +741,88 @@
       }
     };
     inspectObj(propData);
-    let propName = propData?.name || propData?.property || (typeof userData?.property === 'string' ? userData.property : userData?.property?.name) || '';
-    if (!propName && Array.isArray(propData?.properties) && propData.properties.length) { propName = propData.properties[0]?.name || propData.properties[0]?.property || ''; inspectObj(propData.properties[0]); }
-    if (!propName && propData && typeof propData === 'object') { const match = Object.values(propData).find((v) => v && typeof v === 'object' && (v.name || v.property)); if (match) { propName = match.name || match.property || ''; inspectObj(match); } }
+
+    let propObj = null;
+    if (propData && typeof propData === 'object') {
+      if (propData.name || propData.property || propData.owner_id !== undefined || propData.user_id !== undefined || propData.rental_period !== undefined || propData.upkeep !== undefined) {
+        propObj = propData;
+      } else if (Array.isArray(propData.properties) && propData.properties.length) {
+        propObj = propData.properties[0];
+      } else {
+        const match = Object.values(propData).find((v) => v && typeof v === 'object' && (v.name || v.property || v.owner_id !== undefined || v.rental_period !== undefined || v.upkeep !== undefined));
+        if (match) propObj = match;
+      }
+    }
+
+    let propName = propObj?.name || propObj?.property || (typeof userData?.property === 'string' ? userData.property : userData?.property?.name) || '';
     const isPrivateIsland = String(propName || '').toLowerCase().includes('private island') || serialized.includes('private island');
     if (isPrivateIsland && serialized.includes('airstrip')) hasAirstrip = true;
     if (!propHappy && isPrivateIsland) propHappy = 5225;
-    return { propertyName: propName || 'Property', isPrivateIsland, hasAirstrip, maxH: Math.max(directMax, propHappy, 100) };
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const playerId = Number(userData?.player_id || 0);
+    const ownerId = Number(propObj?.owner_id ?? propObj?.owner ?? 0);
+    const rentedById = Number(propObj?.rented_by ?? propObj?.tenant_id ?? 0);
+
+    let rentalDaysLeft = null;
+    const rawDaysLeft = propObj?.days_left ?? propObj?.rental_days_left ?? propObj?.lease_days_left ?? propObj?.rental_period_days ?? null;
+    if (rawDaysLeft !== null && rawDaysLeft !== undefined && String(rawDaysLeft).trim() !== '') {
+      const n = parseFloat(String(rawDaysLeft));
+      if (Number.isFinite(n)) rentalDaysLeft = Math.max(0, Math.round(n));
+    }
+    if (rentalDaysLeft === null) {
+      const rawEndTs = propObj?.rental_end ?? propObj?.lease_end ?? propObj?.expires_at ?? propObj?.rental_until ?? 0;
+      const endTs = Number(rawEndTs || 0);
+      if (endTs > nowSec) {
+        rentalDaysLeft = Math.max(1, Math.ceil((endTs - nowSec) / 86400));
+      } else if (propObj?.rental_period !== undefined && Number(propObj.rental_period) > 0 && propObj?.rented_since) {
+        const sinceTs = Number(propObj.rented_since || 0);
+        const calcEnd = sinceTs + Number(propObj.rental_period) * 86400;
+        if (calcEnd > nowSec) rentalDaysLeft = Math.max(1, Math.ceil((calcEnd - nowSec) / 86400));
+      }
+    }
+
+    const isRented = Boolean(
+      rentalDaysLeft !== null ||
+      Number(propObj?.rental_period || 0) > 0 ||
+      Boolean(propObj?.rented) ||
+      (rentedById > 0 && playerId > 0 && rentedById === playerId && ownerId !== playerId) ||
+      (ownerId > 0 && playerId > 0 && ownerId !== playerId)
+    );
+
+    let unpaidUpkeep = false;
+    let upkeepCost = 0;
+    for (const key of ['upkeep_due', 'unpaid_upkeep', 'upkeep_unpaid', 'upkeep_debt', 'debt', 'upkeep_cost', 'upkeep']) {
+      const v = propObj?.[key];
+      if (typeof v === 'boolean' && v && (key.includes('unpaid') || key.includes('due') || key.includes('debt'))) {
+        unpaidUpkeep = true;
+      } else if (typeof v === 'number' || (typeof v === 'string' && String(v).trim() !== '')) {
+        const num = parseCleanNumber(v, 0);
+        if (num > 0) {
+          if (key.includes('unpaid') || key.includes('due') || key.includes('debt')) {
+            unpaidUpkeep = true;
+            upkeepCost = Math.max(upkeepCost, num);
+          } else if (propObj?.upkeep_paid === false || propObj?.paid === false) {
+            unpaidUpkeep = true;
+            upkeepCost = Math.max(upkeepCost, num);
+          } else if (!upkeepCost) {
+            upkeepCost = num;
+          }
+        }
+      }
+    }
+    if (propObj?.upkeep_paid === false || propObj?.paid === false) unpaidUpkeep = true;
+
+    return {
+      propertyName: propName || 'Property',
+      isPrivateIsland,
+      hasAirstrip,
+      maxH: Math.max(directMax, propHappy, 100),
+      isRented,
+      rentalDaysLeft,
+      unpaidUpkeep,
+      upkeepCost
+    };
   }
 
   function detectTravelSetup(userData, propInfo, logs, travelData = null) {
@@ -769,7 +856,7 @@
 
   async function runSync(fullMode) {
     const cfg = saveConfig();
-    if (!cfg.apiKey) return alert('Please enter your Torn API key.');
+    if (!cfg.apiKey) return alert('Please enter your Full Access Torn API key.');
     state.stopRequested = false;
     const statusEl = document.getElementById('syncStatus'), stopBtn = document.getElementById('btnStopSync');
     stopBtn.style.display = 'inline-block';
@@ -788,7 +875,7 @@
       if (propResp) state.propertyData = propResp.property || propResp.properties || propResp;
       const factionId = userData?.faction?.faction_id;
       if (factionId) {
-        const facData = await fetchTornWithWait(`https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic,wars,rankedwars,territorywars,crimes&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        const facData = await fetchTornWithWait(`https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic,wars,rankedwars,territorywars,crimes,upgrades&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
         if (facData) { state.factionData = facData; const warInfo = extractWarDates(facData); state.warDateKeys = warInfo.keys; state.warWindows = warInfo.windows; }
       }
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
@@ -846,7 +933,9 @@
     const travelSetup = detectTravelSetup(u, propInfo, logs, state.travelData);
 
     const cd = u.cooldowns || {}, liveDrugCd = Number(cd.drug || 0), liveBoosterCd = Number(cd.booster || 0), liveMedicalCd = Number(cd.medical || 0);
-    const hasDrugCdNow = liveDrugCd > 0, hasBoosterCdNow = liveBoosterCd > 0, hasCdNow = hasDrugCdNow || hasBoosterCdNow;
+    const medCapSec = hasMedicalCapUpgrade(u, state.factionData) ? 9 * 3600 : 6 * 3600;
+    const cdCaps = { drug: 8 * 3600, booster: 24 * 3600, medical: medCapSec };
+    const hasDrugCdNow = liveDrugCd > 0, hasBoosterCdNow = liveBoosterCd > 0, hasCdNow = hasDrugCdNow || hasBoosterCdNow || liveMedicalCd > 0;
     const steadfast = parseFactionSteadfast(u);
 
     const rawStats = { Strength: Number(u.strength || 0), Defense: Number(u.defense || 0), Speed: Number(u.speed || 0), Dexterity: Number(u.dexterity || 0) };
@@ -1253,392 +1342,4 @@
     const dailyRate = (bankApr / 100) / 365, anchorTs = latestTs || Math.floor(Date.now() / 1000), anchorKey = dateKeyTCT(anchorTs), series = [];
     let hNW = curNW, hBank = curBank, hS = curStats, oNW = curNW, oBank = curBank, oS = curStats;
     for (let d = 0; d <= maxSimDays; d++) {
-      series.push({ day: d, tctDate: fmtDateTCT(anchorTs + d * 86400), tctTime: fmtTimeTCT(anchorTs + d * 86400), tctKey: shiftDateKeyTCT(anchorKey, d), hNW, oNW, hS, oS });
-      const hy = hBank * dailyRate; hBank = Math.min(2000000000, hBank + hy); hNW = Math.max(0, hNW + hy + habitDailyCash); hS += habitDailyStats;
-      const oy = oBank * dailyRate; oBank = Math.min(2000000000, oBank + oy); oNW = Math.max(0, oNW + oy + optDailyCash); oS += optDailyStats;
-    }
-    const cycleMilestones = [7, 14, 30, 60, 90].filter((n) => n <= horizonDays).map((dayNum) => {
-      const pt = series[dayNum] || series[series.length - 1];
-      return { day: dayNum, tctDate: pt.tctDate, hNW: pt.hNW, oNW: pt.oNW, nwDelta: pt.oNW - pt.hNW, hS: pt.hS, oS: pt.oS, statDelta: pt.oS - pt.hS, hGym: getGymTierAtStats(pt.hS), oGym: getGymTierAtStats(pt.oS) };
-    });
-
-    return {
-      earliestTs, latestTs, spanDays, horizonDays, donatorInfo, curE, maxE, curH, maxH, propertyName: propInfo.propertyName, travelSetup, factionSummary,
-      dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats, estGainPerE, gainPerESource,
-      totalLoggedGainAll: chrono.reduce((s, d) => s + d.gymGain, 0), totalLoggedTrainsAll: chrono.reduce((s, d) => s + d.gymTrains, 0),
-      stackProjection: { energy: stackEnergy, sessionGain: stackEnergy * estGainPerE * sfMult * 1.12, dailyGain: (stackEnergy / 2) * estGainPerE * sfMult * 1.12 },
-      candyProjection: { sessionGain: maxE * estGainPerE * sfMult * candyHappyMult, dailyGain: (maxE * 2) * estGainPerE * sfMult * candyHappyMult },
-      ecstasyProjection: { energy: ecstasyEnergy, sessionGain: ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult, dailyGain: ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult },
-      lastDayRow, lastDayStackState, lastDayHasStack, avgXanaxDay, totalXanax, totalEcstasy, odEvents, odRatePct,
-      liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow, habitDailyStats, optDailyStats,
-      flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), avgFlightsDay, optFlightsDay, abroadBuyTotal,
-      bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarTiles: bazaarTiles.slice().reverse(),
-      marketBuy, marketSell, marketFeeTotal, marketProfitTotal, tradeIn, tradeOut, tradeProfitTotal, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
-      curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
-      habitDailyCash, optDailyCash, series, cycleMilestones
-    };
-  }
-
-  function applyRangeFilter(rows, rangePreset, startStr, endStr) {
-    let out = rows.slice();
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (rangePreset === 'last7d') out = out.filter((r) => r.dKey >= dateKeyTCT(nowSec - 7 * 86400));
-    else if (rangePreset === 'last14d') out = out.filter((r) => r.dKey >= dateKeyTCT(nowSec - 14 * 86400));
-    else if (rangePreset === 'last30d') out = out.filter((r) => r.dKey >= dateKeyTCT(nowSec - 30 * 86400));
-    else if (rangePreset === 'custom') {
-      const sK = parseFlexibleDateToKey(startStr), eK = parseFlexibleDateToKey(endStr);
-      if (sK) out = out.filter((r) => r.dKey >= sK);
-      if (eK) out = out.filter((r) => r.dKey <= eK);
-    }
-    return out;
-  }
-
-  function renderRangeToolbar(prefix, rangeVal, startVal, endVal) {
-    return `
-      <div class="controls-row">
-        <button class="secondary range-btn ${rangeVal === 'last7d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last7d">Last 7d</button>
-        <button class="secondary range-btn ${rangeVal === 'last14d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last14d">Last 14d</button>
-        <button class="secondary range-btn ${rangeVal === 'last30d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last30d">Last 30d</button>
-        <button class="secondary range-btn ${rangeVal === 'all' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="all">All Synced</button>
-        <button class="secondary range-btn ${rangeVal === 'custom' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="custom">Date Range</button>
-        <span id="${prefix}CustomRangeBox" style="display:${rangeVal === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-          <input id="${prefix}StartInput" type="text" placeholder="Start (05Dec26)" value="${startVal}" style="width:112px;" />
-          <span class="muted">to</span>
-          <input id="${prefix}EndInput" type="text" placeholder="End (07Dec26)" value="${endVal}" style="width:112px;" />
-          <button id="btnApply_${prefix}" class="secondary">Apply</button>
-        </span>
-      </div>`;
-  }
-
-  function bindRangeToolbar(prefix, onRangeChange, onCustomApply) {
-    document.querySelectorAll(`.range-btn[data-range-prefix="${prefix}"]`).forEach((btn) => btn.addEventListener('click', () => { onRangeChange(btn.dataset.rangeVal); saveConfig(); renderPage(); }));
-    const applyBtn = document.getElementById(`btnApply_${prefix}`);
-    if (applyBtn) applyBtn.addEventListener('click', () => { onCustomApply(document.getElementById(`${prefix}StartInput`).value.trim(), document.getElementById(`${prefix}EndInput`).value.trim()); saveConfig(); renderPage(); });
-  }
-
-  function filterGymRows(rows) {
-    let out = rows.slice();
-    const nowSec = Math.floor(Date.now() / 1000);
-    if (state.gymPreset === 'last7d') out = out.filter((r) => r.key >= dateKeyTCT(nowSec - 7 * 86400));
-    else if (state.gymPreset === 'last14d') out = out.filter((r) => r.key >= dateKeyTCT(nowSec - 14 * 86400));
-    else if (state.gymPreset === 'last30d') out = out.filter((r) => r.key >= dateKeyTCT(nowSec - 30 * 86400));
-    else if (state.gymPreset === 'custom') {
-      const sK = parseFlexibleDateToKey(state.gymStartStr), eK = parseFlexibleDateToKey(state.gymEndStr);
-      if (sK) out = out.filter((r) => r.key >= sK);
-      if (eK) out = out.filter((r) => r.key <= eK);
-    }
-    if (state.gymFilter === 'missed_gains') out = out.filter((r) => r.bucket === 'missed_gains');
-    else if (state.gymFilter === 'on_target') out = out.filter((r) => r.bucket === 'on_target');
-    return out;
-  }
-
-  function formatDonatorDisplay(d) {
-    if (!d.isDonator) return { main: 'No', sub: '100E Standard Cap', cls: 'muted' };
-    return { main: `Yes (${d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active'})`, sub: `${d.labelType} • 150E Cap`, cls: 'tag-green' };
-  }
-
-  function renderLiveTopStrip(a) {
-    const el = document.getElementById('liveTopStrip');
-    if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
-      return;
-    }
-    const don = formatDonatorDisplay(a.donatorInfo);
-    el.innerHTML = `
-      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div><div class="muted">${don.sub}</div></div>
-      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted">Max Happy from API</div></div>
-      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div><div class="muted">Live bars from API</div></div>
-      <div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div><div class="muted">${a.gymProg.currentGym.name} • Med: ${fmtCd(a.liveMedicalCd)}</div></div>`;
-  }
-
-  function renderChartSvg(series, formatter = fmtMoney) {
-    if (!series || series.length < 2) return '';
-    const w = 860, h = 210, pad = 32;
-    const maxV = Math.max(...series.map((p) => Math.max(p.hNW, p.oNW)), 1), minV = Math.min(...series.map((p) => Math.min(p.hNW, p.oNW)), 0), span = Math.max(maxV - minV, 1);
-    const x = (i) => pad + (i / (series.length - 1)) * (w - pad * 2), y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
-    const hPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.hNW).toFixed(1)}`).join(' ');
-    const oPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.oNW).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text><text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime} TCT)</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text></svg>`;
-  }
-
-  function renderPage() {
-    const root = document.getElementById('pageRoot');
-    if (!state.user) { renderLiveTopStrip(null); root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b>.</div>`; return; }
-    const a = computeAnalytics();
-    renderLiveTopStrip(a);
-    const activeSeries = a.series.slice(0, a.horizonDays + 1), targetPt = activeSeries[activeSeries.length - 1], don = formatDonatorDisplay(a.donatorInfo);
-
-    if (state.page === 'overview') {
-      const isStatsMode = state.overviewChartMode === 'stats';
-      const chartSeries = activeSeries.map((p) => ({ day: p.day, tctDate: p.tctDate, tctTime: p.tctTime, hNW: isStatsMode ? p.hS : p.hNW, oNW: isStatsMode ? p.oS : p.oNW }));
-      const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.curStats)}</div><div class="muted">${a.gymProg.currentGym.name} (${a.gymProg.pctToNext.toFixed(1)}% to next)</div></div>
-          <div class="card"><div class="muted">Current Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
-          <div class="card"><div class="muted">Suggested Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
-          <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
-        </div>
-        <div class="card">
-          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-            <h3 style="margin:0;">${isStatsMode ? 'Gym Stats Trajectory' : 'Networth Trajectory'}: Current Habit (Amber) vs. Suggested Habit (Green)</h3>
-            <div class="controls-row" style="margin-bottom:0;">
-              <button class="secondary chart-mode-btn ${!isStatsMode ? 'active' : ''}" data-mode="networth">Networth</button>
-              <button class="secondary chart-mode-btn ${isStatsMode ? 'active' : ''}" data-mode="stats">Gym Stats</button>
-              ${[7, 14, 30, 60, 90].map((days) => `<button class="secondary cycle-btn ${a.horizonDays === days ? 'active' : ''}" data-days="${days}">Next ${days}d</button>`).join('')}
-            </div>
-          </div>
-          ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
-          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> • Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) • Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Projected Gym Stats &amp; Networth by Cycle (TCT)</h3>
-          ${renderRangeToolbar('overview', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Habit Stats</th><th>Suggested Habit Stats</th><th>Stat Gap</th><th>Current Habit NW</th><th>Suggested Habit NW</th></tr></thead><tbody>
-          ${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtNum(m.hS)} <span class="muted">(${m.hGym})</span></td><td class="tag-green">${fmtNum(m.oS)} <span class="muted">(${m.oGym})</span></td><td class="tag-blue">+${fmtNum(m.statDelta)}</td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No milestones in selected range.</td></tr>`}
-          </tbody></table>
-        </div>
-        <div class="split">
-          <div class="card"><h3 style="margin-top:0;">Account &amp; Habit Snapshot</h3><div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})</div><div>• Property &amp; Max Happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
-          <div class="card"><h3 style="margin-top:0;">Suggested Habit &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market/Trade Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
-        </div>`;
-      document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
-      document.querySelectorAll('.cycle-btn').forEach((b) => b.addEventListener('click', () => { state.trajectoryHorizon = b.dataset.days; saveConfig(); renderPage(); }));
-      bindRangeToolbar('overview', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
-    } else if (state.page === 'gym') {
-      const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
-          <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
-          <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
-          <div class="card"><div class="muted">Donator &amp; Property Happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${don.main} • ${fmtNum(a.maxH)}H</div><div class="muted">${a.propertyName} (${a.maxE}E cap)</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Suggested</h3>
-          <div class="controls-row">
-            <label class="muted">Plan: <select id="gymPlanSelect"><option value="baldr" ${state.buildType === 'baldr' ? 'selected' : ''}>Baldr (100:80:72:72)</option><option value="hank" ${state.buildType === 'hank' ? 'selected' : ''}>Hank (100:80:80:28)</option></select></label>
-            <label class="muted">Stat Focus: <select id="statFocusSelect"><option value="auto" ${state.statFocus === 'auto' ? 'selected' : ''}>Auto (Max Stats)</option><option value="Strength" ${state.statFocus === 'Strength' ? 'selected' : ''}>Strength</option><option value="Defense" ${state.statFocus === 'Defense' ? 'selected' : ''}>Defense</option><option value="Speed" ${state.statFocus === 'Speed' ? 'selected' : ''}>Speed</option><option value="Dexterity" ${state.statFocus === 'Dexterity' ? 'selected' : ''}>Dexterity</option></select></label>
-          </div>
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
-            <div><b>Last-Day Stack &amp; Booster Check:</b> <span class="${a.lastDayHasStack ? 'tag-blue' : 'tag-amber'}">${a.statAdvice.actionHeadline}</span></div>
-            <div class="muted" style="margin-top:4px;">${a.statAdvice.actionDetail}</div>
-            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${a.statAdvice.recommendedStat}</span> — ${a.statAdvice.note} <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
-            <div class="muted" style="margin-top:3px;"><b>Next Gym Path:</b> ${a.unlockSuggestion}</div>
-          </div>
-          <div class="proj-3col">
-            <div class="proj-box"><div class="tag-blue" style="font-size:13px;">Stacking Projection</div><div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.stackProjection.sessionGain)} <span class="muted">/ ${fmtNum(a.stackProjection.energy)}E</span></div><div class="muted">Daily: <b>+${fmtGain(a.stackProjection.dailyGain)}</b>/day</div></div>
-            <div class="proj-box"><div class="tag-amber" style="font-size:13px;">Candy Projection</div><div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.candyProjection.sessionGain)} <span class="muted">/ ${a.maxE}E</span></div><div class="muted">Daily: <b>+${fmtGain(a.candyProjection.dailyGain)}</b>/day</div></div>
-            <div class="proj-box"><div class="tag-purple" style="font-size:13px;">Ecstasy Projection</div><div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.ecstasyProjection.sessionGain)} <span class="muted">/ ${fmtNum(a.ecstasyProjection.energy)}E</span></div><div class="muted">Daily: <b>+${fmtGain(a.ecstasyProjection.dailyGain)}</b>/day</div></div>
-          </div>
-          <table><thead><tr><th>Stat</th><th>Current</th><th>Ratio Target</th><th>Weight</th><th>Steadfast</th></tr></thead><tbody>
-          ${a.targets.map((t) => `<tr><td><b>${t.name}</b></td><td>${fmtNum(t.current)}</td><td>${fmtNum(t.target)}</td><td>${t.weightPct}%</td><td class="${(sf[t.name] || 0) > 0 ? 'tag-green' : 'muted'}">${(sf[t.name] || 0) > 0 ? `+${sf[t.name]}%` : '0%'}</td></tr>`).join('')}
-          </tbody></table>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Daily Gym Log &amp; Exact Stats Gained (TCT)</h3>
-          <div class="controls-row">
-            <label class="muted">Filter: <select id="gymViewSelect"><option value="everyday" ${state.gymFilter === 'everyday' ? 'selected' : ''}>Everyday</option><option value="missed_gains" ${state.gymFilter === 'missed_gains' ? 'selected' : ''}>Missed Gains</option><option value="on_target" ${state.gymFilter === 'on_target' ? 'selected' : ''}>On Target</option></select></label>
-            <button class="secondary preset-btn ${state.gymPreset === 'last7d' ? 'active' : ''}" data-preset="last7d">Last 7d</button>
-            <button class="secondary preset-btn ${state.gymPreset === 'last14d' ? 'active' : ''}" data-preset="last14d">Last 14d</button>
-            <button class="secondary preset-btn ${state.gymPreset === 'last30d' ? 'active' : ''}" data-preset="last30d">Last 30d</button>
-            <button class="secondary preset-btn ${state.gymPreset === 'all' ? 'active' : ''}" data-preset="all">All Synced</button>
-            <button class="secondary preset-btn ${state.gymPreset === 'custom' ? 'active' : ''}" data-preset="custom">Date Range</button>
-            <span id="customRangeBox" style="display:${state.gymPreset === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-              <input id="gymStartInput" type="text" placeholder="Start (05Dec26)" value="${state.gymStartStr}" style="width:112px;" />
-              <span class="muted">to</span>
-              <input id="gymEndInput" type="text" placeholder="End (07Dec26)" value="${state.gymEndStr}" style="width:112px;" />
-              <button id="btnApplyRange" class="secondary">Apply</button>
-            </span>
-          </div>
-          <table><thead><tr><th>Date (TCT)</th><th>Trains</th><th>Stats Gained</th><th>Drugs / Boosters</th><th>Suggested</th></tr></thead><tbody>
-          ${filteredRows.slice(0, 60).map((r) => {
-            let badges = '';
-            if (r.isWarStack) badges += `<span class="badge badge-war">War Stack</span>`;
-            if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
-            if (r.isCandyJumpBurst) badges += `<span class="badge badge-cj">Candy Jump</span>`;
-            if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stack</span>`;
-            const primaryAction = r.stackState !== 'none' ? `On target (${r.xanax}x Xan, ${fmtNum(r.totalEnergyTracked)}E)` : (a.hasBoosterCdNow ? `Wait Booster CD (${fmtCd(a.liveBoosterCd)})` : `Train ${a.statAdvice.recommendedStat}`);
-            const statusCls = r.statusType === 'matched' ? 'tag-green' : (r.statusType === 'war' ? 'tag-amber' : (r.statusType === 'hj' ? 'tag-purple' : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
-            return `<tr><td><b>${r.day}</b></td><td><b>${fmtNum(r.gymTrains)}</b>${badges ? `<div>${badges}</div>` : ''}</td><td><span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}</td><td>${r.drugsBoostersSummary}</td><td><div class="${statusCls}"><b>${primaryAction}</b></div><div class="${statusCls}" style="margin-top:2px;">${r.statusText}</div></td></tr>`;
-          }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
-          </tbody></table>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Logged Overdoses (ODs)</h3>
-          ${a.odEvents.length ? `<table><thead><tr><th>Date &amp; Time (TCT)</th><th>Log Event</th></tr></thead><tbody>${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b> <span class="muted">${o.time || ''}</span></td><td>${o.title}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No overdose events found in synced logs.</div>`}
-        </div>`;
-      document.getElementById('gymPlanSelect').addEventListener('change', (e) => { state.buildType = e.target.value; saveConfig(); renderPage(); });
-      document.getElementById('statFocusSelect').addEventListener('change', (e) => { state.statFocus = e.target.value; saveConfig(); renderPage(); });
-      document.getElementById('gymViewSelect').addEventListener('change', (e) => { state.gymFilter = e.target.value; saveConfig(); renderPage(); });
-      document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { state.gymPreset = b.dataset.preset; saveConfig(); renderPage(); }));
-      const btnApplyRange = document.getElementById('btnApplyRange');
-      if (btnApplyRange) btnApplyRange.addEventListener('click', () => { state.gymStartStr = document.getElementById('gymStartInput').value.trim(); state.gymEndStr = document.getElementById('gymEndInput').value.trim(); state.gymPreset = 'custom'; saveConfig(); renderPage(); });
-    } else if (state.page === 'flights') {
-      const ts = a.travelSetup, noticeCls = ts.agencyStatus === 'locked' ? 'notice-box locked' : (ts.agencyStatus === 'optimal' ? 'notice-box ok' : 'notice-box');
-      const filteredFlightTimeLogs = applyRangeFilter(a.flightTimeLogEntries, state.flightRange, state.flightStartStr, state.flightEndStr);
-      root.innerHTML = `
-        <div class="${noticeCls}"><div><b>${ts.agencyHeadline}</b></div><div class="muted" style="margin-top:3px;">${ts.agencyDetail}</div><div class="muted" style="margin-top:4px;">Level <b>${ts.level}</b> • Current Location: <b>${ts.activeDestination}</b> • PI Airstrip: <b>${ts.hasAirstrip ? 'Yes' : 'No'}</b> • Large Suitcase: <b>${ts.hasLargeSuitcase ? 'Detected (+3)' : 'Recommended (+3)'}</b> • Faction Travel/Excursion Perk: <b>Up to +10 → 28 total</b></div></div>
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Flight Inventory</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${ts.currentCapacity} items</div><div class="muted">Target setup: ${ts.targetCapacity} items • Now: ${ts.activeDestination}</div></div>
-          <div class="card"><div class="muted">Flights / Day</div><div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div><div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day</div></div>
-          <div class="card"><div class="muted">Realized Matched Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Bazaar, Trade &amp; Market (-5% fee)</div></div>
-          <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">Across ${fmtNum(a.flightRows.length)} recent buys</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Recent Foreign Buys (TCT)</h3>
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Destination</th><th>Items Bought</th><th>Buy Cost</th><th>Status &amp; P/L</th></tr></thead><tbody>
-          ${a.flightRows.map((f) => {
-            const statusCls = f.statusKind === 'sold'
-              ? ((f.lotProfit ?? 0) >= 0 ? 'tag-green' : 'tag-red')
-              : (f.statusKind === 'partial' ? 'tag-amber' : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
-            const unitSub = f.unitCost > 0 ? `<div class="muted">${fmtMoney(f.unitCost)} each</div>` : '';
-            const partialProfitSub = (f.statusKind === 'partial' && f.lotProfit !== null)
-              ? `<div class="muted">Sold P/L: ${fmtSignedMoney(f.lotProfit)}</div>`
-              : '';
-            return `<tr><td><b>${f.day}</b> <span class="muted">${f.time}</span></td><td><b>${f.dest}</b></td><td>${f.item}${unitSub}</td><td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td><td class="${statusCls}"><b>${f.statusLabel}</b>${partialProfitSub}</td></tr>`;
-          }).join('') || `<tr><td colspan="5" class="muted">No foreign buy logs found yet.</td></tr>`}
-          </tbody></table>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Flight Time Log (TCT)</h3>
-          ${renderRangeToolbar('flight', state.flightRange, state.flightStartStr, state.flightEndStr)}
-          <table><thead><tr><th>Time (TCT)</th><th>Date (TCT)</th><th>Destination</th><th>Event</th><th>Details</th></tr></thead><tbody>
-          ${filteredFlightTimeLogs.slice(0, 80).map((ft) => {
-            const evCls = ft.eventLabel.toLowerCase().includes('arrive') ? 'tag-green' : (ft.eventLabel.toLowerCase().includes('board') || ft.eventLabel.toLowerCase().includes('depart') ? 'tag-amber' : 'tag-blue');
-            return `<tr><td><b>${ft.time}</b></td><td><b>${ft.day}</b></td><td><b>${ft.destination || '—'}</b></td><td class="${evCls}">${ft.eventLabel}</td><td>${ft.routeOrDetail}</td></tr>`;
-          }).join('') || `<tr><td colspan="5" class="muted">No flight time logs match this filter.</td></tr>`}
-          </tbody></table>
-        </div>`;
-      bindRangeToolbar('flight', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
-    } else if (state.page === 'trading') {
-      const filteredTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Item Market Net Sales</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div><div class="muted">5% Market Fees: -${fmtMoney(a.marketFeeTotal)} • Buys: ${fmtMoney(a.marketBuy)}</div></div>
-          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:14px;font-weight:700;"><span class="tag-green">${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">${fmtMoney(a.tradeOut)}</span></div><div class="muted">Matched Trade P/L: ${fmtSignedMoney(a.tradeProfitTotal)}</div></div>
-          <div class="card"><div class="muted">Realized All-Channel P/L</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Bazaar + Market (-5%) + Trades</div></div>
-          <div class="card"><div class="muted">Bazaar Tab</div><div style="font-size:15px;font-weight:700;" class="tag-purple">Moved to Bazaar</div><div class="muted">Sales: ${fmtMoney(a.bazaarSell)} • P/L: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Recent Player Trades, Item Market (5% Fee) &amp; Sends (TCT)</h3>
-          ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Net Cash Flow</th><th>Matched Profit / Loss</th></tr></thead><tbody>
-          ${filteredTrades.slice(0, 60).map((tr) => {
-            const feeNote = tr.fee > 0 ? `<div class="muted">5% fee: -${fmtMoney(tr.fee)}</div>` : '';
-            return `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}${feeNote}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`;
-          }).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs match this filter.</td></tr>`}
-          </tbody></table>
-        </div>`;
-      bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
-    } else if (state.page === 'bazaar') {
-      const rangedTiles = applyRangeFilter(a.bazaarTiles, state.bazaarRange, state.bazaarStartStr, state.bazaarEndStr);
-      const visibleTiles = state.bazaarActionFilter === 'all' ? rangedTiles : rangedTiles.filter((t) => t.action.toLowerCase() === state.bazaarActionFilter.toLowerCase());
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Bazaar Sales</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div><div class="muted">Buys: ${fmtMoney(a.bazaarBuy)}</div></div>
-          <div class="card"><div class="muted">Bazaar Listings</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.bazaarListCount)}</div><div class="muted">Total items listed: ${fmtNum(a.bazaarListQty)}</div></div>
-          <div class="card"><div class="muted">Bazaar Matched Profit</div><div style="font-size:17px;font-weight:700;" class="${a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div><div class="muted">From paired buy lots</div></div>
-          <div class="card"><div class="muted">Bazaar Events Shown</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtNum(visibleTiles.length)}</div><div class="muted">In selected TCT window</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Bazaar Tile Log (TCT)</h3>
-          <div class="controls-row">
-            <label class="muted">Action: <select id="bazaarActionSelect"><option value="all" ${state.bazaarActionFilter === 'all' ? 'selected' : ''}>All Actions</option><option value="Sold" ${state.bazaarActionFilter === 'Sold' ? 'selected' : ''}>Sold</option><option value="Buy" ${state.bazaarActionFilter === 'Buy' ? 'selected' : ''}>Buy</option><option value="Listed" ${state.bazaarActionFilter === 'Listed' ? 'selected' : ''}>Listed</option></select></label>
-            <button class="secondary range-btn ${state.bazaarRange === 'last7d' ? 'active' : ''}" data-brange="last7d">Last 7d</button>
-            <button class="secondary range-btn ${state.bazaarRange === 'last14d' ? 'active' : ''}" data-brange="last14d">Last 14d</button>
-            <button class="secondary range-btn ${state.bazaarRange === 'last30d' ? 'active' : ''}" data-brange="last30d">Last 30d</button>
-            <button class="secondary range-btn ${state.bazaarRange === 'all' ? 'active' : ''}" data-brange="all">All Synced</button>
-            <button class="secondary range-btn ${state.bazaarRange === 'custom' ? 'active' : ''}" data-brange="custom">Date Range</button>
-            <span id="bazaarCustomRangeBox" style="display:${state.bazaarRange === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-              <input id="bazaarStartInput" type="text" placeholder="Start (05Dec26)" value="${state.bazaarStartStr}" style="width:112px;" />
-              <span class="muted">to</span>
-              <input id="bazaarEndInput" type="text" placeholder="End (07Dec26)" value="${state.bazaarEndStr}" style="width:112px;" />
-              <button id="btnApplyBazaarRange" class="secondary">Apply</button>
-            </span>
-          </div>
-          <div class="tile-grid">
-            ${visibleTiles.slice(0, 60).map((t) => {
-              const actCls = t.action === 'Sold' ? 'tag-green' : (t.action === 'Buy' ? 'tag-red' : 'tag-blue'), amtCls = t.amount > 0 ? 'tag-green' : (t.amount < 0 ? 'tag-red' : 'muted');
-              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="${actCls}"><b>${t.action}</b></span><span class="muted"><b>${t.day}</b> • ${t.time}</span></div><div class="bazaar-tile-item">${t.item}</div><div class="bazaar-tile-meta"><span class="${amtCls}">${t.amount !== 0 ? fmtSignedMoney(t.amount) : 'Listed'}</span><span class="${t.profit === null ? 'muted' : (t.profit >= 0 ? 'tag-green' : 'tag-red')}">${t.profit === null ? '—' : `Profit ${fmtSignedMoney(t.profit)}`}</span></div></div>`;
-            }).join('') || `<div class="muted">No Bazaar tiles match this filter.</div>`}
-          </div>
-        </div>`;
-      document.getElementById('bazaarActionSelect').addEventListener('change', (e) => { state.bazaarActionFilter = e.target.value; saveConfig(); renderPage(); });
-      document.querySelectorAll('.range-btn[data-brange]').forEach((b) => b.addEventListener('click', () => { state.bazaarRange = b.dataset.brange; saveConfig(); renderPage(); }));
-      const btnApplyBazaarRange = document.getElementById('btnApplyBazaarRange');
-      if (btnApplyBazaarRange) btnApplyBazaarRange.addEventListener('click', () => { state.bazaarStartStr = document.getElementById('bazaarStartInput').value.trim(); state.bazaarEndStr = document.getElementById('bazaarEndInput').value.trim(); state.bazaarRange = 'custom'; saveConfig(); renderPage(); });
-    } else if (state.page === 'faction') {
-      const fs = a.factionSummary, filteredFactionLogs = applyRangeFilter(fs.factionActivityLogs, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Faction</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${fs.factionName}</div><div class="muted">${fs.factionId ? `ID #${fs.factionId}` : 'Not in a faction'} • Checked ${fmtTimeTCT(a.latestTs)} TCT</div></div>
-          <div class="card"><div class="muted">Faction Balance</div><div style="font-size:17px;font-weight:700;" class="${fs.balance !== null ? 'tag-green' : 'muted'}">${fs.balance !== null ? fmtMoney(fs.balance) : '—'}</div><div class="muted">${fs.balanceSource}</div></div>
-          <div class="card"><div class="muted">Organized Crime (OC)</div><div style="font-size:15px;font-weight:700;" class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${fs.signedUpOc ? fs.signedUpOc.name : (fs.isSignedUp ? 'Ready for Slot' : 'Not Signed Up')}</div><div class="muted">${fs.signedUpOc ? `${fs.signedUpOc.status} • ${fmtCd(fs.signedUpOc.timeReady)}` : 'Check faction OC roster'}</div></div>
-          <div class="card"><div class="muted">Faction Perks</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fs.perks.length}</div><div class="muted">Active faction perk lines</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Faction Activity &amp; Balance Log (TCT)</h3>
-          ${renderRangeToolbar('faction', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Category</th><th>Event</th><th>Cash Delta</th></tr></thead><tbody>
-          ${filteredFactionLogs.slice(0, 50).map((fl) => `<tr><td><b>${fl.day}</b> <span class="muted">${fl.time}</span></td><td>${fl.category}</td><td>${fl.title}</td><td class="${fl.amount > 0 ? 'tag-green' : (fl.amount < 0 ? 'tag-red' : 'muted')}">${fl.amount !== 0 ? fmtSignedMoney(fl.amount) : '—'}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">No faction balance or OC logs in selected TCT range.</td></tr>`}
-          </tbody></table>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Suggested Organized Crimes</h3>
-          <table><thead><tr><th>Crime</th><th>Role</th><th>Fit Score</th><th>Required Gear</th></tr></thead><tbody>${fs.suggestedOcs.map((o) => `<tr><td><b>${o.name}</b></td><td>${o.role}</td><td class="tag-green">${o.score}%</td><td>${o.reqItems.join(', ')}</td></tr>`).join('')}</tbody></table>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Active Faction Perks</h3>
-          ${fs.perks.length ? `<ul style="margin:0; padding-left:18px;">${fs.perks.map((p) => `<li style="margin-bottom:4px;">${p}</li>`).join('')}</ul>` : `<div class="muted">No faction perks found.</div>`}
-        </div>`;
-      bindRangeToolbar('faction', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
-    } else if (state.page === 'networth') {
-      const rangedSeries = applyRangeFilter(activeSeries.map((p) => ({ ...p, dKey: p.tctKey })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)} • ${fmtDateTimeTCT(a.latestTs)} TCT</div></div>
-          <div class="card"><div class="muted">Bank Balance</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curBank)}</div><div class="muted">Compounding model: 65% APR</div></div>
-          <div class="card"><div class="muted">Stock Market</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks)}</div><div class="muted">Portfolio value</div></div>
-          <div class="card"><div class="muted">Bazaar Value</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.curBazaar)}</div><div class="muted">Listed items valuation</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Networth Compounding Projection (${a.horizonDays}d)</h3>
-          ${renderChartSvg(activeSeries, fmtMoney)}
-          <div class="muted" style="margin-top:8px;">Current Habit Daily Net: <b>${fmtSignedMoney(a.habitDailyCash)}</b>/day → <b>${fmtMoney(targetPt.hNW)}</b> • Suggested Habit Daily Net: <b>${fmtSignedMoney(a.optDailyCash)}</b>/day → <b>${fmtMoney(targetPt.oNW)}</b></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Projected Networth Schedule (TCT)</h3>
-          ${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Day</th><th>Current Habit NW</th><th>Suggested Habit NW</th><th>Difference</th></tr></thead><tbody>
-          ${rangedSeries.slice(0, 60).map((p) => `<tr><td><b>${p.tctDate}</b> <span class="muted">${p.tctTime}</span></td><td>Day ${p.day}</td><td class="tag-amber">${fmtMoney(p.hNW)}</td><td class="tag-green">${fmtMoney(p.oNW)}</td><td class="tag-blue">${fmtSignedMoney(p.oNW - p.hNW)}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">No projection rows in selected TCT range.</td></tr>`}
-          </tbody></table>
-        </div>`;
-      bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
-    }
-  }
-
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.page = btn.dataset.page;
-      saveConfig();
-      renderPage();
-    });
-  });
-
-  document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
-  document.getElementById('btnFullSync').addEventListener('click', () => runSync(true));
-  document.getElementById('btnStopSync').addEventListener('click', () => { state.stopRequested = true; });
-
-  (async () => {
-    loadCachedItems();
-    loadConfig();
-    state.logs = await getAllLogs();
-    renderPage();
-  })();
-})();
-</script>
-</body>
-</html>
+      series.push({ day: d, tctDate: fmtDateTCT(anchorTs + d * 86400), tctTime: fmtTimeTCT(anchorTs + d * 8
