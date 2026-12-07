@@ -558,7 +558,7 @@
     const primaryItemId = d.item ?? d.item_id ?? (lineItems[0]?.id || null);
     const qty = lineItems.length
       ? lineItems.reduce((s, li) => s + li.qty, 0)
-      : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? 1, 1));
+      : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1));
     const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
     const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
     const destination = extractDestinationFromTextOrData(title, d);
@@ -648,7 +648,7 @@
       money: parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
       item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
       lineItems: tradeParsed?.lineItems || [],
-      qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? 1, 1),
+      qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
       eventType: tradeParsed?.eventType || null,
       statGain: gymParsed ? gymParsed.statGain : 0,
       trainsCount: gymParsed ? gymParsed.trainsCount : 0,
@@ -1263,7 +1263,7 @@
     const dayMap = {};
     const abroadBuyEntries = [];
     const soldQtyByItem = {};
-    const consumedItemIds = new Set();
+    const consumedQtyByItem = {};
     const odEvents = [];
     const tradeRows = [];
     const itemInventoryQueue = {};
@@ -1333,13 +1333,13 @@
         };
       }
       const t = String(l.title || '').toLowerCase();
-      const gymParsed = parseGymLogEntry(l.title, l.rawData || l, l.category);
-      const tradeParsed = extractTradeEvent(l.title, l.rawData || l, l.category);
+      const dObj = l.rawData || {};
+      const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
+      const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
-      const usedItemId = l.rawData?.item ?? l.rawData?.item_id ?? l.item;
-      if (t.includes('use') && usedItemId) {
-        consumedItemIds.add(String(usedItemId));
-      }
+      const usedItemId = dObj.item ?? dObj.item_id ?? l.item;
+      const usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
+      const isItemUseLog = t.startsWith('item use') || (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -1359,23 +1359,26 @@
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++;
         odEvents.push({ day: dLabel, title: l.title });
-      } else if (t.includes('use') && t.includes('xanax')) {
-        dayMap[dKey].xanax++;
-        dayMap[dKey].xanaxEnergy += 250;
-        totalXanax++;
-        consumedItemIds.add('206');
-      } else if (t.includes('use') && t.includes('ecstasy')) {
-        dayMap[dKey].ecstasy++;
-        totalEcstasy++;
-        consumedItemIds.add('197');
-      } else if (t.includes('use') && (t.includes('edvd') || t.includes('dvd'))) {
-        dayMap[dKey].edvd++;
-        dayMap[dKey].boosters++;
-      } else if (t.includes('use') && (t.includes('candy') || t.includes('lollipop') || t.includes('donut') || t.includes('cupcake') || t.includes('chocolate'))) {
-        dayMap[dKey].candy++;
-        dayMap[dKey].boosters++;
-      } else if (t.includes('use') && (t.includes('feathery') || t.includes('can'))) {
-        dayMap[dKey].boosters++;
+      } else if (isItemUseLog && usedItemId) {
+        const uKey = String(usedItemId);
+        consumedQtyByItem[uKey] = (consumedQtyByItem[uKey] || 0) + usedAmount;
+        const usedName = resolveItemName(uKey).toLowerCase();
+        if (uKey === '206' || usedName.includes('xanax')) {
+          dayMap[dKey].xanax += usedAmount;
+          dayMap[dKey].xanaxEnergy += 250 * usedAmount;
+          totalXanax += usedAmount;
+        } else if (uKey === '197' || usedName.includes('ecstasy')) {
+          dayMap[dKey].ecstasy += usedAmount;
+          totalEcstasy += usedAmount;
+        } else if (usedName.includes('edvd') || usedName.includes('dvd')) {
+          dayMap[dKey].edvd += usedAmount;
+          dayMap[dKey].boosters += usedAmount;
+        } else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) {
+          dayMap[dKey].candy += usedAmount;
+          dayMap[dKey].boosters += usedAmount;
+        } else if (usedName.includes('feathery') || usedName.includes('can')) {
+          dayMap[dKey].boosters += usedAmount;
+        }
       } else if ((t.includes('attack') || t.includes('war') || t.includes('hit')) && (l.energy > 0 || state.warDateKeys.has(dKey))) {
         dayMap[dKey].warEnergySpent += (l.energy || 25);
       }
@@ -1502,27 +1505,33 @@
     }
 
     const remainingSoldByItem = { ...soldQtyByItem };
+    const remainingConsumedByItem = { ...consumedQtyByItem };
+
     const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
       const idKey = b.itemId ? String(b.itemId) : null;
-      const lowerName = String(b.itemName || '').toLowerCase();
-      const isConsumed = (idKey && consumedItemIds.has(idKey)) ||
-        (lowerName.includes('ecstasy') && totalEcstasy > 0) ||
-        (lowerName.includes('xanax') && totalXanax > 0);
+      const qty = Math.max(1, Number(b.qty || 1));
+      let statusLabel = 'In Inventory';
 
-      let soldStatus = 'No';
-      if (isConsumed) {
-        soldStatus = 'Consumed';
+      if (idKey && (remainingConsumedByItem[idKey] || 0) >= qty) {
+        remainingConsumedByItem[idKey] -= qty;
+        statusLabel = 'Consumed';
+      } else if (idKey && (remainingSoldByItem[idKey] || 0) >= qty) {
+        remainingSoldByItem[idKey] -= qty;
+        statusLabel = 'Sold';
       } else if (idKey && (remainingSoldByItem[idKey] || 0) > 0) {
-        soldStatus = 'Yes';
-        remainingSoldByItem[idKey] = Math.max(0, remainingSoldByItem[idKey] - b.qty);
+        remainingSoldByItem[idKey] = 0;
+        statusLabel = 'Sold';
+      } else if (idKey && (remainingConsumedByItem[idKey] || 0) > 0) {
+        remainingConsumedByItem[idKey] = 0;
+        statusLabel = 'Consumed';
       }
 
       return {
         day: b.day,
         dest: b.dest,
-        item: `${b.qty}x ${b.itemName}`,
+        item: `${qty}x ${b.itemName}`,
         spent: b.spent,
-        soldStatus
+        statusLabel
       };
     });
 
@@ -2388,21 +2397,21 @@
                 <th>Destination</th>
                 <th>Items Bought</th>
                 <th>Buy Cost</th>
-                <th>Sold</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               ${a.flightRows.map((f) => {
-                const soldCls = f.soldStatus === 'Yes'
+                const statusCls = f.statusLabel === 'Sold'
                   ? 'tag-green'
-                  : (f.soldStatus === 'Consumed' ? 'tag-purple' : 'tag-amber');
+                  : (f.statusLabel === 'Consumed' ? 'tag-purple' : 'tag-amber');
                 return `
                   <tr>
                     <td><b>${f.day}</b></td>
                     <td>${f.dest}</td>
                     <td>${f.item}</td>
                     <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
-                    <td class="${soldCls}"><b>${f.soldStatus}</b></td>
+                    <td class="${statusCls}"><b>${f.statusLabel}</b></td>
                   </tr>
                 `;
               }).join('') || `<tr><td colspan="5" class="muted">No foreign buy logs found yet.</td></tr>`}
