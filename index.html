@@ -1,287 +1,335 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Torn Wealth, Gym & Intel Dashboard</title>
-<style>
-  :root {
-    --bg: #0c0c0f;
-    --panel: #141419;
-    --panel-2: #1b1b22;
-    --border: #2a2a35;
-    --text: #e4e4e7;
-    --muted: #a1a1aa;
-    --accent: #dc2626;
-    --accent-soft: rgba(220, 38, 38, 0.14);
-    --green: #34d399;
-    --amber: #fbbf24;
-    --blue: #60a5fa;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    display: flex;
-    min-height: 100vh;
-  }
-  aside {
-    width: 245px;
-    background: var(--panel);
-    border-right: 1px solid var(--border);
-    padding: 18px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-  .brand {
-    font-size: 17px;
-    font-weight: 800;
-    color: #f87171;
-    margin-bottom: 4px;
-  }
-  .sub {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 12px;
-  }
-  .nav-btn {
-    text-align: left;
-    padding: 10px 12px;
-    background: transparent;
-    border: 1px solid transparent;
-    color: var(--muted);
-    border-radius: 7px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .nav-btn:hover { background: var(--panel-2); color: var(--text); }
-  .nav-btn.active {
-    background: var(--accent-soft);
-    border-color: rgba(248, 113, 113, 0.35);
-    color: #fca5a5;
-  }
-  main {
-    flex: 1;
-    padding: 22px;
-    max-width: 1240px;
-    width: 100%;
-  }
-  .topbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 16px;
-  }
-  input, select {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 7px 10px;
-    border-radius: 6px;
-    font-size: 13px;
-  }
-  button.primary {
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  button.secondary {
-    background: var(--panel-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    padding: 8px 12px;
-    border-radius: 6px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .banner {
-    background: #1c1917;
-    border: 1px solid #44403c;
-    border-left: 4px solid var(--amber);
-    padding: 10px 14px;
-    border-radius: 8px;
-    margin-bottom: 16px;
-    font-size: 13px;
-  }
-  .kpi-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 12px;
-    margin-bottom: 18px;
-  }
-  .card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 15px;
-    margin-bottom: 16px;
-  }
-  .split {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-  @media (max-width: 860px) {
-    body { flex-direction: column; }
-    aside { width: 100%; flex-direction: row; flex-wrap: wrap; }
-    .split { grid-template-columns: 1fr; }
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-  }
-  th, td {
-    text-align: left;
-    padding: 8px 6px;
-    border-bottom: 1px solid var(--border);
-  }
-  th { color: var(--muted); font-weight: 600; }
-  .tag-green { color: var(--green); font-weight: 700; }
-  .tag-amber { color: var(--amber); font-weight: 700; }
-  .tag-red { color: #f87171; font-weight: 700; }
-  .tag-blue { color: var(--blue); font-weight: 700; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Torn City Companion</title>
+  <style>
+    :root {
+      --bg: #0c0c0f; --panel: #141419; --panel-2: #1a1a22; --border: #272732;
+      --text: #f4f4f6; --muted: #9e9ea8; --accent: #38bdf8; --green: #34d399;
+      --amber: #fbbf24; --red: #f87171; --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .sync-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input[type="text"], input[type="password"], input[type="number"], select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+    button { background: var(--accent); color: #07131a; border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    button.secondary.active { border-color: var(--accent); color: var(--accent); }
+    button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+    #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .tag-green { color: var(--green); } .tag-amber { color: var(--amber); } .tag-red { color: var(--red); } .tag-blue { color: var(--accent); } .tag-purple { color: var(--purple); }
+    .progress-track { width: 100%; height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 7px 0 5px; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
+    .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
+    .proj-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .notice-box { background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; }
+    .notice-box.ok { background: rgba(52, 211, 153, 0.09); border-color: rgba(52, 211, 153, 0.35); }
+    .notice-box.locked { background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.35); }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 4px; margin-top: 3px; }
+    .badge-war { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .badge-hj { background: rgba(167, 139, 250, 0.16); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
+    .badge-cj { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
+    .bazaar-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+    .bazaar-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .bazaar-tile-item { font-weight: 600; font-size: 13px; }
+    .bazaar-tile-meta { display: flex; justify-content: space-between; font-size: 12px; }
+  </style>
 </head>
 <body>
-
-<aside>
-  <div>
-    <div class="brand">🦇 Torn Report & Planner</div>
-    <div class="sub">IndexedDB Lifetime Sync • Habit vs. Optimized</div>
-  </div>
-  <button class="nav-btn active" data-page="overview">📈 Overview & Trajectory</button>
-  <button class="nav-btn" data-page="gym">🏋️ Gym (Current vs Suggested)</button>
-  <button class="nav-btn" data-page="flights">✈️ Flights (Current vs Suggested)</button>
-  <button class="nav-btn" data-page="trading">🛒 Trading & Bazaar</button>
-  <button class="nav-btn" data-page="networth">🏦 Networth & Compounding</button>
-  <button class="nav-btn" data-page="intel">🔌 Intel, Connectors & Data</button>
-</aside>
-
-<main>
+<div class="wrap">
   <div class="topbar">
-    <input id="apiKey" type="password" placeholder="Torn API Key (log, battlestats, cooldowns, networth, profile)" style="min-width:250px; flex:1;" />
-    <select id="buildType">
-      <option value="baldr">Baldr Ratio (100:80:72:72)</option>
-      <option value="hank">Hank Ratio (100:80:80:28)</option>
-    </select>
-    <select id="horizon">
-      <option value="7">7d Forecast</option>
-      <option value="14">14d Forecast</option>
-      <option value="30" selected>30d Forecast</option>
-      <option value="90">90d Forecast</option>
-    </select>
-    <label style="font-size:12px;">Capacity: <input id="travelCap" type="number" min="5" max="45" value="29" style="width:54px;" /></label>
-    <label style="font-size:12px;">Bank APR%: <input id="bankApr" type="number" min="0" max="200" value="65" style="width:54px;" /></label>
-    <button id="btnQuickSync" class="secondary">Sync Latest</button>
-    <button id="btnFullSync" class="primary">Full Sync (to Day 1)</button>
-    <button id="btnStopSync" class="secondary" style="display:none;">Stop</button>
+    <div class="brand">
+      <h1>Torn City Companion</h1>
+      <p>TCT logs, gym progression, travel logistics, trading, bazaar, faction &amp; networth</p>
+    </div>
+    <div class="sync-controls">
+      <input id="apiKey" type="password" placeholder="Torn API Key" style="width:210px;" />
+      <button id="btnQuickSync">Sync Latest</button>
+      <button id="btnFullSync" class="secondary">Full Sync (to Day 1)</button>
+      <button id="btnStopSync" class="danger" style="display:none;">Stop</button>
+    </div>
   </div>
 
-  <div class="banner" id="syncStatus">
-    ℹ️ <b>First Full Sync Notice:</b> Scraping logs back to your Torn Day 1 can take a few minutes. If Torn's rate limit triggers, the scraper pauses automatically and resumes after the cooldown reset.
+  <div id="syncStatus">Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b>.</div>
+  <div id="liveTopStrip" class="live-strip"></div>
+
+  <div class="nav">
+    <button class="secondary nav-btn active" data-page="overview">Overview</button>
+    <button class="secondary nav-btn" data-page="gym">Gym</button>
+    <button class="secondary nav-btn" data-page="flights">Flights</button>
+    <button class="secondary nav-btn" data-page="trading">Trading</button>
+    <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
+    <button class="secondary nav-btn" data-page="faction">Faction</button>
+    <button class="secondary nav-btn" data-page="networth">Networth</button>
   </div>
 
   <div id="pageRoot"></div>
-</main>
+</div>
 
 <script>
 (() => {
-  const CFG_KEY = 'tp4_web_cfg';
-  const DB_NAME = 'TornPlannerDB_v4';
-  const STORE_LOGS = 'logs';
+  const DB_NAME = 'torn_companion_db_v1', STORE_LOGS = 'logs', CFG_KEY = 'torn_companion_cfg_v1', ITEMS_CACHE_KEY = 'torn_companion_items_v1';
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
+  const SYNC_SETTINGS = { quickSyncBatches: 12, fullSyncMaxBatches: 250, batchDelayMs: 350, rateLimitWaitSec: 32, maxRetries: 3 };
 
-  const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const GYM_TIERS = [
+    { name: 'Premier Fitness', reqStats: 0 }, { name: 'Low Cost Gym', reqStats: 200 }, { name: 'Average Joes', reqStats: 500 },
+    { name: 'Woody’s Workout Club', reqStats: 1000 }, { name: 'Beach Workout', reqStats: 2000 }, { name: 'Pour Homme', reqStats: 2800 },
+    { name: 'Total Fitness', reqStats: 4800 }, { name: 'Frontline Fitness', reqStats: 7200 }, { name: 'Gym 3000', reqStats: 10000 },
+    { name: 'Mr. Iso’s Gym', reqStats: 15000 }, { name: 'Genesis Fitness', reqStats: 25000 }, { name: 'Arnold’s', reqStats: 50000 },
+    { name: 'George’s', reqStats: 100000 }, { name: 'Balboas Gym', reqStats: 250000 }, { name: 'Frontline Gym', reqStats: 500000 },
+    { name: 'Elite Fitness', reqStats: 1000000 }, { name: 'The Edge', reqStats: 2000000 }, { name: 'Cha Cha’s', reqStats: 4000000 },
+    { name: 'Sauna', reqStats: 8000000 }, { name: 'Heavy Weight', reqStats: 16000000 }, { name: 'Muscle Factory', reqStats: 32000000 },
+    { name: 'Supreme Fitness', reqStats: 50000000 }, { name: 'Isabel’s', reqStats: 100000000 }
+  ];
+
+  const COUNTRY_ID_MAP = { 1:'TORN', 2:'MEXICO', 3:'CAYMAN ISLANDS', 4:'CANADA', 5:'HAWAII', 6:'UNITED KINGDOM', 7:'ARGENTINA', 8:'SWITZERLAND', 9:'CANADA', 10:'JAPAN', 11:'CHINA', 12:'UAE', 13:'SOUTH AFRICA' };
+  const KNOWN_COUNTRIES = ['torn', 'mexico', 'cayman islands', 'cayman', 'canada', 'hawaii', 'united kingdom', 'argentina', 'switzerland', 'japan', 'china', 'uae', 'south africa'];
+  const OC_TEMPLATES = [
+    { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
+    { name: 'Armored Car / Bank Heist', baseScore: 72, minStats: 150000, role: 'Driver / Enforcer', reqItems: ['Smoke Grenade', 'C4 / Explosives'] },
+    { name: 'Cyber / Smuggling Op', baseScore: 68, minStats: 10000, role: 'Hacker / Courier', reqItems: ['Laptop / Encrypted Drive'] },
+    { name: 'Pawn Shop / Street Job', baseScore: 86, minStats: 1000, role: 'Scout / Striker', reqItems: ['Baseball Bat / Pistol'] }
+  ];
+
+  const fmtMoney = (n) => { const num = Math.round(Number(n) || 0); return (num < 0 ? '-$' : '$') + Math.abs(num).toLocaleString('en-US'); };
+  const fmtSignedMoney = (n) => { const num = Math.round(Number(n) || 0); return num > 0 ? '+$' + num.toLocaleString('en-US') : (num < 0 ? '-$' + Math.abs(num).toLocaleString('en-US') : '$0'); };
   const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
-  const fmtDate = (ts) => ts ? new Date(ts * 1000).toISOString().slice(0, 10) : '—';
-  const fmtTime = (ts) => ts ? new Date(ts * 1000).toISOString().slice(11, 19) : '—';
-  const fmtDateTime = (ts) => ts ? `${fmtDate(ts)} ${fmtTime(ts)}` : '—';
-  const fmtCd = (sec) => {
-    sec = Math.max(0, Number(sec) || 0);
-    if (!sec) return 'Ready';
-    return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  const fmtGain = (n) => {
+    const v = Number(n) || 0;
+    if (!Number.isFinite(v) || v === 0) return '0';
+    if (Math.abs(v % 1) > 1e-9) {
+      const [i, d] = v.toFixed(2).replace(/\.?0+$/, '').split('.');
+      return d ? `${Number(i).toLocaleString('en-US')}.${d}` : Number(i).toLocaleString('en-US');
+    }
+    return Math.round(v).toLocaleString('en-US');
   };
+  const fmtCd = (sec) => { sec = Math.max(0, Number(sec) || 0); return !sec ? '0m (Ready)' : `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`; };
+  function fmtDurationSec(sec) {
+    const s = Number(sec || 0);
+    if (!Number.isFinite(s) || s <= 0) return '';
+    const mins = Math.floor(s / 60), rem = Math.floor(s % 60);
+    return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : (rem > 0 ? `${mins}m ${rem}s` : `${mins}m`);
+  }
+  function fmtDateTCT(ts) { if (!ts) return '—'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCDate()).padStart(2, '0')}${MONTHS[d.getUTCMonth()]}${String(d.getUTCFullYear()).slice(-2)}`; }
+  function fmtTimeTCT(ts) { if (!ts) return '—'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`; }
+  function fmtDateTimeTCT(ts) { return !ts ? '—' : `${fmtDateTCT(ts)} ${fmtTimeTCT(ts)}`; }
+  function dateKeyTCT(ts) { if (!ts) return '00000000'; const d = new Date(Number(ts) * 1000); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; }
+  function shiftDateKeyTCT(key, deltaDays) {
+    if (!key || key.length !== 8) return key;
+    const dt = new Date(Date.UTC(parseInt(key.slice(0, 4), 10), parseInt(key.slice(4, 6), 10) - 1, parseInt(key.slice(6, 8), 10) + deltaDays));
+    return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+  }
+  function parseFlexibleDateToKey(str) {
+    if (!str) return null;
+    const t = str.trim();
+    const m1 = t.match(/^(\d{1,2})([A-Za-z]{3})(\d{2})$/);
+    if (m1) { const idx = MONTHS.findIndex((m) => m.toLowerCase() === m1[2].toLowerCase()); if (idx >= 0) return `20${m1[3]}${String(idx + 1).padStart(2, '0')}${String(m1[1]).padStart(2, '0')}`; }
+    const m2 = t.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m2 ? `${m2[1]}${m2[2]}${m2[3]}` : null;
+  }
+  function parseCleanNumber(val, fallback = 0) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+    if (typeof val === 'string') { const n = parseFloat(val.replace(/[$,]/g, '').trim()); return Number.isFinite(n) ? n : fallback; }
+    return fallback;
+  }
+  function parseCleanInt(val, fallback = 0) {
+    if (typeof val === 'number') return Number.isFinite(val) ? Math.trunc(val) : fallback;
+    if (typeof val === 'string') { const n = parseInt(val.replace(/[$,]/g, '').trim(), 10); return Number.isFinite(n) ? n : fallback; }
+    return fallback;
+  }
+  function resolveItemName(itemId) {
+    if (!itemId) return 'Unknown Item';
+    const key = String(itemId);
+    if (state.itemsCatalog[key]?.name) return state.itemsCatalog[key].name;
+    if (key === '197') return 'Ecstasy';
+    if (key === '206') return 'Xanax';
+    if (key === '261') return 'Wolverine Plushie';
+    return `Item #${key}`;
+  }
+  function matchItemIdByName(nameStr) {
+    const low = String(nameStr || '').trim().toLowerCase();
+    if (!low) return null;
+    if (low === 'ecstasy') return '197';
+    if (low.includes('xanax')) return '206';
+    if (low.includes('wolverine plushie')) return '261';
+    for (const [id, info] of Object.entries(state.itemsCatalog || {})) {
+      if (info && String(info.name || '').toLowerCase() === low) return String(id);
+    }
+    return null;
+  }
 
-  // Reference Destination Catalog (Fallback when live foreign stock history isn't connected)
-  const COUNTRY_CATALOG = {
-    mexico: [
-      { name: 'Jaguar Plushie', buy: 10000, sellEst: 18500 },
-      { name: 'Dahlia', buy: 300, sellEst: 3200 },
-      { name: 'Sombrero', buy: 3000, sellEst: 4100 }
-    ],
-    cayman: [
-      { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
-      { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
-    ],
-    canada: [
-      { name: 'Wolverine Plushie', buy: 30, sellEst: 10200 },
-      { name: 'Crocus', buy: 600, sellEst: 10400 }
-    ],
-    hawaii: [
-      { name: 'Orchid', buy: 700, sellEst: 24500 },
-      { name: 'Turtle Shell', buy: 70053, sellEst: 95000 }
-    ],
-    uk: [
-      { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
-      { name: 'Red Fox Plushie', buy: 1000, sellEst: 41000 },
-      { name: 'Heather', buy: 5000, sellEst: 42500 }
-    ],
-    argentina: [
-      { name: 'Monkey Plushie', buy: 400, sellEst: 46500 },
-      { name: 'Ceibo Flower', buy: 500, sellEst: 46000 }
-    ],
-    switzerland: [
-      { name: 'Chamois Plushie', buy: 400, sellEst: 42000 },
-      { name: 'Edelweiss', buy: 900, sellEst: 41500 }
-    ],
-    japan: [
-      { name: 'Cherry Blossom', buy: 500, sellEst: 57500 }
-    ],
-    china: [
-      { name: 'Panda Plushie', buy: 400, sellEst: 67500 },
-      { name: 'Peony', buy: 5000, sellEst: 69000 }
-    ],
-    uae: [
-      { name: 'Camel Plushie', buy: 14000, sellEst: 92000 },
-      { name: 'Tribulus Omanense', buy: 6000, sellEst: 91000 }
-    ],
-    'south africa': [
-      { name: 'Lion Plushie', buy: 400, sellEst: 84500 },
-      { name: 'African Violet', buy: 2000, sellEst: 83000 },
-      { name: 'Xanax', buy: 750000, sellEst: 835000 }
-    ]
-  };
+  function parseGymLogEntry(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const tLow = String(title || '').toLowerCase(), cLow = String(category || '').toLowerCase();
+    let skMatch = null;
+    for (const sk of STAT_KEYS) {
+      if (d[`${sk}_increased`] !== undefined || d[`${sk}_after`] !== undefined || d[`${sk}_before`] !== undefined || tLow.includes(sk)) { skMatch = sk; break; }
+    }
+    if (cLow !== 'gym' && !tLow.startsWith('gym train') && !(skMatch && d[`${skMatch}_increased`] !== undefined)) return null;
+    let statGain = 0;
+    if (skMatch && d[`${skMatch}_increased`] !== undefined) statGain = parseCleanNumber(d[`${skMatch}_increased`], 0);
+    else if (skMatch && d[`${skMatch}_after`] !== undefined && d[`${skMatch}_before`] !== undefined) statGain = Math.max(0, parseCleanNumber(d[`${skMatch}_after`], 0) - parseCleanNumber(d[`${skMatch}_before`], 0));
+    return {
+      isGymTrain: true,
+      statName: skMatch ? (skMatch.charAt(0).toUpperCase() + skMatch.slice(1)) : null,
+      trainsCount: Math.max(1, parseCleanInt(d.trains ?? d.train_count ?? 1, 1)),
+      energyUsed: parseCleanNumber(d.energy_used ?? d.energy ?? 0, 0),
+      happyUsed: parseCleanNumber(d.happy_used ?? d.happy ?? 0, 0),
+      statGain,
+      newStatTotal: skMatch && d[`${skMatch}_after`] !== undefined ? parseCleanNumber(d[`${skMatch}_after`], 0) : 0
+    };
+  }
+
+  function normalizeCountryName(raw) {
+    if (!raw) return '';
+    const cleaned = String(raw).replace(/^(?:from|to|in|at)\s+/i, '').replace(/[.!?;,]+$/g, '').trim();
+    if (!cleaned || /^\d+$/.test(cleaned)) return '';
+    const low = cleaned.toLowerCase();
+    if (low === 'uk' || low === 'united kingdom') return 'UNITED KINGDOM';
+    if (low === 'uae' || low === 'dubai') return 'UAE';
+    if (low === 'cayman' || low === 'cayman islands') return 'CAYMAN ISLANDS';
+    if (low === 'south africa') return 'SOUTH AFRICA';
+    if (low === 'torn' || low === 'torn city') return 'TORN';
+    for (const c of KNOWN_COUNTRIES) {
+      if (low === c || low.includes(c)) return c === 'cayman' ? 'CAYMAN ISLANDS' : c.toUpperCase();
+    }
+    return cleaned.toUpperCase();
+  }
+
+  function extractFromCountryPhrase(text) {
+    if (!text) return '';
+    const matches = [...String(text).matchAll(/\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,35}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+to\s+|[.!?;,\r\n])/gi)];
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const norm = normalizeCountryName(matches[i][1]);
+      if (norm) return norm;
+    }
+    return '';
+  }
+
+  function collectStringsDeep(val, out = [], depth = 0) {
+    if (depth > 4 || val === null || val === undefined) return out;
+    if (typeof val === 'string') { out.push(val); return out; }
+    if (Array.isArray(val)) { for (const x of val) collectStringsDeep(x, out, depth + 1); return out; }
+    if (typeof val === 'object') { for (const v of Object.values(val)) collectStringsDeep(v, out, depth + 1); }
+    return out;
+  }
+
+  function extractDestinationFromTextOrData(title, d, preferOrigin = false, extraObj = null) {
+    const obj = (d && typeof d === 'object') ? d : {};
+    const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
+    const allTexts = [String(title || ''), ...collectStringsDeep(ext, []), ...collectStringsDeep(obj, [])];
+    for (const s of allTexts) {
+      const p = extractFromCountryPhrase(s);
+      if (p) return p;
+    }
+    const keys = preferOrigin ? ['origin','from','area','destination','country','to','location','place','city'] : ['area','destination','country','to','location','place','origin','from','city'];
+    for (const src of [obj, ext]) {
+      for (const k of keys) {
+        const val = src[k];
+        if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
+          const norm = normalizeCountryName(val);
+          if (norm) return norm;
+        }
+      }
+    }
+    for (const src of [obj, ext]) {
+      for (const k of keys) {
+        const val = src[k];
+        if (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val.trim()))) {
+          const num = parseInt(String(val).trim(), 10);
+          if (COUNTRY_ID_MAP[num]) return COUNTRY_ID_MAP[num];
+        }
+      }
+    }
+    for (const s of allTexts) {
+      const norm = normalizeCountryName(s);
+      if (norm && KNOWN_COUNTRIES.includes(norm.toLowerCase())) return norm;
+    }
+    return '';
+  }
+
+  function extractTradeEvent(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const t = String(title || '').toLowerCase(), cat = String(category || '').toLowerCase();
+    const isAbroadBuy = t.includes('abroad buy') || t.includes('you bought ') || (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined || d.area !== undefined));
+    const isTravelStatus = cat === 'travel' && !isAbroadBuy;
+    const isBazaarList = (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && (t.includes('add') || t.includes('list') || t.includes('put') || t.includes('price') || t.includes('edit') || t.includes('modify') || t.includes('remove') || t.includes('take'));
+    const isBazaarSell = !isBazaarList && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && (t.includes('sell') || t.includes('sold') || t.includes('bought') || Boolean(d.buyer));
+    const isBazaarBuy = !isBazaarList && !isBazaarSell && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && t.includes('buy');
+    const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('sell') || t.includes('sold'));
+    const isMarketBuy = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('buy') || t.includes('bought'));
+    const isItemSend = cat === 'item sending' || t === 'item send' || t.includes('item send') || (t.includes('send') && !t.includes('money'));
+    const isTrade = cat === 'trade' || cat === 'trades' || t.includes('trade');
+
+    const lineItems = [];
+    if (Array.isArray(d.items) && d.items.length) {
+      for (const it of d.items) {
+        const id = it?.id ?? it?.item ?? it?.item_id ?? null;
+        const qty = Math.max(1, parseCleanInt(it?.qty ?? it?.quantity ?? d.quantity ?? 1, 1));
+        const unitCost = parseCleanNumber(it?.cost_each ?? it?.price ?? d.cost_each ?? 0, 0);
+        const lineTotal = parseCleanNumber(it?.cost_total ?? it?.money ?? (unitCost > 0 ? unitCost * qty : 0), 0);
+        lineItems.push({ id: id ? String(id) : null, qty, unitCost, total: lineTotal });
+      }
+    }
+
+    let primaryItemId = d.item ?? d.item_id ?? d.item_id_fk ?? (lineItems[0]?.id || null);
+    if (!primaryItemId && t.includes('xanax')) primaryItemId = '206';
+    if (!primaryItemId) {
+      const mItem = String(title || '').match(/\d+x\s+([A-Za-z0-9\s'\-&]+?)(?=\s+(?:at|on|from|to|for)\b|$)/i);
+      if (mItem && mItem[1]) primaryItemId = matchItemIdByName(mItem[1]);
+    }
+
+    const qty = lineItems.length ? lineItems.reduce((s, li) => s + li.qty, 0) : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1));
+    const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
+    const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
+    const destination = extractDestinationFromTextOrData(title, d, false);
+
+    let eventType = null;
+    if (isAbroadBuy) eventType = 'abroad_buy';
+    else if (isBazaarList) eventType = 'bazaar_list';
+    else if (isBazaarSell) eventType = 'bazaar_sell';
+    else if (isBazaarBuy) eventType = 'bazaar_buy';
+    else if (isMarketSell) eventType = 'market_sell';
+    else if (isMarketBuy) eventType = 'market_buy';
+    else if (isItemSend) eventType = 'item_send';
+    else if (isTrade) eventType = 'trade';
+    else if (isTravelStatus) eventType = 'travel';
+    if (!eventType) return null;
+
+    return { eventType, itemId: primaryItemId ? String(primaryItemId) : null, lineItems, qty, unitCost, totalMoney, destination };
+  }
 
   let state = {
-    page: 'overview',
-    stopRequested: false,
-    user: null,
-    logs: [],
-    tripSessions: [],
-    ext: {
-      ffsKey: '', ffsUrl: '',
-      intelKey: '', intelUrl: '',
-      reportsKey: '', reportsUrl: '',
-      weav3rUrl: ''
-    },
-    extStatus: {}
+    page: 'overview', stopRequested: false, user: null, factionData: null, propertyData: null,
+    itemsCatalog: {}, warDateKeys: new Set(), warWindows: [], logs: [], tripSessions: [], buildType: 'baldr',
+    gymFilter: 'everyday', gymPreset: 'last7d', gymStartStr: '', gymEndStr: '',
+    flightRange: 'last7d', flightStartStr: '', flightEndStr: '',
+    bazaarRange: 'last7d', bazaarStartStr: '', bazaarEndStr: '', bazaarActionFilter: 'all',
+    sectionRange: 'last7d', sectionStartStr: '', sectionEndStr: '',
+    statFocus: 'auto', trajectoryHorizon: '30', overviewChartMode: 'networth'
   };
 
-  // --- IndexedDB Helpers ---
   function openDB() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, 1);
@@ -308,54 +356,52 @@
     });
   }
 
-  function classifyTravelRole(record) {
-    const t = String(record.title || '').toLowerCase();
-    const cat = String(record.category || '').toLowerCase();
-    const d = (record.rawData && typeof record.rawData === 'object') ? record.rawData : {};
-
-    if (t.includes('travel arrive') || t === 'arrive') return 'arrive';
-    if (t.includes('travel depart') || t === 'depart') return 'depart';
-    if (t.includes('abroad') && (t.includes('buy') || d.item !== undefined || d.area !== undefined)) {
-      return 'abroad_buy';
-    }
-    if (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.area !== undefined)) {
-      return 'abroad_buy';
-    }
-    if (cat === 'travel' || t.includes('travel') || t.includes('flight')) {
-      return 'travel_other';
-    }
-    return null;
+  function normalizeLogEntry(id, raw) {
+    const d = (raw && typeof raw.data === 'object' && raw.data) ? raw.data : {};
+    const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
+    const category = String(raw?.category || '');
+    const gymParsed = parseGymLogEntry(title, d, category);
+    const tradeParsed = extractTradeEvent(title, d, category);
+    return {
+      id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
+      cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
+      money: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
+      item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
+      lineItems: tradeParsed?.lineItems || [],
+      qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
+      eventType: tradeParsed?.eventType || null,
+      statGain: gymParsed ? gymParsed.statGain : 0,
+      trainsCount: gymParsed ? gymParsed.trainsCount : 0,
+      energyUsed: gymParsed ? gymParsed.energyUsed : 0,
+      happyUsed: gymParsed ? gymParsed.happyUsed : 0,
+      statName: gymParsed ? gymParsed.statName : null,
+      newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
+      isGymTrain: Boolean(gymParsed),
+      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d, false, raw),
+      rawData: d
+    };
   }
 
-  function resolveRawDestination(record) {
-    const d = (record.rawData && typeof record.rawData === 'object') ? record.rawData : {};
-    const t = String(record.title || '').toLowerCase();
-    const fromMatch = String(record.title || '').match(/\b(?:from|in|to)\s+([A-Za-z\s'-]+?)(?:\s+at\b|\s+for\b|$|[.,])/i);
-    if (fromMatch && fromMatch[1]) {
-      const cleaned = fromMatch[1].trim().toUpperCase();
-      if (cleaned && !/^\d+$/.test(cleaned)) return cleaned;
-    }
-    if (t.includes('depart') && d.destination !== undefined && Number(d.destination) === 1) {
-      return 'TORN';
-    }
-    if (record.destination) return String(record.destination).toUpperCase();
-    if (d.destination !== undefined && String(d.destination).trim() !== '') return String(d.destination).trim();
-    if (d.area !== undefined && String(d.area).trim() !== '') return String(d.area).trim();
-    if (d.origin !== undefined && String(d.origin).trim() !== '') return String(d.origin).trim();
-    return '';
+  function classifySessionRole(rec) {
+    const t = String(rec.title || '').toLowerCase();
+    const cat = String(rec.category || '').toLowerCase();
+    if (t.includes('travel arrive') || t === 'arrive') return 'arrive';
+    if (t.includes('travel depart') || t === 'depart') return 'depart';
+    if (rec.eventType === 'abroad_buy' || (t.includes('abroad') && t.includes('buy'))) return 'abroad_buy';
+    if (rec.eventType === 'travel' || cat === 'travel' || t.includes('travel') || t.includes('flight')) return 'travel_other';
+    return null;
   }
 
   /**
    * Brackets travel sessions chronologically:
    * Travel arrive opens a trip session -> abroad_buy events inside inherit the session's
-   * location -> Travel depart closes the active trip session.
+   * destination -> Travel depart closes the active trip session.
    */
   function applyTripSessionsToLogs(records) {
     const cloned = records.map((r, idx) => ({
       ...r,
       _idx: idx,
-      _role: classifyTravelRole(r),
-      _rawDest: resolveRawDestination(r),
+      _role: classifySessionRole(r),
       sessionId: null
     }));
 
@@ -377,7 +423,7 @@
 
       if (rec._role === 'arrive') {
         seq += 1;
-        const dest = rec._rawDest || 'ABROAD';
+        const dest = rec.destination || 'ABROAD';
         activeSession = {
           sessionId: `TRIP-${seq}`,
           destination: dest,
@@ -398,36 +444,37 @@
       if (rec._role === 'abroad_buy') {
         if (activeSession && !activeSession.closed) {
           rec.sessionId = activeSession.sessionId;
-          rec.destination = activeSession.destination || rec._rawDest || 'ABROAD';
+          rec.destination = activeSession.destination || rec.destination || 'ABROAD';
           activeSession.buysCount += 1;
           activeSession.totalSpend += Number(rec.cost || rec.money || 0);
-        } else {
-          rec.destination = rec._rawDest || 'ABROAD';
+        } else if (!rec.destination) {
+          rec.destination = 'ABROAD';
         }
         continue;
       }
 
       if (rec._role === 'depart') {
         if (activeSession && !activeSession.closed) {
-          if ((!activeSession.destination || activeSession.destination === 'ABROAD') && rec._rawDest && rec._rawDest !== 'TORN') {
-            activeSession.destination = rec._rawDest;
+          const originLabel = normalizeCountryName(rec.rawData?.origin);
+          if ((!activeSession.destination || activeSession.destination === 'ABROAD') && originLabel && originLabel !== 'TORN') {
+            activeSession.destination = originLabel;
           }
           activeSession.endTs = rec.timestamp;
           activeSession.departId = rec.id;
           activeSession.closed = true;
           rec.sessionId = activeSession.sessionId;
         }
-        if (!rec.destination) rec.destination = rec._rawDest || 'TORN';
+        if (!rec.destination) rec.destination = 'TORN';
         continue;
       }
 
       if (rec._role === 'travel_other' && activeSession && !activeSession.closed) {
         rec.sessionId = activeSession.sessionId;
-        rec.destination = activeSession.destination || rec._rawDest;
+        if (!rec.destination) rec.destination = activeSession.destination;
       }
     }
 
-    const byOriginalIndex = cloned.sort((a, b) => a._idx - b._idx).map(({ _idx, _role, _rawDest, ...rest }) => rest);
+    const byOriginalIndex = cloned.sort((a, b) => a._idx - b._idx).map(({ _idx, _role, ...rest }) => rest);
     return {
       logs: byOriginalIndex,
       sessions: [...sessions].reverse()
@@ -440,77 +487,93 @@
       const tx = db.transaction(STORE_LOGS, 'readonly');
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
-        const result = applyTripSessionsToLogs(req.result || []);
-        state.tripSessions = result.sessions;
-        resolve(result.logs);
+        const mapped = (req.result || []).map((r) => {
+          const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
+          const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
+          const freshDest = extractDestinationFromTextOrData(r.title, r.rawData || r, false, r);
+          const titleExplicitCountry = extractFromCountryPhrase(r.title);
+          const resolvedDest = titleExplicitCountry || freshDest || (
+            String(r.title || '').toLowerCase().includes('from hawaii') ? 'HAWAII' : (r.destination || '')
+          );
+          return {
+            ...r,
+            isGymTrain: Boolean(gymParsed),
+            statGain: gymParsed ? gymParsed.statGain : (r.statGain || 0),
+            statName: gymParsed ? (gymParsed.statName || r.statName || null) : (r.statName || null),
+            trainsCount: gymParsed ? gymParsed.trainsCount : (r.trainsCount || 0),
+            energyUsed: gymParsed ? gymParsed.energyUsed : (r.energyUsed || 0),
+            happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
+            newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
+            eventType: tradeParsed?.eventType || r.eventType || null,
+            item: tradeParsed?.itemId || r.item || null,
+            lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
+            qty: tradeParsed?.qty || r.qty || 1,
+            cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
+            money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
+            destination: resolvedDest
+          };
+        });
+        const sessioned = applyTripSessionsToLogs(mapped);
+        state.tripSessions = sessioned.sessions;
+        resolve(sessioned.logs);
       };
       req.onerror = () => reject(req.error);
     });
   }
 
-  async function clearAllLogs() {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_LOGS, 'readwrite');
-      tx.objectStore(STORE_LOGS).clear();
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+  function loadCachedItems() {
+    try { const parsed = JSON.parse(localStorage.getItem(ITEMS_CACHE_KEY) || 'null'); if (parsed && typeof parsed === 'object') state.itemsCatalog = parsed; } catch {}
   }
 
-  // --- Config & Session Handover ---
   function loadConfig() {
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch {}
-
-    if (location.hash.startsWith('#session=')) {
-      try {
-        const raw = decodeURIComponent(escape(atob(location.hash.slice('#session='.length))));
-        const incoming = JSON.parse(raw);
-        if (incoming.apiKey) cfg.apiKey = incoming.apiKey;
-        if (incoming.buildType) cfg.buildType = incoming.buildType;
-        history.replaceState(null, '', location.pathname + location.search);
-      } catch {}
-    }
-
     document.getElementById('apiKey').value = cfg.apiKey || '';
-    document.getElementById('buildType').value = cfg.buildType || 'baldr';
-    document.getElementById('horizon').value = cfg.horizon || '30';
-    document.getElementById('travelCap').value = cfg.travelCap || '29';
-    document.getElementById('bankApr').value = cfg.bankApr || '65';
-    if (cfg.ext) state.ext = { ...state.ext, ...cfg.ext };
+    for (const k of ['buildType','gymFilter','gymPreset','gymStartStr','gymEndStr','flightRange','flightStartStr','flightEndStr','bazaarRange','bazaarStartStr','bazaarEndStr','bazaarActionFilter','sectionRange','sectionStartStr','sectionEndStr','statFocus','trajectoryHorizon','overviewChartMode']) {
+      if (cfg[k] !== undefined) state[k] = String(cfg[k]);
+    }
+    state.buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
+    state.overviewChartMode = state.overviewChartMode === 'stats' ? 'stats' : 'networth';
   }
 
   function saveConfig() {
     const cfg = {
       apiKey: document.getElementById('apiKey').value.trim(),
-      buildType: document.getElementById('buildType').value,
-      horizon: document.getElementById('horizon').value,
-      travelCap: document.getElementById('travelCap').value,
-      bankApr: document.getElementById('bankApr').value,
-      ext: state.ext
+      buildType: state.buildType, gymFilter: state.gymFilter, gymPreset: state.gymPreset,
+      gymStartStr: state.gymStartStr, gymEndStr: state.gymEndStr,
+      flightRange: state.flightRange, flightStartStr: state.flightStartStr, flightEndStr: state.flightEndStr,
+      bazaarRange: state.bazaarRange, bazaarStartStr: state.bazaarStartStr, bazaarEndStr: state.bazaarEndStr,
+      bazaarActionFilter: state.bazaarActionFilter, sectionRange: state.sectionRange,
+      sectionStartStr: state.sectionStartStr, sectionEndStr: state.sectionEndStr,
+      statFocus: state.statFocus, trajectoryHorizon: state.trajectoryHorizon, overviewChartMode: state.overviewChartMode
     };
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     return cfg;
   }
 
-  // --- Torn API Fetch with Rate-Limit Auto-Wait ---
-  async function sleep(ms) {
-    return new Promise((r) => setTimeout(r, ms));
-  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function fetchTornWithWait(url, statusEl) {
+  async function fetchTornWithWait(url, statusEl, ignoreErrors = false) {
+    let retries = 0;
     while (!state.stopRequested) {
       const res = await fetch(url);
+      if (!res.ok) {
+        retries++;
+        if (retries > SYNC_SETTINGS.maxRetries) { if (ignoreErrors) return null; throw new Error(`HTTP ${res.status}`); }
+        statusEl.innerHTML = `⏳ <b>Network hiccup (HTTP ${res.status}).</b> Retrying...`;
+        await sleep(1500);
+        continue;
+      }
       const data = await res.json();
       if (data.error) {
         if (data.error.code === 5) {
-          for (let sec = 60; sec > 0 && !state.stopRequested; sec--) {
-            statusEl.innerHTML = `⏳ <b>Rate limit reached (Code 5).</b> Waiting <b>${sec}s</b> for Torn API limit reset before resuming automatically...`;
+          for (let sec = SYNC_SETTINGS.rateLimitWaitSec; sec > 0 && !state.stopRequested; sec--) {
+            statusEl.innerHTML = `⏳ <b>Rate limit (Code 5).</b> Waiting <b>${sec}s</b>...`;
             await sleep(1000);
           }
           continue;
         }
+        if (ignoreErrors) return null;
         throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
       }
       return data;
@@ -518,80 +581,285 @@
     return null;
   }
 
-  function normalizeLogEntry(id, raw) {
-    const d = raw.data || {};
-    return {
-      id: String(id),
-      timestamp: Number(raw.timestamp || 0),
-      title: String(raw.title || ''),
-      category: String(raw.category || ''),
-      cost: Number(d.cost_total || d.cost || 0),
-      money: Number(d.money || d.total || 0),
-      item: d.item || null,
-      qty: Number(d.quantity || d.qty || 1),
-      statGain: Number(d.strength || d.speed || d.defense || d.dexterity || d.gain || 0),
-      happy: Number(d.happy || 0),
-      energy: Number(d.energy || 0),
-      destination: String(d.destination || d.country || ''),
-      rawData: d
+  function parseFactionSteadfast(userData) {
+    const sf = { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 };
+    for (const rawLine of (Array.isArray(userData?.faction_perks) ? userData.faction_perks : [])) {
+      const line = String(rawLine), lower = line.toLowerCase();
+      if (!lower.includes('gym gains')) continue;
+      const pctMatch = line.match(/\+?(\d+(?:\.\d+)?)\s*%/);
+      const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
+      if (!pct) continue;
+      if (lower.includes('strength')) sf.Strength = Math.max(sf.Strength, pct);
+      if (lower.includes('defense') || lower.includes('defence')) sf.Defense = Math.max(sf.Defense, pct);
+      if (lower.includes('speed')) sf.Speed = Math.max(sf.Speed, pct);
+      if (lower.includes('dexterity')) sf.Dexterity = Math.max(sf.Dexterity, pct);
+      if (lower.includes('all battle stats') || lower.includes('all stats')) for (const k of Object.keys(sf)) sf[k] = Math.max(sf[k], pct);
+    }
+    return sf;
+  }
+
+  function extractWarDates(factionPayload) {
+    const keys = new Set(), windows = [], nowSec = Math.floor(Date.now() / 1000);
+    const addRange = (startTs, endTs, label) => {
+      const s = Number(startTs || 0); if (!s) return;
+      const effectiveEnd = Math.max(s, Number(endTs || nowSec));
+      windows.push({ startTs: s, endTs: effectiveEnd, label: label || 'Faction War' });
+      let curKey = shiftDateKeyTCT(dateKeyTCT(s), -1);
+      const endKey = dateKeyTCT(effectiveEnd);
+      for (let safety = 0; curKey <= endKey && safety < 366; safety++) { keys.add(curKey); curKey = shiftDateKeyTCT(curKey, 1); }
     };
+    for (const col of [factionPayload?.wars, factionPayload?.ranked_wars, factionPayload?.rankedwars, factionPayload?.territory_wars, factionPayload?.territorywars, factionPayload?.raids]) {
+      if (!col) continue;
+      for (const item of (Array.isArray(col) ? col : Object.values(col))) {
+        if (!item || typeof item !== 'object') continue;
+        const startTs = item.start || item.started || item.timestamp || item.war?.start || 0;
+        const endTs = item.end || item.ended || item.finished || item.war?.end || 0;
+        if (startTs) addRange(startTs, endTs, item.war?.target ? `Ranked War (${item.war.target})` : 'Faction War');
+      }
+    }
+    return { keys, windows };
+  }
+
+  function computeFactionSummary(userData, factionData, curStats, logs = []) {
+    const perks = Array.isArray(userData?.faction_perks) ? userData.faction_perks.map(String) : [];
+    const factionName = userData?.faction?.faction_name || factionData?.name || (userData?.faction?.faction_id ? `Faction #${userData.faction.faction_id}` : 'No Faction');
+    const factionId = userData?.faction?.faction_id || factionData?.ID || null;
+    const sf = parseFactionSteadfast(userData);
+    const extracted = extractWarDates(factionData);
+    const warWindows = extracted.windows;
+    const warDateKeys = new Set(extracted.keys);
+    const warLogs = (Array.isArray(logs) ? logs : []).filter((l) => {
+      const t = String(l?.title || '').toLowerCase(), c = String(l?.category || '').toLowerCase();
+      return c.includes('war') || t.includes('ranked war') || t.includes('territory war') || t.includes('war hit') || t.includes('chain');
+    });
+    for (const wl of warLogs) {
+      if (!wl.timestamp) continue;
+      const k = dateKeyTCT(wl.timestamp);
+      warDateKeys.add(k); warDateKeys.add(shiftDateKeyTCT(k, -1)); warDateKeys.add(shiftDateKeyTCT(k, 1));
+    }
+    state.warDateKeys = warDateKeys;
+    state.warWindows = warWindows;
+
+    const travelPerks = perks.filter((p) => /travel|abroad|capacity|item|flight|hunting|scuba|contraband/i.test(p));
+    const crimePerks = perks.filter((p) => /crime|nerve|jail|bust|oc|organized/i.test(p));
+    const bazaarTradePerks = perks.filter((p) => /bazaar|market|trade|item/i.test(p));
+    const networthPerks = perks.filter((p) => /bank|interest|networth|stock|money|property/i.test(p));
+    const hasCrimeOrNervePerk = crimePerks.some((p) => /crime|nerve|oc|organized/i.test(p));
+    const hasJailPerk = crimePerks.some((p) => /jail|bust/i.test(p));
+    const hasTravelCapacityPerk = travelPerks.some((p) => /capacity|\+\d+\s*items?/i.test(p));
+    const hasTravelSpeedPerk = travelPerks.some((p) => /travel\s*time|flight\s*time|faster/i.test(p));
+    const hasHuntingPerk = travelPerks.some((p) => /hunt/i.test(p));
+
+    let extraCap = 0;
+    for (const tp of travelPerks) { const m = tp.match(/\+(\d+)\s*(?:travel\s*)?items?/i); if (m) extraCap += parseInt(m[1], 10); }
+    const propertyName = state.propertyData?.property_type || userData?.property || 'Property';
+    const propHappy = Number(state.propertyData?.happy || 0);
+    const hasProperty = Boolean(state.propertyData || (userData?.property && String(userData.property).toLowerCase() !== 'none'));
+    const hasPrivateIsland = /private island/i.test(String(propertyName));
+    const hasAirstrip = Boolean(state.propertyData?.upgrades_bought?.some((u) => /airstrip/i.test(String(u))) || /airstrip/i.test(JSON.stringify(state.propertyData || {})));
+    const hasPilot = Boolean(state.propertyData?.staff_bought?.some((s) => /pilot/i.test(String(s))) || /pilot/i.test(JSON.stringify(state.propertyData || {})));
+
+    let ocStatus = 'Eligible / Check OC Roster', ocReason = 'Faction perks/crimes present; verify squad readiness in Torn OC panel.';
+    if (!factionId && !perks.length) { ocStatus = 'Locked (No Faction)'; ocReason = 'Join an active faction to participate in Organized Crimes.'; }
+    else if (!hasCrimeOrNervePerk && !perks.length) { ocStatus = 'Check Faction Crime Perks'; ocReason = 'No crime/nerve faction perks detected in current API payload.'; }
+
+    const ocRecommendations = OC_TEMPLATES.map((oc) => {
+      const statRatio = curStats > 0 ? Math.min(1.35, curStats / oc.minStats) : 0.4;
+      const perkBonus = hasCrimeOrNervePerk ? 6 : 0;
+      const estPassRate = Math.max(15, Math.min(96, Math.round(oc.baseScore * (0.65 + 0.35 * statRatio) + perkBonus)));
+      const fitLabel = curStats >= oc.minStats ? 'Recommended Fit' : 'Stretch / Backup Role';
+      return { ...oc, estPassRate, fitLabel };
+    });
+
+    return {
+      factionName, factionId, perks, sf, warWindows, warDateKeys, warLogsCount: warLogs.length,
+      travelPerks, crimePerks, bazaarTradePerks, networthPerks,
+      hasCrimeOrNervePerk, hasJailPerk, hasTravelCapacityPerk, hasTravelSpeedPerk, hasHuntingPerk, extraCap,
+      propertyName, propHappy, hasProperty, hasPrivateIsland, hasAirstrip, hasPilot,
+      ocStatus, ocReason, ocRecommendations
+    };
+  }
+
+  function resolveEffectiveRange(preset, startStr, endStr, availableDateKeys = []) {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const todayKey = dateKeyTCT(nowSec);
+    if (preset === 'all') return { startKey: '00000000', endKey: '99999999', label: 'All Time (TCT)' };
+    if (preset === 'war') {
+      const warKeys = state.warDateKeys && state.warDateKeys.size ? [...state.warDateKeys].sort() : availableDateKeys.filter((k) => state.warDateKeys?.has(k));
+      if (warKeys.length) return { startKey: warKeys[0], endKey: warKeys[warKeys.length - 1], label: `War Window (${fmtDateTCT(Date.parse(`${warKeys[0].slice(0,4)}-${warKeys[0].slice(4,6)}-${warKeys[0].slice(6,8)}T00:00:00Z`)/1000)} → ${fmtDateTCT(Date.parse(`${warKeys[warKeys.length-1].slice(0,4)}-${warKeys[warKeys.length-1].slice(4,6)}-${warKeys[warKeys.length-1].slice(6,8)}T23:59:59Z`)/1000)})` };
+      return { startKey: shiftDateKeyTCT(todayKey, -6), endKey: todayKey, label: 'War Window (No active war detected; showing Last 7d TCT)' };
+    }
+    if (preset === 'custom') {
+      const s = parseFlexibleDateToKey(startStr), e = parseFlexibleDateToKey(endStr);
+      if (s && e) return { startKey: s <= e ? s : e, endKey: s <= e ? e : s, label: `Custom (${s} → ${e} TCT)` };
+      if (s) return { startKey: s, endKey: todayKey, label: `From ${s} TCT` };
+      if (e) return { startKey: '00000000', endKey: e, label: `Through ${e} TCT` };
+    }
+    const daysMap = { last1d: 0, last3d: 2, last7d: 6, last14d: 13, last30d: 29, last60d: 59, last90d: 89 };
+    const delta = daysMap[preset] ?? 6;
+    return { startKey: shiftDateKeyTCT(todayKey, -delta), endKey: todayKey, label: `Last ${delta + 1}d (TCT)` };
+  }
+
+  function isDateKeyInRange(key, range) {
+    if (!key || !range) return true;
+    return key >= range.startKey && key <= range.endKey;
+  }
+
+  function buildRangeControlsHtml(prefix, presetVal, startVal, endVal, includeWar = true) {
+    return `
+      <select id="${prefix}Preset">
+        <option value="last1d" ${presetVal === 'last1d' ? 'selected' : ''}>Last 24h / 1d (TCT)</option>
+        <option value="last3d" ${presetVal === 'last3d' ? 'selected' : ''}>Last 3 Days (TCT)</option>
+        <option value="last7d" ${presetVal === 'last7d' ? 'selected' : ''}>Last 7 Days (TCT)</option>
+        <option value="last14d" ${presetVal === 'last14d' ? 'selected' : ''}>Last 14 Days (TCT)</option>
+        <option value="last30d" ${presetVal === 'last30d' ? 'selected' : ''}>Last 30 Days (TCT)</option>
+        <option value="last60d" ${presetVal === 'last60d' ? 'selected' : ''}>Last 60 Days (TCT)</option>
+        <option value="last90d" ${presetVal === 'last90d' ? 'selected' : ''}>Last 90 Days (TCT)</option>
+        ${includeWar ? `<option value="war" ${presetVal === 'war' ? 'selected' : ''}>War Window (TCT)</option>` : ''}
+        <option value="all" ${presetVal === 'all' ? 'selected' : ''}>All Time (TCT)</option>
+        <option value="custom" ${presetVal === 'custom' ? 'selected' : ''}>Custom Date Range</option>
+      </select>
+      <input id="${prefix}Start" type="text" placeholder="Start (e.g. 01Dec26)" value="${startVal || ''}" style="width:122px;" />
+      <input id="${prefix}End" type="text" placeholder="End (e.g. 08Dec26)" value="${endVal || ''}" style="width:122px;" />
+      <button id="${prefix}Apply" class="secondary">Apply</button>
+    `;
+  }
+
+  function wireRangeControls(prefix, presetKey, startKey, endKey, onUpdate) {
+    const pEl = document.getElementById(`${prefix}Preset`), sEl = document.getElementById(`${prefix}Start`), eEl = document.getElementById(`${prefix}End`), bEl = document.getElementById(`${prefix}Apply`);
+    if (pEl) pEl.onchange = () => { state[presetKey] = pEl.value; saveConfig(); onUpdate(); };
+    const applyCustom = () => {
+      state[startKey] = (sEl?.value || '').trim();
+      state[endKey] = (eEl?.value || '').trim();
+      if ((state[startKey] || state[endKey]) && pEl && pEl.value !== 'custom') { pEl.value = 'custom'; state[presetKey] = 'custom'; }
+      saveConfig(); onUpdate();
+    };
+    if (bEl) bEl.onclick = applyCustom;
+    if (sEl) sEl.onkeydown = (ev) => { if (ev.key === 'Enter') applyCustom(); };
+    if (eEl) eEl.onkeydown = (ev) => { if (ev.key === 'Enter') applyCustom(); };
+  }
+
+  function computeGymProgress(curStats, factionSummary, dailyRows = []) {
+    const total = STAT_KEYS.reduce((s, k) => s + (Number(curStats[k]) || 0), 0);
+    let currentGym = GYM_TIERS[0], nextGym = null;
+    for (let i = 0; i < GYM_TIERS.length; i++) {
+      if (total >= GYM_TIERS[i].reqStats) { currentGym = GYM_TIERS[i]; nextGym = GYM_TIERS[i + 1] || null; }
+      else { if (!nextGym) nextGym = GYM_TIERS[i]; break; }
+    }
+    const prevReq = currentGym.reqStats, nextReq = nextGym ? nextGym.reqStats : prevReq;
+    const pctToNext = nextGym ? Math.max(0, Math.min(100, Math.round(((total - prevReq) / Math.max(1, nextReq - prevReq)) * 100))) : 100;
+    const statsRemaining = nextGym ? Math.max(0, nextReq - total) : 0;
+
+    let observedGainPerE = 0, observedSamples = 0;
+    for (const r of dailyRows) {
+      if (r.gymGain > 0 && r.gymEnergy > 0) { observedGainPerE += r.gymGain / r.gymEnergy; observedSamples++; }
+    }
+    const avgGainPerE = observedSamples > 0 ? (observedGainPerE / observedSamples) : Math.max(0.45, Math.min(12, (total / 100000) * 1.35 + 0.85));
+    const recentRows = dailyRows.slice(0, 7);
+    const avgDailyE = recentRows.length ? (recentRows.reduce((s, r) => s + (r.gymEnergy || (r.gymTrains * 10 + r.xanax * 250 + r.ecstasy * 50)), 0) / recentRows.length) : 750;
+    const avgDailyGain = recentRows.length ? (recentRows.reduce((s, r) => s + (r.gymGain || 0), 0) / recentRows.length) : (avgDailyE * avgGainPerE);
+    const estDaysToNextGym = nextGym && statsRemaining > 0 ? Math.max(1, Math.ceil(statsRemaining / Math.max(1, avgDailyGain))) : 0;
+    const estEnergyToNextGym = nextGym && statsRemaining > 0 ? Math.ceil(statsRemaining / Math.max(0.05, avgGainPerE)) : 0;
+    const unlockedByStats = GYM_TIERS.filter((g) => total >= g.reqStats).map((g) => g.name);
+
+    return {
+      total, currentGym, nextGym, pctToNext, statsRemaining, estDaysToNextGym, estEnergyToNextGym,
+      avgGainPerE, avgDailyE, avgDailyGain, unlockedByStats,
+      sf: factionSummary?.sf || { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 }
+    };
+  }
+
+  function renderGymTrajectoryCard(gymProg, targets, trainNext, horizonDays) {
+    const h = Math.max(1, parseInt(horizonDays, 10) || 30);
+    const curE = Math.max(250, gymProg.avgDailyE || 750), optE = Math.max(curE, 1110);
+    const gainRate = Math.max(0.25, gymProg.avgGainPerE || 1.0);
+    const curDailyGain = gymProg.avgDailyGain > 0 ? gymProg.avgDailyGain : (curE * gainRate);
+    const optDailyGain = optE * gainRate * 1.08;
+    const milestones = [7, 14, h].filter((v, i, arr) => v > 0 && arr.indexOf(v) === i).sort((a, b) => a - b);
+    const cols = milestones.map((d) => {
+      const pCur = gymProg.total + curDailyGain * d, pOpt = gymProg.total + optDailyGain * d;
+      const gCur = GYM_TIERS.filter((g) => pCur >= g.reqStats).pop()?.name || gymProg.currentGym.name;
+      const gOpt = GYM_TIERS.filter((g) => pOpt >= g.reqStats).pop()?.name || gymProg.currentGym.name;
+      return `<div class="proj-box"><div class="muted"><b>+${d} Days Forecast</b></div><div style="margin-top:5px;">Current Habit: <span class="tag-amber">${fmtNum(pCur)}</span> <span class="muted">(${gCur})</span></div><div>Suggested Plan: <span class="tag-green">${fmtNum(pOpt)}</span> <span class="muted">(${gOpt})</span></div><div class="muted" style="margin-top:4px;">Gain Edge: <span class="tag-green">+${fmtNum(pOpt - pCur)}</span></div></div>`;
+    }).join('');
+    const nextGymBanner = gymProg.nextGym
+      ? `<div class="notice-box ok" style="margin-bottom:10px;">🏋️ <b>Next Gym Unlock:</b> <b>${gymProg.nextGym.name}</b> (Req: <b>${fmtNum(gymProg.nextGym.reqStats)}</b> total stats) • Remaining: <span class="tag-blue"><b>${fmtNum(gymProg.statsRemaining)}</b></span> (~<b>${fmtNum(gymProg.estEnergyToNextGym)}E</b> / ~<b>${gymProg.estDaysToNextGym}d</b> at current pace).<div class="progress-track"><div class="progress-fill" style="width:${gymProg.pctToNext}%;"></div></div><div class="muted">Progress in current tier (${gymProg.currentGym.name}): <b>${gymProg.pctToNext}%</b> • Unlocked Gyms (${gymProg.unlockedByStats.length}/${GYM_TIERS.length}): ${gymProg.unlockedByStats.join(', ')}</div></div>`
+      : `<div class="notice-box ok" style="margin-bottom:10px;">🏋️ <b>Top Gym Tier Reached:</b> ${gymProg.currentGym.name} (${fmtNum(gymProg.total)} total stats).</div>`;
+    const ratioRows = targets.map((t) => `<tr><td><b>${t.name}</b> (${t.weightPct}%)</td><td>${fmtNum(t.current)}</td><td>${fmtNum(t.target)}</td><td class="${t.deficit <= 100 ? 'tag-green' : 'tag-red'}">${t.deficit <= 100 ? 'On Ratio' : '-' + fmtNum(t.deficit)}</td></tr>`).join('');
+    return `<div class="card"><h3 style="margin-top:0;">📈 Gym Unlock Progress & Stat Trajectory</h3>${nextGymBanner}<p class="muted" style="margin:6px 0;">Focus Priority: <span class="tag-blue"><b>${trainNext.name}</b></span> (deficit <b>${fmtNum(Math.max(0, trainNext.deficit))}</b>) • Est. Gain/Energy: <b>${gainRate.toFixed(2)}</b> • Steadfast: STR +${gymProg.sf.Strength}%, DEF +${gymProg.sf.Defense}%, SPD +${gymProg.sf.Speed}%, DEX +${gymProg.sf.Dexterity}%</p><div class="proj-3col">${cols}</div><table><thead><tr><th>Stat (Ratio)</th><th>Current</th><th>Target</th><th>Gap</th></tr></thead><tbody>${ratioRows}</tbody></table></div>`;
+  }
+
+  function renderSectionRangeBar(prefix, rangeObj) {
+    return `<div class="controls-row" style="margin-bottom:10px;"><span class="muted"><b>Section Period:</b> <span class="tag-blue">${rangeObj.label}</span></span>${buildRangeControlsHtml(prefix, state[prefix + 'Preset'], state[prefix + 'StartStr'], state[prefix + 'EndStr'], true)}</div>`;
+  }
+
+  function wireSectionRangeBar(prefix, onUpdate) {
+    wireRangeControls(prefix, prefix + 'Preset', prefix + 'StartStr', prefix + 'EndStr', onUpdate);
   }
 
   async function runSync(fullMode) {
     const cfg = saveConfig();
     if (!cfg.apiKey) return alert('Please enter your Torn API key.');
-
     state.stopRequested = false;
-    const statusEl = document.getElementById('syncStatus');
-    const stopBtn = document.getElementById('btnStopSync');
+    const statusEl = document.getElementById('syncStatus'), stopBtn = document.getElementById('btnStopSync');
     stopBtn.style.display = 'inline-block';
-
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, Day 1 signup date, battle stats, cooldowns, and networth...';
-      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,cooldowns,networth,money&key=${encodeURIComponent(cfg.apiKey)}`;
-      const userData = await fetchTornWithWait(userUrl, statusEl);
+      statusEl.innerHTML = '⏳ Fetching profile, stats, cooldowns, networth, property, faction & item catalog...';
+      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,battlestats,cooldowns,networth,money,perks,property&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
 
+      const propData = await fetchTornWithWait(`https://api.torn.com/user/?selections=properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      if (propData && propData.properties && typeof propData.properties === 'object') {
+        const props = Object.values(propData.properties);
+        state.propertyData = props.find((p) => p && (p.used_by || p.happy || p.property_type)) || props[0] || null;
+      } else state.propertyData = null;
+
+      const factionId = userData?.faction?.faction_id;
+      if (factionId) {
+        const fData = await fetchTornWithWait(`https://api.torn.com/faction/${encodeURIComponent(factionId)}/?selections=basic,wars,rankedwars,territorywars&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        state.factionData = (fData && !fData.error) ? fData : null;
+      } else state.factionData = null;
+
+      const itemsData = await fetchTornWithWait(`https://api.torn.com/torn/?selections=items&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      if (itemsData && itemsData.items) { state.itemsCatalog = itemsData.items; try { localStorage.setItem(ITEMS_CACHE_KEY, JSON.stringify(itemsData.items)); } catch {} }
+
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
       const existingLogs = await getAllLogs();
-      let oldestSavedTs = existingLogs.length
-        ? Math.min(...existingLogs.map((l) => l.timestamp || Infinity))
-        : null;
+      const sortedExistingTs = existingLogs.map((l) => l.timestamp || 0).filter((t) => t > 0).sort((a, b) => a - b);
+      const oldestSavedTs = sortedExistingTs.length ? sortedExistingTs[0] : null;
+      const newestSavedTs = sortedExistingTs.length ? sortedExistingTs[sortedExistingTs.length - 1] : null;
 
       let toTs = fullMode && oldestSavedTs ? oldestSavedTs : null;
-      const maxBatches = fullMode ? 1000 : 3;
-      let batches = 0;
+      let stopAtTs = (!fullMode && newestSavedTs) ? Math.max(0, newestSavedTs - 3600) : 0;
+      const maxBatches = fullMode ? SYNC_SETTINGS.fullSyncMaxBatches : SYNC_SETTINGS.quickSyncBatches;
+      let batches = 0, reachedHistoryBoundary = false, prevToTs = null;
 
       while (batches < maxBatches && !state.stopRequested) {
         batches++;
         const currentCount = (await getAllLogs()).length;
-        statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync (may take a few minutes)' : 'Quick Sync'}:</b> Batch ${batches} • Stored in IndexedDB: <b>${fmtNum(currentCount)}</b> logs • Oldest reached: <b>${fmtDate(toTs)}</b> (Account Day 1: <b>${fmtDate(signupTs)}</b>)`;
-
+        statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync (TCT)' : 'Sync Latest (TCT)'}:</b> Batch ${batches}/${maxBatches} • IndexedDB: <b>${fmtNum(currentCount)}</b> logs • Cursor: <b>${fmtDateTimeTCT(toTs)}</b> (Day 1: <b>${fmtDateTCT(signupTs)}</b>)`;
         const toQuery = toTs ? `&to=${toTs - 1}` : '';
-        const logUrl = `https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`;
-        const logResp = await fetchTornWithWait(logUrl, statusEl);
+        const logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
         if (!logResp) break;
-
         const entries = Object.entries(logResp.log || {});
-        if (!entries.length) break;
-
-        const normalized = entries.map(([id, item]) => normalizeLogEntry(id, item));
-        await saveLogsBatch(normalized);
-
-        const batchMinTs = Math.min(...normalized.map((n) => n.timestamp || Infinity));
-        if (!Number.isFinite(batchMinTs) || batchMinTs <= 0) break;
-        toTs = batchMinTs;
-
-        if (signupTs && toTs <= signupTs) break;
-        if (entries.length < 95) break;
-
-        await sleep(800);
+        if (!entries.length) { reachedHistoryBoundary = true; break; }
+        await saveLogsBatch(entries.map(([id, item]) => normalizeLogEntry(id, item)));
+        const validTs = entries.map(([, item]) => Number(item?.timestamp || 0)).filter((t) => Number.isFinite(t) && t > 0);
+        if (!validTs.length) break;
+        const batchMinTs = Math.min(...validTs);
+        if (!Number.isFinite(batchMinTs) || batchMinTs <= 0 || (prevToTs !== null && batchMinTs >= prevToTs)) break;
+        prevToTs = batchMinTs; toTs = batchMinTs;
+        if (!fullMode && stopAtTs > 0 && toTs <= stopAtTs) break;
+        if (signupTs && toTs <= signupTs) { reachedHistoryBoundary = true; break; }
+        if (entries.length < 25) { reachedHistoryBoundary = true; break; }
+        await sleep(SYNC_SETTINGS.batchDelayMs);
       }
 
       state.logs = await getAllLogs();
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
-      statusEl.innerHTML = `✅ <b>Sync Complete:</b> <b>${fmtNum(state.logs.length)}</b> unique logs stored in IndexedDB • <b>${fmtNum(state.tripSessions.length)}</b> trip sessions • Earliest log: <b>${fmtDate(earliestFinal)}</b> • Account Day 1: <b>${fmtDate(signupTs)}</b>.`;
+      const boundaryNote = reachedHistoryBoundary ? ' • <b>Reached earliest available log history</b>' : (fullMode && !state.stopRequested ? ` • Batch cap (${maxBatches}) reached; click <b>Full Sync</b> again to continue further back` : '');
+      statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • <b>${fmtNum(state.tripSessions.length)}</b> trip sessions • Earliest log: <b>${fmtDateTimeTCT(earliestFinal)}</b> • Day 1: <b>${fmtDateTCT(signupTs)}</b>${boundaryNote}.`;
       renderPage();
     } catch (err) {
       statusEl.innerHTML = `❌ <b>Sync Error:</b> ${err.message}`;
@@ -600,403 +868,278 @@
     }
   }
 
-  // --- Analytics Engine ---
   function computeAnalytics() {
-    const cfg = saveConfig();
-    const u = state.user || {};
-    const logs = state.logs || [];
-    const buildType = cfg.buildType;
-    const horizonDays = Math.max(1, parseInt(cfg.horizon, 10) || 30);
-    const travelCap = Math.max(5, parseInt(cfg.travelCap, 10) || 29);
-    const bankApr = Math.max(0, parseFloat(cfg.bankApr) || 65);
-
+    const cfg = saveConfig(), u = state.user || {}, logs = state.logs || [], buildType = cfg.buildType;
+    const horizonDays = Math.max(1, parseInt(cfg.horizon, 10) || 30), travelCap = Math.max(5, parseInt(cfg.travelCap, 10) || 29), bankApr = Math.max(0, parseFloat(cfg.bankApr) || 65);
     const signupTs = u.signup ? Math.floor(new Date(u.signup).getTime() / 1000) : 0;
-    const earliestTs = logs.length ? Math.min(...logs.map((l) => l.timestamp || Infinity)) : 0;
-    const latestTs = logs.length ? Math.max(...logs.map((l) => l.timestamp || 0)) : 0;
+    const validTimestamps = logs.map((l) => l.timestamp || 0).filter((t) => t > 0);
+    const earliestTs = validTimestamps.length ? Math.min(...validTimestamps) : 0;
+    const latestTs = validTimestamps.length ? Math.max(...validTimestamps) : 0;
     const spanDays = Math.max((latestTs - earliestTs) / 86400, 1);
 
-    const dayMap = {};
-    const flightsList = [];
+    const dayMap = {}, flightsList = [], bazaarEvents = [], tradeEvents = [];
     let bazaarBuy = 0, bazaarSell = 0, tradeIn = 0, tradeOut = 0;
 
     for (const l of logs) {
-      const day = fmtDate(l.timestamp);
-      if (!dayMap[day]) {
-        dayMap[day] = { day, gymTrains: 0, gymGain: 0, xanax: 0, ecstasy: 0, boosters: 0 };
-      }
-      const t = l.title.toLowerCase();
+      const day = fmtDateTCT(l.timestamp), dKey = dateKeyTCT(l.timestamp);
+      if (!dayMap[day]) dayMap[day] = { day, dKey, gymTrains: 0, gymEnergy: 0, gymGain: 0, xanax: 0, ecstasy: 0, boosters: 0 };
+      const t = String(l.title || '').toLowerCase(), evType = l.eventType || extractTradeEvent(l.title, l.rawData || l, l.category)?.eventType || null;
 
-      if (t.includes('gym') || t.includes('train')) {
-        dayMap[day].gymTrains++;
-        dayMap[day].gymGain += l.statGain;
-      } else if (t.includes('use') && t.includes('xanax')) {
-        dayMap[day].xanax++;
-      } else if (t.includes('use') && t.includes('ecstasy')) {
-        dayMap[day].ecstasy++;
-      } else if (t.includes('use') && (t.includes('dvd') || t.includes('candy') || t.includes('feathery') || t.includes('can'))) {
-        dayMap[day].boosters++;
-      } else if (t.includes('travel') && (t.includes('initiate') || t.includes('board') || t.includes('arrive'))) {
-        flightsList.push({
-          ts: l.timestamp,
-          day,
-          sessionId: l.sessionId || '—',
-          dest: l.destination || detectCountry(t),
-          spent: 0,
-          qty: 0,
-          item: 'Unknown'
-        });
-      } else if (t.includes('abroad') && t.includes('buy')) {
-        const dest = l.destination || detectCountry(t);
-        const matchingFlight = flightsList.find((fl) => fl.sessionId && l.sessionId && fl.sessionId === l.sessionId)
-          || flightsList[flightsList.length - 1];
-        if (matchingFlight && ((l.sessionId && matchingFlight.sessionId === l.sessionId) || Math.abs(l.timestamp - matchingFlight.ts) < 43200)) {
-          matchingFlight.spent += l.cost;
-          matchingFlight.qty += l.qty;
-          matchingFlight.item = l.item ? `Item #${l.item}` : l.title;
-          if (dest) matchingFlight.dest = dest;
-        } else {
-          flightsList.push({
-            ts: l.timestamp,
-            day,
-            sessionId: l.sessionId || '—',
-            dest: dest || 'Abroad',
-            spent: l.cost,
-            qty: l.qty,
-            item: l.item ? `Item #${l.item}` : l.title
-          });
-        }
-      } else if (t.includes('bazaar buy') || t.includes('item market buy')) {
-        bazaarBuy += l.cost;
-      } else if (t.includes('bazaar sell') || t.includes('item market sell')) {
-        bazaarSell += (l.money || l.cost);
-      } else if (t.includes('trade')) {
-        if (t.includes('receive') || t.includes('in')) tradeIn += l.money;
-        if (t.includes('send') || t.includes('out')) tradeOut += l.money;
+      if (l.isGymTrain || t.includes('gym train') || (t.includes('gym') && t.includes('train'))) {
+        const gTrains = Math.max(1, Number(l.trainsCount || 1)), gGain = Number(l.statGain || 0), gEnergy = Number(l.energyUsed || 0) || (gTrains * 10);
+        dayMap[day].gymTrains += gTrains; dayMap[day].gymEnergy += gEnergy; dayMap[day].gymGain += gGain;
+      } else if (t.includes('use') && t.includes('xanax')) dayMap[day].xanax++;
+      else if (t.includes('use') && t.includes('ecstasy')) dayMap[day].ecstasy++;
+      else if (t.includes('use') && (t.includes('dvd') || t.includes('candy') || t.includes('feathery') || t.includes('can'))) dayMap[day].boosters++;
+
+      if (evType === 'abroad_buy' || (t.includes('abroad') && t.includes('buy'))) {
+        const dest = l.destination || extractDestinationFromTextOrData(l.title, l.rawData || l, false, l) || 'ABROAD';
+        const qty = Math.max(1, Number(l.qty || 1)), cost = Number(l.cost || l.money || 0);
+        const unitPrice = qty > 0 && cost > 0 ? Math.round(cost / qty) : 0;
+        const itemLabel = l.item ? `${resolveItemName(l.item)} (#${l.item})` : (l.title || 'Abroad Item');
+        flightsList.push({ id: l.id, ts: l.timestamp, day, dKey, sessionId: l.sessionId || '—', dest, item: itemLabel, qty, cost, unitPrice });
+      } else if (evType === 'bazaar_sell' || evType === 'market_sell' || t.includes('bazaar sell') || t.includes('item market sell')) {
+        const amt = Number(l.money || l.cost || 0), qty = Math.max(1, Number(l.qty || 1));
+        bazaarSell += amt;
+        bazaarEvents.push({ id: l.id, ts: l.timestamp, day, dKey, action: 'sell', actionLabel: 'Bazaar Sell', item: l.item ? `${resolveItemName(l.item)} (#${l.item})` : l.title, qty, amount: amt, unitPrice: qty > 0 && amt > 0 ? Math.round(amt / qty) : 0, title: l.title });
+      } else if (evType === 'bazaar_buy' || evType === 'market_buy' || t.includes('bazaar buy') || t.includes('item market buy')) {
+        const amt = Number(l.cost || l.money || 0), qty = Math.max(1, Number(l.qty || 1));
+        bazaarBuy += amt;
+        bazaarEvents.push({ id: l.id, ts: l.timestamp, day, dKey, action: 'buy', actionLabel: 'Bazaar Buy', item: l.item ? `${resolveItemName(l.item)} (#${l.item})` : l.title, qty, amount: amt, unitPrice: qty > 0 && amt > 0 ? Math.round(amt / qty) : 0, title: l.title });
+      } else if (evType === 'bazaar_list' || evType === 'item_send' || evType === 'trade' || t.includes('trade')) {
+        const amt = Number(l.money || l.cost || 0), qty = Math.max(1, Number(l.qty || 1));
+        const isSend = evType === 'item_send' || t.includes('send') || t.includes('out');
+        if (!isSend && amt > 0) tradeIn += amt; else if (isSend && amt > 0) tradeOut += amt;
+        tradeEvents.push({ id: l.id, ts: l.timestamp, day, dKey, action: isSend ? 'send' : 'receive', actionLabel: evType === 'bazaar_list' ? 'Bazaar List/Edit' : (evType === 'item_send' ? 'Item Send' : (isSend ? 'Trade Out' : 'Trade In')), item: l.item ? `${resolveItemName(l.item)} (#${l.item})` : l.title, qty, amount: amt, title: l.title });
       }
     }
 
-    const dailyRows = Object.values(dayMap).sort((a, b) => b.day.localeCompare(a.day));
+    const dailyRows = Object.values(dayMap).sort((a, b) => b.dKey.localeCompare(a.dKey));
+    const availableDateKeys = dailyRows.map((d) => d.dKey).filter((k) => k && k !== '00000000').sort();
     const dryTrainingDays = dailyRows.filter((d) => d.gymTrains > 0 && d.xanax === 0 && d.ecstasy === 0);
 
-    const stats = [
-      ['Strength', Number(u.strength || 0)],
-      ['Speed', Number(u.speed || 0)],
-      ['Defense', Number(u.defense || 0)],
-      ['Dexterity', Number(u.dexterity || 0)]
-    ].sort((a, b) => b[1] - a[1]);
+    const curStatsMap = { strength: Number(u.strength || 0), defense: Number(u.defense || 0), speed: Number(u.speed || 0), dexterity: Number(u.dexterity || 0) };
+    const factionSummary = computeFactionSummary(u, state.factionData, curStatsMap, logs);
+    const gymProgress = computeGymProgress(curStatsMap, factionSummary, dailyRows);
 
+    const stats = [['Strength', curStatsMap.strength], ['Speed', curStatsMap.speed], ['Defense', curStatsMap.defense], ['Dexterity', curStatsMap.dexterity]].sort((a, b) => b[1] - a[1]);
     const weights = buildType === 'hank' ? [1.0, 0.80, 0.80, 0.28] : [1.0, 0.80, 0.72, 0.72];
     const topStat = stats[0][1];
     const targets = stats.map(([name, current], i) => {
-      const target = topStat * weights[i];
-      const deficit = target - current;
-      const deficitPct = target > 0 ? deficit / target : 0;
+      const target = topStat * weights[i], deficit = target - current, deficitPct = target > 0 ? deficit / target : 0;
       return { name, current, target, deficit, deficitPct, weightPct: weights[i] * 100 };
     });
     const trainNext = targets.reduce((best, cur) => (cur.deficitPct > best.deficitPct ? cur : best), targets[0]);
 
-    const enrichedFlights = flightsList.slice().reverse().slice(0, 25).map((f) => {
-      const key = (f.dest || '').toLowerCase();
-      const catalog = COUNTRY_CATALOG[key] || [{ name: 'Top Plushie/Flower', buy: 1000, sellEst: 42000 }];
-      const bestItem = catalog.reduce((a, b) => ((b.sellEst - b.buy) > (a.sellEst - a.buy) ? b : a));
-      const bestUnitProfit = bestItem.sellEst - bestItem.buy;
-      const bestTripProfit = bestUnitProfit * travelCap;
-      const actualEstProfit = f.qty > 0 ? f.qty * 35000 : bestTripProfit * 0.65;
-      const missedProfit = Math.max(0, bestTripProfit - actualEstProfit);
-      return { ...f, bestItem: bestItem.name, bestTripProfit, actualEstProfit, missedProfit };
-    });
-
-    const totalMissedFlightProfit = enrichedFlights.reduce((s, f) => s + f.missedProfit, 0);
-
-    const nw = u.networth || {};
-    const curNW = Number(nw.total || 0);
-    const curBank = Number(nw.bank || 0);
-    const curStats = stats.reduce((s, x) => s + x[1], 0);
-
-    const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
+    const sortedFlights = flightsList.slice().sort((a, b) => b.ts - a.ts);
+    const totalFlightSpend = sortedFlights.reduce((s, f) => s + (f.cost || 0), 0);
+    const totalFlightItems = sortedFlights.reduce((s, f) => s + (f.qty || 0), 0);
     const avgFlightsDay = flightsList.length / spanDays;
-    const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays;
-    const tradeNetDay = (tradeIn - tradeOut) / spanDays;
-
-    const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + tradeNetDay - (avgXanaxDay * 835000);
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
+
+    const nw = u.networth || {}, curNW = Number(nw.total || 0), curBank = Number(nw.bank || 0), curStats = gymProgress.total;
+    const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
+    const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays, tradeNetDay = (tradeIn - tradeOut) / spanDays;
+    const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + tradeNetDay - (avgXanaxDay * 835000);
     const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay, 0) * 1.2 + Math.max(tradeNetDay, 0) - (3 * 835000);
 
-    const gainPerE = Math.max(0.45, Math.min(8.0, (curStats / 100000) * 1.4 + 0.8));
-    const habitDailyStats = (360 + avgXanaxDay * 250) * gainPerE;
-    const optDailyStats = (360 + 3 * 250) * gainPerE * 1.1;
+    const gainPerE = gymProgress.avgGainPerE;
+    const habitDailyStats = gymProgress.avgDailyGain > 0 ? gymProgress.avgDailyGain : ((360 + avgXanaxDay * 250) * gainPerE);
+    const optDailyStats = (360 + 3 * 250) * gainPerE * 1.08;
 
-    const dailyRate = (bankApr / 100) / 365;
-    const series = [];
-    let hNW = curNW, hBank = curBank, hS = curStats;
-    let oNW = curNW, oBank = curBank, oS = curStats;
-
+    const dailyRate = (bankApr / 100) / 365, series = [];
+    let hNW = curNW, hBank = curBank, hS = curStats, oNW = curNW, oBank = curBank, oS = curStats;
     for (let d = 0; d <= horizonDays; d++) {
       series.push({ day: d, hNW, oNW, hS, oS });
-      const hy = hBank * dailyRate;
-      hBank = Math.min(2000000000, hBank + hy);
-      hNW = Math.max(0, hNW + hy + habitDailyCash);
-      hS += habitDailyStats;
-
-      const oy = oBank * dailyRate;
-      oBank = Math.min(2000000000, oBank + oy);
-      oNW = Math.max(0, oNW + oy + optDailyCash);
-      oS += optDailyStats;
+      const hy = hBank * dailyRate; hBank = Math.min(2000000000, hBank + hy); hNW = Math.max(0, hNW + hy + habitDailyCash); hS += habitDailyStats;
+      const oy = oBank * dailyRate; oBank = Math.min(2000000000, oBank + oy); oNW = Math.max(0, oNW + oy + optDailyCash); oS += optDailyStats;
     }
 
     return {
-      signupTs, earliestTs, spanDays,
-      dailyRows, dryTrainingDays,
-      targets, trainNext, curStats,
+      signupTs, earliestTs, spanDays, dailyRows, availableDateKeys, dryTrainingDays,
+      targets, trainNext, curStats, gymProgress, factionSummary,
       avgXanaxDay, habitDailyStats, optDailyStats,
-      enrichedFlights, tripSessions: state.tripSessions || [],
-      avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
-      bazaarBuy, bazaarSell, bazaarNetDay, tradeIn, tradeOut, tradeNetDay,
+      allFlights: sortedFlights, tripSessions: state.tripSessions || [],
+      totalFlightSpend, totalFlightItems, travelCap, avgFlightsDay, optFlightsDay,
+      bazaarBuy, bazaarSell, bazaarNetDay, bazaarEvents: bazaarEvents.sort((a, b) => b.ts - a.ts),
+      tradeIn, tradeOut, tradeNetDay, tradeEvents: tradeEvents.sort((a, b) => b.ts - a.ts),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
-      wallet: Number(u.money_onhand || 0),
-      cooldowns: u.cooldowns || {},
-      habitDailyCash, optDailyCash, series
+      wallet: Number(u.money_onhand || 0), cooldowns: u.cooldowns || {},
+      habitDailyCash, optDailyCash, series, horizonDays
     };
   }
 
-  function detectCountry(title) {
-    for (const c of Object.keys(COUNTRY_CATALOG)) {
-      if (title.includes(c)) return c.toUpperCase();
-    }
-    return 'Abroad';
-  }
-
-  function renderChartSvg(series) {
+  function renderChartSvg(series, mode = 'networth') {
     if (!series || series.length < 2) return '';
-    const w = 860, h = 210, pad = 32;
-    const maxV = Math.max(...series.map((p) => Math.max(p.hNW, p.oNW)), 1);
-    const minV = Math.min(...series.map((p) => Math.min(p.hNW, p.oNW)), 0);
-    const span = Math.max(maxV - minV, 1);
+    const isStats = mode === 'stats';
+    const w = 860, h = 210, pad = 34;
+    const valsA = series.map((p) => isStats ? p.hS : p.hNW), valsB = series.map((p) => isStats ? p.oS : p.oNW);
+    const maxV = Math.max(...valsA, ...valsB, 1), minV = Math.min(...valsA, ...valsB, 0), span = Math.max(maxV - minV, 1);
+    const fmtVal = (v) => isStats ? fmtNum(v) : fmtMoney(v);
     const x = (i) => pad + (i / (series.length - 1)) * (w - pad * 2);
     const y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
-    const hPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.hNW).toFixed(1)}`).join(' ');
-    const oPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.oNW).toFixed(1)}`).join(' ');
+    const hPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(valsA[i]).toFixed(1)}`).join(' ');
+    const oPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(valsB[i]).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#272732" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#272732" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#9e9ea8" font-size="11">Day 0 (${fmtVal(valsA[0])})</text><text x="${w - pad - 115}" y="${h - 10}" fill="#9e9ea8" font-size="11">Day ${series[series.length - 1].day}</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${fmtVal(maxV)}</text></svg>`;
+  }
 
-    return `
-      <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;">
-        <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" />
-        <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" />
-        <path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" />
-        <path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" />
-        <text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${fmtMoney(series[0].hNW)})</text>
-        <text x="${w - pad - 110}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day}</text>
-        <text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${fmtMoney(maxV)}</text>
-      </svg>
+  function renderLiveStrip(a) {
+    const strip = document.getElementById('liveTopStrip');
+    if (!state.user && !state.logs.length) { strip.innerHTML = ''; return; }
+    const name = state.user?.name || 'Player', id = state.user?.player_id ? `#${state.user.player_id}` : '';
+    strip.innerHTML = `
+      <div class="live-pill"><div class="muted">Player & Total Stats</div><b>${name} ${id}</b> • <span class="tag-blue">${fmtNum(a.curStats)}</span></div>
+      <div class="live-pill"><div class="muted">Cooldowns</div>Drug: <span class="tag-blue">${fmtCd(a.cooldowns.drug)}</span> • Booster: <span class="tag-blue">${fmtCd(a.cooldowns.booster)}</span></div>
+      <div class="live-pill"><div class="muted">Wallet / Bank</div><span class="${a.wallet > 5000000 ? 'tag-red' : 'tag-green'}">${fmtMoney(a.wallet)}</span> • Bank: <b>${fmtMoney(a.curBank)}</b></div>
+      <div class="live-pill"><div class="muted">Logs & Trip Sessions</div><b>${fmtNum(state.logs.length)}</b> logs • <span class="tag-blue"><b>${fmtNum(a.tripSessions.length)}</b></span> sessions</div>
     `;
   }
 
-  // --- Page Renderers ---
   function renderPage() {
     const root = document.getElementById('pageRoot');
     if (!state.user && !state.logs.length) {
+      document.getElementById('liveTopStrip').innerHTML = '';
       root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to populate your dashboard.</div>`;
       return;
     }
 
     const a = computeAnalytics();
+    renderLiveStrip(a);
     const lastPt = a.series[a.series.length - 1];
 
     if (state.page === 'overview') {
+      const ovRange = resolveEffectiveRange(state.sectionRange, state.sectionStartStr, state.sectionEndStr, a.availableDateKeys);
+      const ovDays = a.dailyRows.filter((d) => isDateKeyInRange(d.dKey, ovRange));
+      const ovXanax = ovDays.reduce((s, d) => s + d.xanax, 0), ovTrains = ovDays.reduce((s, d) => s + d.gymTrains, 0), ovGain = ovDays.reduce((s, d) => s + d.gymGain, 0);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div style="color:var(--muted);font-size:12px;">Account Day 1 / Earliest Log</div><div style="font-size:16px;font-weight:700;">${fmtDate(a.signupTs)} / ${fmtDate(a.earliestTs)}</div><div style="font-size:12px;color:var(--muted);">${fmtNum(state.logs.length)} logs • ${fmtNum(a.tripSessions.length)} trip sessions</div></div>
-          <div class="card"><div style="color:var(--muted);font-size:12px;">Current Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(lastPt.hNW)}</div><div style="font-size:12px;">Net flow: ${fmtMoney(a.habitDailyCash)}/d</div></div>
-          <div class="card"><div style="color:var(--muted);font-size:12px;">Suggested Plan (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(lastPt.oNW)}</div><div style="font-size:12px;" class="tag-green">Upside: +${fmtMoney(lastPt.oNW - lastPt.hNW)}</div></div>
-          <div class="card"><div style="color:var(--muted);font-size:12px;">Battle Stats (${lastPt.day}d)</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(lastPt.oS)}</div><div style="font-size:12px;">Habit path: ${fmtNum(lastPt.hS)}</div></div>
+          <div class="card"><div class="muted">Day 1 / Earliest Log (TCT)</div><div style="font-size:16px;font-weight:700;">${fmtDateTCT(a.signupTs)} / ${fmtDateTCT(a.earliestTs)}</div><div class="muted">${fmtNum(state.logs.length)} logs • ${fmtNum(a.tripSessions.length)} sessions</div></div>
+          <div class="card"><div class="muted">Current Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(lastPt.hNW)}</div><div class="muted">Net flow: ${fmtSignedMoney(a.habitDailyCash)}/d</div></div>
+          <div class="card"><div class="muted">Suggested Plan (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(lastPt.oNW)}</div><div class="muted">Upside: <span class="tag-green">${fmtSignedMoney(lastPt.oNW - lastPt.hNW)}</span></div></div>
+          <div class="card"><div class="muted">Battle Stats (${lastPt.day}d)</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(lastPt.oS)}</div><div class="muted">Habit path: ${fmtNum(lastPt.hS)}</div></div>
         </div>
         <div class="card">
-          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-            <b>Networth Trajectory: Current Habit (Amber) vs. Suggested Changes (Green)</b>
+          <div class="controls-row" style="justify-content:space-between;">
+            <b>${state.overviewChartMode === 'stats' ? 'Battle Stats Trajectory: Current Habit (Amber) vs. Suggested Plan (Green)' : 'Networth Trajectory: Current Habit (Amber) vs. Suggested Plan (Green)'}</b>
+            <div style="display:flex;gap:6px;">
+              <button id="btnChartNW" class="secondary ${state.overviewChartMode === 'networth' ? 'active' : ''}">Networth</button>
+              <button id="btnChartStats" class="secondary ${state.overviewChartMode === 'stats' ? 'active' : ''}">Battle Stats</button>
+            </div>
           </div>
-          ${renderChartSvg(a.series)}
+          ${renderChartSvg(a.series, state.overviewChartMode)}
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">📅 TCT Period Snapshot</h3>
+          ${renderSectionRangeBar('section', ovRange)}
+          <p class="muted">Trains: <b>${fmtNum(ovTrains)}</b> • Stat Gain: <span class="tag-blue"><b>${fmtGain(ovGain)}</b></span> • Xanax Used: <b>${fmtNum(ovXanax)}</b> • Active Days: <b>${ovDays.length}</b></p>
         </div>
       `;
+      wireSectionRangeBar('section', renderPage);
+      document.getElementById('btnChartNW').onclick = () => { state.overviewChartMode = 'networth'; saveConfig(); renderPage(); };
+      document.getElementById('btnChartStats').onclick = () => { state.overviewChartMode = 'stats'; saveConfig(); renderPage(); };
     } else if (state.page === 'gym') {
-      const ratioRows = a.targets.map((t) => `
-        <tr>
-          <td><b>${t.name}</b> (${t.weightPct}%)</td>
-          <td>${fmtNum(t.current)}</td>
-          <td>${fmtNum(t.target)}</td>
-          <td class="${t.deficit <= 100 ? 'tag-green' : 'tag-red'}">${t.deficit <= 100 ? 'On Ratio' : '-' + fmtNum(t.deficit)}</td>
-        </tr>
-      `).join('');
-
-      const dryRows = a.dryTrainingDays.slice(0, 12).map((d) => `
-        <tr>
-          <td>${d.day}</td>
-          <td>${d.gymTrains} sessions</td>
-          <td class="tag-red">0 Xanax / 0 Ecstasy</td>
-          <td class="tag-green">+3 Xanax (+750E) → +${fmtNum(750 * (a.optDailyStats / 1110))} est. stats</td>
-        </tr>
-      `).join('') || '<tr><td colspan="4">No dry training days detected in synced logs.</td></tr>';
+      const gRange = resolveEffectiveRange(state.gymPreset, state.gymStartStr, state.gymEndStr, a.availableDateKeys);
+      const filteredDays = a.dailyRows.filter((d) => isDateKeyInRange(d.dKey, gRange) && (state.gymFilter === 'all' || d.gymTrains > 0));
+      const dryRows = a.dryTrainingDays.slice(0, 12).map((d) => `<tr><td>${d.day}</td><td>${d.gymTrains}</td><td class="tag-red">0 Xanax / 0 Ecstasy</td><td class="tag-green">+3 Xanax (+750E) → +${fmtNum(750 * (a.optDailyStats / 1110))} est. stats</td></tr>`).join('') || '<tr><td colspan="4">No dry training days detected.</td></tr>';
+      const dayRowsHtml = filteredDays.slice(0, 20).map((d) => `<tr><td>${d.day}</td><td>${d.gymTrains}</td><td>${fmtNum(d.gymEnergy)}</td><td class="tag-blue">${fmtGain(d.gymGain)}</td><td>${d.xanax}</td></tr>`).join('') || '<tr><td colspan="5">No gym activity in selected TCT period.</td></tr>';
 
       root.innerHTML = `
+        ${renderGymTrajectoryCard(a.gymProgress, a.targets, a.trainNext, a.horizonDays)}
         <div class="split">
           <div class="card">
             <h3 style="margin-top:0;color:var(--amber);">Current Habit (Gym & Cooldowns)</h3>
-            <p><b>Live Cooldowns:</b> Drug: <span class="tag-blue">${fmtCd(a.cooldowns.drug)}</span> | Booster: <span class="tag-blue">${fmtCd(a.cooldowns.booster)}</span></p>
-            <p><b>Average Xanax Usage:</b> ${a.avgXanaxDay.toFixed(2)}/day (~${fmtNum(a.habitDailyStats)} est. stats/day)</p>
-            <p><b>Flagged Dry Training Days (Trained with 0 Drugs):</b> <span class="tag-red">${a.dryTrainingDays.length} days</span></p>
-            <table>
-              <thead><tr><th>Date</th><th>Training</th><th>Drugs Used</th><th>Missed Stack Potential</th></tr></thead>
-              <tbody>${dryRows}</tbody>
-            </table>
+            <p><b>Cooldowns:</b> Drug: <span class="tag-blue">${fmtCd(a.cooldowns.drug)}</span> | Booster: <span class="tag-blue">${fmtCd(a.cooldowns.booster)}</span></p>
+            <p><b>Avg Xanax:</b> ${a.avgXanaxDay.toFixed(2)}/d (~${fmtNum(a.habitDailyStats)} est. stats/d)</p>
+            <p><b>Dry Training Days:</b> <span class="tag-red">${a.dryTrainingDays.length} days</span></p>
+            <table><thead><tr><th>Date</th><th>Trains</th><th>Drugs</th><th>Missed Stack</th></tr></thead><tbody>${dryRows}</tbody></table>
           </div>
           <div class="card">
             <h3 style="margin-top:0;color:var(--green);">Suggested Habit (Exact Action Plan)</h3>
-            <p>👉 <b>Step 1 — Train Exclusively:</b> <span class="tag-blue">${a.trainNext.name}</span> until it reaches <b>${fmtNum(a.trainNext.target)}</b> (Deficit: <b>${fmtNum(Math.max(0, a.trainNext.deficit))}</b>).</p>
-            <p>👉 <b>Step 2 — Fill Drug Cooldowns:</b> Take <b>3x Xanax/day</b> (+750 energy) on training days to lift gain from <b>${fmtNum(a.habitDailyStats)}/d</b> to <b>${fmtNum(a.optDailyStats)}/d</b>.</p>
-            <table>
-              <thead><tr><th>Stat (Ratio)</th><th>Current</th><th>Target</th><th>Gap</th></tr></thead>
-              <tbody>${ratioRows}</tbody>
-            </table>
+            <p>👉 <b>Step 1 — Train:</b> <span class="tag-blue">${a.trainNext.name}</span> until <b>${fmtNum(a.trainNext.target)}</b> (Deficit: <b>${fmtNum(Math.max(0, a.trainNext.deficit))}</b>).</p>
+            <p>👉 <b>Step 2 — Drug Cooldowns:</b> <b>3x Xanax/day</b> (+750E) to lift gain from <b>${fmtNum(a.habitDailyStats)}/d</b> to <b>${fmtNum(a.optDailyStats)}/d</b>.</p>
           </div>
         </div>
+        <div class="card">
+          <h3 style="margin-top:0;">🏋️ Daily Gym Log Breakdown (TCT)</h3>
+          <div class="controls-row">
+            <select id="gymFilterMode"><option value="everyday" ${state.gymFilter === 'everyday' ? 'selected' : ''}>Training Days Only</option><option value="all" ${state.gymFilter === 'all' ? 'selected' : ''}>All Days in Range</option></select>
+            ${buildRangeControlsHtml('gym', state.gymPreset, state.gymStartStr, state.gymEndStr, true)}
+          </div>
+          <table><thead><tr><th>Date (TCT)</th><th>Trains</th><th>Energy</th><th>Stat Gain</th><th>Xanax</th></tr></thead><tbody>${dayRowsHtml}</tbody></table>
+        </div>
       `;
+      wireRangeControls('gym', 'gymPreset', 'gymStartStr', 'gymEndStr', renderPage);
+      document.getElementById('gymFilterMode').onchange = (e) => { state.gymFilter = e.target.value; saveConfig(); renderPage(); };
     } else if (state.page === 'flights') {
-      const sessionRows = a.tripSessions.slice(0, 15).map((s) => `
+      const fRange = resolveEffectiveRange(state.flightRange, state.flightStartStr, state.flightEndStr, a.availableDateKeys);
+      const filteredFlights = a.allFlights.filter((f) => isDateKeyInRange(f.dKey, fRange));
+      const filteredSessions = a.tripSessions.filter((s) => isDateKeyInRange(dateKeyTCT(s.startTs), fRange));
+
+      const sessionRows = filteredSessions.slice(0, 20).map((s) => `
         <tr>
           <td><b>${s.sessionId}</b></td>
-          <td class="tag-blue">${s.dest}</td>
-          <td>${fmtDateTime(s.startTs)}</td>
-          <td>${s.endTs ? fmtDateTime(s.endTs) : '<span class="tag-amber">Open</span>'}</td>
+          <td class="tag-blue"><b>${s.destination}</b></td>
+          <td>${fmtDateTimeTCT(s.startTs)}</td>
+          <td>${s.endTs ? fmtDateTimeTCT(s.endTs) : '<span class="tag-amber">Open</span>'}</td>
           <td>${s.buysCount}</td>
           <td>${fmtMoney(s.totalSpend)}</td>
         </tr>
-      `).join('') || '<tr><td colspan="6">No trip sessions bracketed yet.</td></tr>';
+      `).join('') || '<tr><td colspan="6">No trip sessions bracketed in selected TCT period.</td></tr>';
 
-      const flightRows = a.enrichedFlights.slice(0, 12).map((f) => `
+      const flightRows = filteredFlights.slice(0, 25).map((f) => `
         <tr>
-          <td>${f.day} <span style="color:var(--muted);">(${f.sessionId})</span></td>
-          <td>${f.dest}</td>
-          <td>${f.item} (${f.qty})</td>
-          <td>${fmtMoney(f.actualEstProfit)}</td>
+          <td>${fmtDateTimeTCT(f.ts)} <span class="muted">(${f.sessionId})</span></td>
+          <td class="tag-blue"><b>${f.dest}</b></td>
+          <td>${f.item} ×${f.qty}</td>
+          <td>${f.unitPrice ? fmtMoney(f.unitPrice) : '—'}</td>
+          <td>${fmtMoney(f.cost)}</td>
         </tr>
-      `).join('') || '<tr><td colspan="4">No travel logs found yet.</td></tr>';
-
-      const altRows = a.enrichedFlights.slice(0, 12).map((f) => `
-        <tr>
-          <td>${f.dest}</td>
-          <td class="tag-blue">${f.bestItem}</td>
-          <td>${fmtMoney(f.bestTripProfit)}</td>
-          <td class="tag-green">+${fmtMoney(f.missedProfit)}</td>
-        </tr>
-      `).join('') || '<tr><td colspan="4">Sync travel logs to see item comparisons.</td></tr>';
+      `).join('') || '<tr><td colspan="5">No abroad buy logs in selected TCT period.</td></tr>';
 
       root.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">🧭 Trip Sessions (Travel Arrive → Abroad Buys → Travel Depart)</h3>
+          <h3 style="margin-top:0;">✈️ Flights &amp; Trip Sessions (Travel Arrive → Abroad Buys → Travel Depart)</h3>
+          <div class="controls-row">
+            <span class="muted">Period: <span class="tag-blue">${fRange.label}</span> • Avg Cadence: <b>${a.avgFlightsDay.toFixed(2)}/d</b> • Suggested: <b>${a.optFlightsDay.toFixed(1)}/d</b></span>
+            ${buildRangeControlsHtml('flight', state.flightRange, state.flightStartStr, state.flightEndStr, true)}
+          </div>
           <table>
-            <thead><tr><th>Session</th><th>Destination</th><th>Arrived</th><th>Departed</th><th>Buys</th><th>Spend</th></tr></thead>
+            <thead><tr><th>Session</th><th>Destination</th><th>Arrived (TCT)</th><th>Departed (TCT)</th><th>Buys</th><th>Spend</th></tr></thead>
             <tbody>${sessionRows}</tbody>
           </table>
         </div>
-        <div class="split">
-          <div class="card">
-            <h3 style="margin-top:0;color:var(--amber);">Current Habit (Logged Flights)</h3>
-            <p><b>Average Cadence:</b> ${a.avgFlightsDay.toFixed(2)} flights/day | <b>Carry Capacity:</b> ${document.getElementById('travelCap').value} items</p>
-            <table>
-              <thead><tr><th>Date</th><th>Destination</th><th>Bought</th><th>Est. Profit</th></tr></thead>
-              <tbody>${flightRows}</tbody>
-            </table>
-          </div>
-          <div class="card">
-            <h3 style="margin-top:0;color:var(--green);">Suggested Habit (Best Item Alternative)</h3>
-            <p>👉 <b>Target Cadence:</b> Increase from <b>${a.avgFlightsDay.toFixed(1)}/d</b> to <b>${a.optFlightsDay.toFixed(1)}/d</b>. Missed margin across recent trips: <span class="tag-green">+${fmtMoney(a.totalMissedFlightProfit)}</span>.</p>
-            <table>
-              <thead><tr><th>Destination</th><th>Higher-Margin Pick</th><th>Full-Cap Profit</th><th>Profit Delta</th></tr></thead>
-              <tbody>${altRows}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    } else if (state.page === 'trading') {
-      const dailyBurn = 3 * 835000;
-      const combinedDaily = a.bazaarNetDay + a.tradeNetDay;
-      root.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">🛒 Trading & Bazaar Cashflow Breakdown</h3>
-          <p><b>Bazaar/Market Buys:</b> ${fmtMoney(a.bazaarBuy)} | <b>Sells:</b> ${fmtMoney(a.bazaarSell)} | <b>Daily Bazaar Delta:</b> <span class="${a.bazaarNetDay >= 0 ? 'tag-green' : 'tag-red'}">${fmtMoney(a.bazaarNetDay)}/d</span></p>
-          <p><b>Trade Cash In:</b> ${fmtMoney(a.tradeIn)} | <b>Trade Cash Out:</b> ${fmtMoney(a.tradeOut)} | <b>Daily Trade Delta:</b> ${fmtMoney(a.tradeNetDay)}/d</p>
-          <p><b>Idle Capital Listed in Bazaar:</b> ${fmtMoney(a.curBazaar)} | <b>3x Xanax Daily Burn:</b> ${fmtMoney(dailyBurn)}/d</p>
-          <p>👉 <b>Exact Action:</b> ${combinedDaily >= dailyBurn
-            ? `Your trading & bazaar net flow (${fmtMoney(combinedDaily)}/d) covers your 3x Xanax habit. Sweep surplus daily into your City Bank.`
-            : `You have a <b>${fmtMoney(dailyBurn - combinedDaily)}/d</b> gap to fully fund 3x Xanax/day from trading alone—combine 2–3 plushie flights/day with rapid bazaar restocks.`}</p>
+          <h3 style="margin-top:0;">🛍️ Abroad Purchases in Period (${filteredFlights.length} entries • ${fmtMoney(filteredFlights.reduce((s, x) => s + x.cost, 0))} spent)</h3>
+          <table>
+            <thead><tr><th>Time (TCT)</th><th>Session Destination</th><th>Item &amp; Qty</th><th>Unit</th><th>Total</th></tr></thead>
+            <tbody>${flightRows}</tbody>
+          </table>
         </div>
       `;
+      wireRangeControls('flight', 'flightRange', 'flightStartStr', 'flightEndStr', renderPage);
+    } else if (state.page === 'trading') {
+      const tRange = resolveEffectiveRange(state.sectionRange, state.sectionStartStr, state.sectionEndStr, a.availableDateKeys);
+      const tEvents = a.tradeEvents.filter((e) => isDateKeyInRange(e.dKey, tRange));
+      const rows = tEvents.slice(0, 25).map((e) => `<tr><td>${fmtDateTimeTCT(e.ts)}</td><td>${e.actionLabel}</td><td>${e.item} ×${e.qty}</td><td>${fmtMoney(e.amount)}</td></tr>`).join('') || '<tr><td colspan="4">No trade events in selected TCT period.</td></tr>';
+      root.innerHTML = `<div class="card"><h3 style="margin-top:0;">🤝 Trading &amp; Item Transfers (TCT)</h3>${renderSectionRangeBar('section', tRange)}<p><b>Trade Cash In:</b> ${fmtMoney(a.tradeIn)} | <b>Trade Cash Out:</b> ${fmtMoney(a.tradeOut)} | <b>Daily Delta:</b> ${fmtSignedMoney(a.tradeNetDay)}/d</p><table><thead><tr><th>Time (TCT)</th><th>Action</th><th>Item &amp; Qty</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      wireSectionRangeBar('section', renderPage);
+    } else if (state.page === 'bazaar') {
+      const bRange = resolveEffectiveRange(state.bazaarRange, state.bazaarStartStr, state.bazaarEndStr, a.availableDateKeys);
+      const bEvents = a.bazaarEvents.filter((e) => isDateKeyInRange(e.dKey, bRange) && (state.bazaarActionFilter === 'all' || e.action === state.bazaarActionFilter));
+      const tilesHtml = bEvents.slice(0, 30).map((e) => `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="muted">${fmtDateTimeTCT(e.ts)}</span><span class="${e.action === 'sell' ? 'tag-green' : 'tag-amber'}"><b>${e.actionLabel}</b></span></div><div class="bazaar-tile-item">${e.item} ×${e.qty}</div><div class="bazaar-tile-meta"><span class="muted">${e.unitPrice ? fmtMoney(e.unitPrice) + '/ea' : '—'}</span><span class="${e.action === 'sell' ? 'tag-green' : 'tag-red'}"><b>${e.action === 'sell' ? '+' : '-'}${fmtMoney(e.amount)}</b></span></div></div>`).join('') || '<div class="muted">No bazaar/market logs in selected TCT period.</div>';
+      root.innerHTML = `<div class="card"><h3 style="margin-top:0;">🏪 Bazaar &amp; Market Activity (TCT)</h3><div class="controls-row"><select id="bazaarActionSel"><option value="all" ${state.bazaarActionFilter === 'all' ? 'selected' : ''}>All Bazaar/Market</option><option value="sell" ${state.bazaarActionFilter === 'sell' ? 'selected' : ''}>Sells Only</option><option value="buy" ${state.bazaarActionFilter === 'buy' ? 'selected' : ''}>Buys Only</option></select>${buildRangeControlsHtml('bazaar', state.bazaarRange, state.bazaarStartStr, state.bazaarEndStr, true)}</div><p><b>Buys:</b> ${fmtMoney(a.bazaarBuy)} | <b>Sells:</b> ${fmtMoney(a.bazaarSell)} | <b>Daily Delta:</b> <span class="${a.bazaarNetDay >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.bazaarNetDay)}/d</span></p><div class="tile-grid">${tilesHtml}</div></div>`;
+      wireRangeControls('bazaar', 'bazaarRange', 'bazaarStartStr', 'bazaarEndStr', renderPage);
+      document.getElementById('bazaarActionSel').onchange = (e) => { state.bazaarActionFilter = e.target.value; saveConfig(); renderPage(); };
+    } else if (state.page === 'faction') {
+      const fs = a.factionSummary;
+      const ocRows = fs.ocRecommendations.map((oc) => `<tr><td><b>${oc.name}</b></td><td>${fmtNum(oc.minStats)}</td><td>${oc.role}</td><td>${oc.reqItems.join(', ')}</td><td><span class="tag-green">${oc.estPassRate}%</span> <span class="muted">(${oc.fitLabel})</span></td></tr>`).join('');
+      root.innerHTML = `<div class="card"><h3 style="margin-top:0;">🏴 Faction, Property &amp; OC Fit</h3><p><b>Faction:</b> ${fs.factionName} ${fs.factionId ? `(#${fs.factionId})` : ''} • <b>Property:</b> ${fs.propertyName} ${fs.propHappy ? `(+${fmtNum(fs.propHappy)} Happy)` : ''}</p><p class="muted"><b>OC Status:</b> ${fs.ocStatus} — ${fs.ocReason}</p><table><thead><tr><th>OC Template</th><th>Min Stats</th><th>Role</th><th>Items</th><th>Est. Fit</th></tr></thead><tbody>${ocRows}</tbody></table></div>`;
     } else if (state.page === 'networth') {
       const bankGap = Math.max(0, 2000000000 - a.curBank);
-      root.innerHTML = `
-        <div class="card">
-          <h3 style="margin-top:0;">🏦 Networth & Compounding Waterfall</h3>
-          <p><b>Total Networth:</b> ${fmtMoney(a.curNW)} | <b>City Bank:</b> ${fmtMoney(a.curBank)} | <b>Stocks:</b> ${fmtMoney(a.curStocks)} | <b>Wallet:</b> <span class="${a.wallet > 5000000 ? 'tag-red' : 'tag-green'}">${fmtMoney(a.wallet)}</span></p>
-          <p>👉 <b>Step 1 — Max City Bank ($2B Cap):</b> ${bankGap > 0 ? `Deposit <b>${fmtMoney(bankGap)}</b> more to cap the $2B bank with 10/10 Bank Interest merits.` : `<span class="tag-green">$2B City Bank Capped!</span>`}</p>
-          <p>👉 <b>Step 2 — Dividend Stock Priority:</b> Route post-$2B profits into <b>SYM</b> (Drug Pack), <b>FHG</b> (Feathery Hotel Coupon), and <b>TCI</b> (+10% Bank Interest).</p>
-          <p>👉 <b>Step 3 — Mug Protection:</b> Keep wallet cash below <b>$5,000,000</b> by parking cash in stocks or faction vault immediately after bazaar sales.</p>
-        </div>
-      `;
-    } else if (state.page === 'intel') {
-      root.innerHTML = `
-        <div class="card">
-          <h3 style="margin-top:0;">🔌 External Connectors (FFScouter, Torn Intel, Torn Reports, Weav3r)</h3>
-          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:14px;">
-            <div>
-              <b>FFScouter</b>
-              <input id="ffsKey" type="password" placeholder="FFScouter Key" value="${state.ext.ffsKey}" style="width:100%;margin:5px 0;" />
-              <input id="ffsUrl" type="text" placeholder="Optional FFScouter Endpoint" value="${state.ext.ffsUrl}" style="width:100%;" />
-            </div>
-            <div>
-              <b>Torn Intel (Foreign Stock / War)</b>
-              <input id="intelKey" type="password" placeholder="Torn Intel Key" value="${state.ext.intelKey}" style="width:100%;margin:5px 0;" />
-              <input id="intelUrl" type="text" placeholder="Torn Intel Endpoint URL" value="${state.ext.intelUrl}" style="width:100%;" />
-            </div>
-            <div>
-              <b>Torn Reports & Weav3r Price List</b>
-              <input id="reportsUrl" type="text" placeholder="Torn Reports JSON URL" value="${state.ext.reportsUrl}" style="width:100%;margin:5px 0;" />
-              <input id="weav3rUrl" type="text" placeholder="Weav3r Price List URL" value="${state.ext.weav3rUrl}" style="width:100%;" />
-            </div>
-          </div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button id="saveExtBtn" class="primary">Save Connector Settings</button>
-            <button id="exportDbBtn" class="secondary">Export IndexedDB Logs (JSON)</button>
-            <button id="clearDbBtn" class="secondary">Clear IndexedDB Cache</button>
-          </div>
-        </div>
-      `;
-
-      document.getElementById('saveExtBtn').onclick = () => {
-        state.ext.ffsKey = document.getElementById('ffsKey').value.trim();
-        state.ext.ffsUrl = document.getElementById('ffsUrl').value.trim();
-        state.ext.intelKey = document.getElementById('intelKey').value.trim();
-        state.ext.intelUrl = document.getElementById('intelUrl').value.trim();
-        state.ext.reportsUrl = document.getElementById('reportsUrl').value.trim();
-        state.ext.weav3rUrl = document.getElementById('weav3rUrl').value.trim();
-        saveConfig();
-        alert('Connector settings saved.');
-      };
-      document.getElementById('exportDbBtn').onclick = () => {
-        const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
-        const aEl = document.createElement('a');
-        aEl.href = URL.createObjectURL(blob);
-        aEl.download = `torn-logs-${Date.now()}.json`;
-        aEl.click();
-      };
-      document.getElementById('clearDbBtn').onclick = async () => {
-        if (!confirm('Clear all cached IndexedDB logs?')) return;
-        await clearAllLogs();
-        state.logs = [];
-        state.tripSessions = [];
-        renderPage();
-      };
+      root.innerHTML = `<div class="card"><h3 style="margin-top:0;">🏦 Networth &amp; Compounding Waterfall</h3><p><b>Total Networth:</b> ${fmtMoney(a.curNW)} | <b>City Bank:</b> ${fmtMoney(a.curBank)} | <b>Stocks:</b> ${fmtMoney(a.curStocks)} | <b>Wallet:</b> <span class="${a.wallet > 5000000 ? 'tag-red' : 'tag-green'}">${fmtMoney(a.wallet)}</span></p><p>👉 <b>Step 1 — City Bank ($2B Cap):</b> ${bankGap > 0 ? `Deposit <b>${fmtMoney(bankGap)}</b> more to cap the $2B bank.` : `<span class="tag-green">$2B City Bank Capped!</span>`}</p><p>👉 <b>Step 2 — Mug Protection:</b> Keep wallet cash below <b>$5,000,000</b>.</p></div>`;
     }
   }
 
-  // --- Event Wiring ---
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.onclick = () => {
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
@@ -1010,10 +1153,12 @@
   document.getElementById('btnFullSync').onclick = () => runSync(true);
   document.getElementById('btnStopSync').onclick = () => { state.stopRequested = true; };
   ['buildType', 'horizon', 'travelCap', 'bankApr'].forEach((id) => {
-    document.getElementById(id).onchange = () => { saveConfig(); renderPage(); };
+    const el = document.getElementById(id);
+    if (el) el.onchange = () => { saveConfig(); renderPage(); };
   });
 
   (async () => {
+    loadCachedItems();
     loadConfig();
     state.logs = await getAllLogs();
     if (document.getElementById('apiKey').value) {
@@ -1026,3 +1171,4 @@
 </script>
 </body>
 </html>
+```[cite: 3]
