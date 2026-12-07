@@ -805,19 +805,36 @@
     stopBtn.style.display = 'inline-block';
     try {
       statusEl.innerHTML = '⏳ Fetching profile, stats, cooldowns, networth, property, faction & item catalog...';
-      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,battlestats,cooldowns,networth,money,perks,property&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
+      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,battlestats,cooldowns,money,perks&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
 
-      const propData = await fetchTornWithWait(`https://api.torn.com/user/?selections=properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
-      if (propData && propData.properties && typeof propData.properties === 'object') {
-        const props = Object.values(propData.properties);
-        state.propertyData = props.find((p) => p && (p.used_by || p.happy || p.property_type)) || props[0] || null;
-      } else state.propertyData = null;
+      let propData = await fetchTornWithWait(`https://api.torn.com/v2/user/properties?key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      if (!propData || propData.error) {
+        propData = await fetchTornWithWait(`https://api.torn.com/user/?selections=property&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      }
+      if (propData && !propData.error) {
+        const rawProps = propData.properties;
+        if (Array.isArray(rawProps)) {
+          state.propertyData = rawProps.find((p) => p && (p.used_by || p.happy || p.property_type || p.name)) || rawProps[0] || null;
+        } else if (rawProps && typeof rawProps === 'object') {
+          const props = Object.values(rawProps);
+          state.propertyData = props.find((p) => p && (p.used_by || p.happy || p.property_type || p.name)) || props[0] || null;
+        } else if (propData.property && typeof propData.property === 'object') {
+          state.propertyData = propData.property;
+        } else {
+          state.propertyData = null;
+        }
+      } else {
+        state.propertyData = null;
+      }
 
       const factionId = userData?.faction?.faction_id;
       if (factionId) {
-        const fData = await fetchTornWithWait(`https://api.torn.com/faction/${encodeURIComponent(factionId)}/?selections=basic,wars,rankedwars,territorywars&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        let fData = await fetchTornWithWait(`https://api.torn.com/faction/${encodeURIComponent(factionId)}/?selections=basic,wars&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        if (!fData || fData.error) {
+          fData = await fetchTornWithWait(`https://api.torn.com/v2/faction/${encodeURIComponent(factionId)}?key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        }
         state.factionData = (fData && !fData.error) ? fData : null;
       } else state.factionData = null;
 
@@ -840,7 +857,23 @@
         const currentCount = (await getAllLogs()).length;
         statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync (TCT)' : 'Sync Latest (TCT)'}:</b> Batch ${batches}/${maxBatches} • IndexedDB: <b>${fmtNum(currentCount)}</b> logs • Cursor: <b>${fmtDateTimeTCT(toTs)}</b> (Day 1: <b>${fmtDateTCT(signupTs)}</b>)`;
         const toQuery = toTs ? `&to=${toTs - 1}` : '';
-        const logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
+        let logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+        if (!logResp || logResp.error) {
+          const toV2 = toTs ? `&to=${toTs - 1}` : '';
+          const v2Resp = await fetchTornWithWait(`https://api.torn.com/v2/user/log?limit=100${toV2}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
+          if (v2Resp && Array.isArray(v2Resp.log)) {
+            const mappedLog = {};
+            for (const item of v2Resp.log) {
+              const lid = item.id || item.log_id || `${item.timestamp}_${Math.random().toString(36).slice(2, 8)}`;
+              mappedLog[lid] = item;
+            }
+            logResp = { log: mappedLog };
+          } else if (v2Resp && v2Resp.log && typeof v2Resp.log === 'object') {
+            logResp = v2Resp;
+          } else if (logResp && logResp.error) {
+            throw new Error(`Torn API (${logResp.error.code}): ${logResp.error.error}`);
+          }
+        }
         if (!logResp) break;
         const entries = Object.entries(logResp.log || {});
         if (!entries.length) { reachedHistoryBoundary = true; break; }
@@ -937,7 +970,9 @@
     const avgFlightsDay = flightsList.length / spanDays;
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
 
-    const nw = u.networth || {}, curNW = Number(nw.total || 0), curBank = Number(nw.bank || 0), curStats = gymProgress.total;
+    const nw = u.networth || {}, curBank = Number(nw.bank ?? u.bank ?? 0), curStats = gymProgress.total;
+    const rawTotalNW = Number(nw.total ?? u.networth_total ?? 0);
+    const curNW = rawTotalNW > 0 ? rawTotalNW : (Number(u.money_onhand || 0) + curBank + Number(nw.stockmarket || 0) + Number(nw.bazaar || 0) + Number(nw.display_case || 0) + Number(nw.company || 0));
     const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
     const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays, tradeNetDay = (tradeIn - tradeOut) / spanDays;
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + tradeNetDay - (avgXanaxDay * 835000);
@@ -1153,8 +1188,7 @@
   document.getElementById('btnFullSync').onclick = () => runSync(true);
   document.getElementById('btnStopSync').onclick = () => { state.stopRequested = true; };
   ['buildType', 'horizon', 'travelCap', 'bankApr'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) el.onchange = () => { saveConfig(); renderPage(); };
+    document.getElementById(id).onchange = () => { saveConfig(); renderPage(); };
   });
 
   (async () => {
@@ -1171,4 +1205,3 @@
 </script>
 </body>
 </html>
-```[cite: 3]
