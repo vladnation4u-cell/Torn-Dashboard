@@ -463,6 +463,97 @@
     });
   }
 
+  function extractGymGainFromEntry(title, rawData = {}) {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const strings = [];
+
+    const walk = (val) => {
+      if (val === null || val === undefined) return;
+      if (typeof val === 'string' || typeof val === 'number') {
+        strings.push(String(val));
+      } else if (Array.isArray(val)) {
+        val.forEach(walk);
+      } else if (typeof val === 'object') {
+        Object.values(val).forEach(walk);
+      }
+    };
+
+    strings.push(String(title || ''));
+    walk(d);
+
+    const text = strings.join(' ').replace(/\s+/g, ' ').trim();
+    const parseNum = (s) => {
+      const n = parseFloat(String(s || '').replace(/,/g, ''));
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    const mFull = text.match(
+      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
+    );
+    if (mFull) {
+      return {
+        isGymTrain: true,
+        energyUsed: parseNum(mFull[1]),
+        happyUsed: parseNum(mFull[2]),
+        statName: mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase(),
+        trainsCount: parseInt(String(mFull[4]).replace(/,/g, ''), 10) || 1,
+        statGain: parseNum(mFull[6])
+      };
+    }
+
+    const mGainPhrase = text.match(/(?:increasing\s+it\s+by|gained|increased\s+by)\s+([\d,]+(?:\.\d+)?)/i);
+    const mStat = text.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
+      || text.match(/\b(strength|defense|speed|dexterity)\b/i);
+    const mTimes = text.match(/([\d,]+)\s+times?/i);
+    const mEnergy = text.match(/([\d,]+(?:\.\d+)?)\s*energy/i);
+    const mHappy = text.match(/([\d,]+(?:\.\d+)?)\s*happiness/i);
+
+    const directGain = parseNum(
+      d.stat_gain ?? d.gain ?? d.increase ?? d.strength ?? d.defense ?? d.speed ?? d.dexterity ?? 0
+    );
+
+    const statGain = mGainPhrase ? parseNum(mGainPhrase[1]) : directGain;
+    const isGymTrain = Boolean(
+      mFull || mGainPhrase || directGain > 0 || /training\s+your\s+(strength|defense|speed|dexterity)/i.test(text)
+    );
+
+    if (!isGymTrain) return null;
+
+    return {
+      isGymTrain: true,
+      energyUsed: mEnergy ? parseNum(mEnergy[1]) : parseNum(d.energy ?? d.energy_used ?? 0),
+      happyUsed: mHappy ? parseNum(mHappy[1]) : parseNum(d.happy ?? d.happiness ?? 0),
+      statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
+      trainsCount: mTimes ? (parseInt(String(mTimes[1]).replace(/,/g, ''), 10) || 1) : 1,
+      statGain
+    };
+  }
+
+  function normalizeLogEntry(id, raw) {
+    const d = raw.data || {};
+    const title = String(raw.title || '');
+    const parsed = extractGymGainFromEntry(title, d);
+
+    return {
+      id: String(id),
+      timestamp: Number(raw.timestamp || 0),
+      title,
+      category: String(raw.category || ''),
+      cost: Number(d.cost_total || d.cost || 0),
+      money: Number(d.money || d.total || 0),
+      item: d.item || null,
+      qty: Number(d.quantity || d.qty || 1),
+      statGain: parsed ? parsed.statGain : 0,
+      trainsCount: parsed ? parsed.trainsCount : 0,
+      energyUsed: parsed ? parsed.energyUsed : 0,
+      happyUsed: parsed ? parsed.happyUsed : 0,
+      statName: parsed ? parsed.statName : null,
+      isGymTrain: Boolean(parsed),
+      destination: String(d.destination || d.country || ''),
+      rawData: d
+    };
+  }
+
   async function getAllLogs() {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -470,20 +561,21 @@
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
         const rows = (req.result || []).map((r) => {
-          if (Number(r.statGain) > 0) return r;
-          const reParsed = parseGymLogText(r.title, r.rawData || r);
-          if (reParsed && reParsed.statGain > 0) {
-            return {
-              ...r,
-              isGymTrain: true,
-              statGain: reParsed.statGain,
-              statName: reParsed.statName || r.statName || null,
-              trainsCount: reParsed.trainsCount || r.trainsCount || 1,
-              energyUsed: reParsed.energyUsed || r.energyUsed || 0,
-              happyUsed: reParsed.happyUsed || r.happyUsed || 0
-            };
-          }
-          return r;
+          const parsed = extractGymGainFromEntry(r.title, r.rawData || r);
+          if (!parsed) return r;
+
+          const existingGain = Number(r.statGain) || 0;
+          const bestGain = existingGain > 0 ? existingGain : (Number(parsed.statGain) || 0);
+
+          return {
+            ...r,
+            isGymTrain: true,
+            statGain: bestGain,
+            statName: r.statName || parsed.statName || null,
+            trainsCount: (Number(r.trainsCount) > 0) ? Number(r.trainsCount) : (parsed.trainsCount || 1),
+            energyUsed: (Number(r.energyUsed) > 0) ? Number(r.energyUsed) : (parsed.energyUsed || 0),
+            happyUsed: (Number(r.happyUsed) > 0) ? Number(r.happyUsed) : (parsed.happyUsed || 0)
+          };
         });
         resolve(rows);
       };
@@ -564,88 +656,6 @@
       return data;
     }
     return null;
-  }
-
-  function collectStringsFromObject(obj, out = []) {
-    if (!obj) return out;
-    if (typeof obj === 'string') {
-      out.push(obj);
-      return out;
-    }
-    if (Array.isArray(obj)) {
-      for (const item of obj) collectStringsFromObject(item, out);
-      return out;
-    }
-    if (typeof obj === 'object') {
-      for (const val of Object.values(obj)) collectStringsFromObject(val, out);
-    }
-    return out;
-  }
-
-  function parseGymLogText(title, rawData = {}) {
-    const d = (rawData && typeof rawData === 'object') ? rawData : {};
-    const extraStrings = collectStringsFromObject(d, []);
-    const combinedText = [String(title || ''), ...extraStrings].join(' ').replace(/\s+/g, ' ').trim();
-
-    const mFull = combinedText.match(
-      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+([\s\S]+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
-    );
-    if (mFull) {
-      const statCap = mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase();
-      return {
-        matched: true,
-        energyUsed: parseFloat(mFull[1].replace(/,/g, '')),
-        happyUsed: parseFloat(mFull[2].replace(/,/g, '')),
-        statName: statCap,
-        trainsCount: parseInt(mFull[4].replace(/,/g, ''), 10) || 1,
-        statGain: parseFloat(mFull[6].replace(/,/g, ''))
-      };
-    }
-
-    const mIncBy = combinedText.match(/increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i);
-    if (mIncBy) {
-      const mStat = combinedText.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
-        || combinedText.match(/\b(strength|defense|speed|dexterity)\b/i);
-      const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
-      const mEnergy = combinedText.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i);
-      const mHappy = combinedText.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i);
-
-      return {
-        matched: true,
-        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 0,
-        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : 0,
-        statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
-        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
-        statGain: parseFloat(mIncBy[1].replace(/,/g, ''))
-      };
-    }
-
-    return null;
-  }
-
-  function normalizeLogEntry(id, raw) {
-    const d = raw.data || {};
-    const title = String(raw.title || '');
-    const gymParsed = parseGymLogText(title, d);
-
-    return {
-      id: String(id),
-      timestamp: Number(raw.timestamp || 0),
-      title,
-      category: String(raw.category || ''),
-      cost: Number(d.cost_total || d.cost || 0),
-      money: Number(d.money || d.total || 0),
-      item: d.item || null,
-      qty: Number(d.quantity || d.qty || 1),
-      statGain: gymParsed ? gymParsed.statGain : 0,
-      trainsCount: gymParsed ? gymParsed.trainsCount : 0,
-      energyUsed: gymParsed ? gymParsed.energyUsed : 0,
-      happyUsed: gymParsed ? gymParsed.happyUsed : 0,
-      statName: gymParsed ? gymParsed.statName : null,
-      isGymTrain: Boolean(gymParsed),
-      destination: String(d.destination || d.country || ''),
-      rawData: d
-    };
   }
 
   function parseFactionSteadfast(userData) {
@@ -967,7 +977,6 @@
           gymTrains: 0,
           gymLogEntries: 0,
           gymGain: 0,
-          unlabeledGain: 0,
           gymEnergy: 0,
           happyUsed: 0,
           xanaxEnergy: 0,
@@ -982,29 +991,26 @@
         };
       }
       const t = l.title.toLowerCase();
-      const gymParsed = l.isGymTrain ? {
-        matched: Boolean(l.statGain > 0 || l.statName),
-        trainsCount: l.trainsCount || 1,
-        energyUsed: l.energyUsed || 0,
-        happyUsed: l.happyUsed || 0,
-        statName: l.statName,
-        statGain: l.statGain || 0
-      } : parseGymLogText(l.title, l.rawData || l);
+      const gymParsed = l.isGymTrain
+        ? {
+            isGymTrain: true,
+            trainsCount: l.trainsCount || 1,
+            energyUsed: l.energyUsed || 0,
+            happyUsed: l.happyUsed || 0,
+            statName: l.statName || null,
+            statGain: Number(l.statGain) || 0
+          }
+        : extractGymGainFromEntry(l.title, l.rawData || l);
 
       if (gymParsed) {
-        const trains = gymParsed.trainsCount || 1;
-        const eUsed = gymParsed.energyUsed || 0;
-        const hUsed = gymParsed.happyUsed || 0;
-        const gain = gymParsed.statGain || 0;
-        dayMap[dKey].gymTrains += trains;
+        const gain = Number(gymParsed.statGain) || 0;
+        dayMap[dKey].gymTrains += gymParsed.trainsCount || 1;
         dayMap[dKey].gymLogEntries++;
         dayMap[dKey].gymGain += gain;
-        dayMap[dKey].gymEnergy += eUsed;
-        dayMap[dKey].happyUsed += hUsed;
+        dayMap[dKey].gymEnergy += gymParsed.energyUsed || 0;
+        dayMap[dKey].happyUsed += gymParsed.happyUsed || 0;
         if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) {
           dayMap[dKey].statBreakdown[gymParsed.statName] += gain;
-        } else if (gain > 0) {
-          dayMap[dKey].unlabeledGain += gain;
         }
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++;
@@ -1051,12 +1057,6 @@
         if (t.includes('receive') || t.includes('in')) tradeIn += l.money;
         if (t.includes('send') || t.includes('out')) tradeOut += l.money;
       }
-    }
-
-    for (const d of Object.values(dayMap)) {
-      const sb = d.statBreakdown;
-      const statSum = sb.Strength + sb.Defense + sb.Speed + sb.Dexterity + (d.unlabeledGain || 0);
-      if (statSum > 0) d.gymGain = statSum;
     }
 
     const rawStats = {
@@ -1217,7 +1217,6 @@
       if (sb.Defense > 0) statParts.push(`DEF +${fmtGain(sb.Defense)}`);
       if (sb.Speed > 0) statParts.push(`SPD +${fmtGain(sb.Speed)}`);
       if (sb.Dexterity > 0) statParts.push(`DEX +${fmtGain(sb.Dexterity)}`);
-      if (d.unlabeledGain > 0) statParts.push(`+${fmtGain(d.unlabeledGain)}`);
 
       const ehParts = [];
       if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`);
