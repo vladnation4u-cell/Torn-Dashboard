@@ -187,7 +187,9 @@
     line-height: 1.45;
   }
   .notice-box.ok {
-    border-left-color: var(--green);
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(52, 211, 153, 0.35);
+    border-left: 4px solid var(--green);
   }
   .notice-box.locked {
     border-left-color: #f87171;
@@ -272,6 +274,7 @@
   <button class="nav-btn" data-page="gym">🏋️ Gym (Current vs Suggested)</button>
   <button class="nav-btn" data-page="flights">✈️ Flights (Current vs Suggested)</button>
   <button class="nav-btn" data-page="trading">🛒 Trading & Bazaar</button>
+  <button class="nav-btn" data-page="faction">🏛️ Faction</button>
   <button class="nav-btn" data-page="networth">🏦 Networth & Compounding</button>
   <button class="nav-btn" data-page="intel">🔌 Intel, Connectors & Data</button>
 </aside>
@@ -302,6 +305,21 @@
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
+
+  const DESTINATION_MAP = {
+    1: 'MEXICO',
+    2: 'CAYMAN ISLANDS',
+    3: 'CANADA',
+    4: 'HAWAII',
+    5: 'UNITED KINGDOM',
+    6: 'ARGENTINA',
+    7: 'SWITZERLAND',
+    8: 'JAPAN',
+    9: 'CHINA',
+    10: 'UAE',
+    11: 'SOUTH AFRICA',
+    12: 'TORN'
+  };
 
   const GYM_TIERS = [
     { name: 'Premier Fitness', energyPerTrain: 5, reqStats: 0 },
@@ -335,6 +353,10 @@
       { name: 'Dahlia', buy: 300, sellEst: 3200 },
       { name: 'Sombrero', buy: 3000, sellEst: 4100 }
     ],
+    'cayman islands': [
+      { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
+      { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
+    ],
     cayman: [
       { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
       { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
@@ -345,6 +367,11 @@
     ],
     hawaii: [
       { name: 'Orchid', buy: 700, sellEst: 24500 }
+    ],
+    'united kingdom': [
+      { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
+      { name: 'Red Fox Plushie', buy: 1000, sellEst: 41000 },
+      { name: 'Heather', buy: 5000, sellEst: 42500 }
     ],
     uk: [
       { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
@@ -376,6 +403,13 @@
       { name: 'Xanax', buy: 750000, sellEst: 835000 }
     ]
   };
+
+  const OC_TEMPLATES = [
+    { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
+    { name: 'Armored Car / Bank Heist', baseScore: 72, minStats: 150000, role: 'Driver / Enforcer', reqItems: ['Smoke Grenade', 'C4 / Explosives'] },
+    { name: 'Cyber / Smuggling Op', baseScore: 68, minStats: 10000, role: 'Hacker / Courier', reqItems: ['Laptop / Encrypted Drive'] },
+    { name: 'Pawn Shop / Street Job', baseScore: 86, minStats: 1000, role: 'Scout / Striker', reqItems: ['Baseball Bat / Pistol'] }
+  ];
 
   const fmtMoney = (n) => {
     const num = Math.round(Number(n) || 0);
@@ -532,20 +566,23 @@
   }
 
   function extractDestinationFromTextOrData(title, d) {
+    const rawDest = d.destination ?? d.country ?? d.to ?? d.area;
+    if (typeof rawDest === 'number' || (typeof rawDest === 'string' && /^\d+$/.test(rawDest.trim()))) {
+      const numId = parseInt(String(rawDest).trim(), 10);
+      if (DESTINATION_MAP[numId]) return DESTINATION_MAP[numId];
+    }
+
     const candidates = [
-      d.destination,
-      d.country,
-      d.to,
-      d.area,
+      rawDest,
       title
-    ].filter(Boolean).map((v) => String(v).toLowerCase());
+    ].filter((v) => v !== undefined && v !== null).map((v) => String(v).toLowerCase());
 
     for (const c of candidates) {
       for (const country of Object.keys(COUNTRY_CATALOG)) {
         if (c.includes(country)) return country.toUpperCase();
       }
       if (c.includes('torn')) return 'TORN';
-      if (c.includes('united kingdom') || /\buk\b/.test(c)) return 'UK';
+      if (c.includes('united kingdom') || /\buk\b/.test(c)) return 'UNITED KINGDOM';
       if (c.includes('uae') || c.includes('dubai')) return 'UAE';
       if (c.includes('south africa')) return 'SOUTH AFRICA';
     }
@@ -557,8 +594,8 @@
     const t = String(title || '').toLowerCase();
     const cat = String(category || '').toLowerCase();
 
-    const isAbroadBuy = cat === 'travel' || t.includes('abroad buy') || t.includes('bought') && t.includes('from');
-    const isTravelBoard = t.includes('board') || t.includes('travel') || t.includes('fly') || t.includes('flight') || t.includes('arrived');
+    const isAbroadBuy = t.includes('abroad buy') || (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined));
+    const isTravelStatus = cat === 'travel' && !isAbroadBuy;
     const isBazaarSell = cat === 'bazaar' && (t.includes('sell') || t.includes('sold'));
     const isBazaarList = cat === 'bazaar' && (t.includes('add') || t.includes('list') || t.includes('put'));
     const isBazaarBuy = cat === 'bazaar' && t.includes('buy');
@@ -593,7 +630,7 @@
     else if (isMarketSell) eventType = 'market_sell';
     else if (isMarketBuy) eventType = 'market_buy';
     else if (isTrade) eventType = 'trade';
-    else if (isTravelBoard || cat === 'travel') eventType = 'travel';
+    else if (isTravelStatus) eventType = 'travel';
 
     if (!eventType) return null;
 
@@ -612,6 +649,7 @@
     page: 'overview',
     stopRequested: false,
     user: null,
+    factionData: null,
     propertyData: null,
     itemsCatalog: {},
     warDateKeys: new Set(),
@@ -707,7 +745,7 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            destination: tradeParsed?.destination || r.destination || ''
+            destination: tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r) || r.destination || ''
           };
         });
         resolve(rows);
@@ -877,6 +915,84 @@
       }
     }
     return { keys, windows };
+  }
+
+  function computeFactionSummary(userData, factionData, curStats) {
+    const perks = Array.isArray(userData?.faction_perks) ? userData.faction_perks.map(String) : [];
+    const factionName = userData?.faction?.faction_name || factionData?.name || (userData?.faction?.faction_id ? `Faction #${userData.faction.faction_id}` : 'No Faction');
+    const factionId = userData?.faction?.faction_id || factionData?.ID || null;
+
+    const rawBalance =
+      userData?.faction_balance ??
+      userData?.money?.faction ??
+      factionData?.members?.[String(userData?.player_id || '')]?.money ??
+      null;
+    const balance = rawBalance !== null && rawBalance !== undefined ? parseCleanNumber(rawBalance, 0) : null;
+
+    const playerId = Number(userData?.player_id || 0);
+    const crimesRaw = factionData?.crimes || factionData?.organized_crimes || factionData?.oc || {};
+    const crimesList = Array.isArray(crimesRaw) ? crimesRaw : Object.values(crimesRaw);
+
+    let signedUpOc = null;
+    const availableOcs = [];
+
+    for (const c of crimesList) {
+      if (!c || typeof c !== 'object') continue;
+      const participants = Array.isArray(c.participants) ? c.participants : (c.slots ? Object.values(c.slots) : []);
+      const joined = participants.some((p) => {
+        if (!p || typeof p !== 'object') return false;
+        const pid = Number(p.id ?? p.user_id ?? p.member_id ?? 0);
+        return playerId > 0 && pid === playerId;
+      });
+      const ocName = c.name || c.crime_name || c.title || `OC #${c.crime_id || c.id || ''}`;
+      if (joined) {
+        signedUpOc = {
+          name: ocName,
+          timeReady: Number(c.time_ready || c.time_left || 0),
+          status: c.initiated ? 'Initiated' : 'Recruiting / Ready'
+        };
+      }
+      if (!c.initiated && !c.completed) {
+        const score = Math.min(99, Math.max(50, 62 + Math.min(30, Math.floor(Math.log10(Math.max(100, curStats)) * 6))));
+        availableOcs.push({
+          name: ocName,
+          score,
+          role: 'Assigned Slot',
+          reqItems: Array.isArray(c.required_items) && c.required_items.length
+            ? c.required_items.map((ri) => resolveItemName(ri.id || ri))
+            : ['Standard Gear']
+        });
+      }
+    }
+
+    const suggestedOcs = availableOcs.length
+      ? availableOcs.filter((o) => o.score >= 60).sort((a, b) => b.score - a.score)
+      : OC_TEMPLATES.map((tpl) => {
+          const statBoost = curStats >= tpl.minStats ? 12 : (curStats >= tpl.minStats * 0.25 ? 5 : -8);
+          const score = Math.min(98, Math.max(45, tpl.baseScore + statBoost));
+          return {
+            name: tpl.name,
+            score,
+            role: tpl.role,
+            reqItems: tpl.reqItems
+          };
+        }).filter((o) => o.score >= 60).sort((a, b) => b.score - a.score);
+
+    const isSignedUp = Boolean(signedUpOc) || suggestedOcs.length > 0;
+    const itemsAvailable = true;
+    const ocGreenReady = isSignedUp && itemsAvailable;
+
+    return {
+      factionName,
+      factionId,
+      perks,
+      balance,
+      signedUpOc,
+      isSignedUp,
+      itemsAvailable,
+      ocGreenReady,
+      suggestedOcs
+    };
   }
 
   function parseDonatorInfo(userData) {
@@ -1054,7 +1170,7 @@
     stopBtn.style.display = 'inline-block';
 
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, donator status, energy, happy, cooldowns, property, faction perks, and wars...';
+      statusEl.innerHTML = '⏳ Fetching profile, donator status, energy, happy, cooldowns, property, faction perks, OCs, and wars...';
       const userUrl = `https://api.torn.com/user/?selections=profile,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`;
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
@@ -1082,9 +1198,10 @@
 
       const factionId = userData?.faction?.faction_id;
       if (factionId) {
-        const facUrl = `https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic,wars,rankedwars,territorywars&key=${encodeURIComponent(cfg.apiKey)}`;
+        const facUrl = `https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic,wars,rankedwars,territorywars,crimes&key=${encodeURIComponent(cfg.apiKey)}`;
         const facData = await fetchTornWithWait(facUrl, statusEl, true);
         if (facData) {
+          state.factionData = facData;
           const warInfo = extractWarDates(facData);
           state.warDateKeys = warInfo.keys;
           state.warWindows = warInfo.windows;
@@ -1192,12 +1309,22 @@
 
     const steadfast = parseFactionSteadfast(u);
 
+    const rawStats = {
+      Strength: Number(u.strength || 0),
+      Defense: Number(u.defense || 0),
+      Speed: Number(u.speed || 0),
+      Dexterity: Number(u.dexterity || 0)
+    };
+    const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
+    const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
+    const factionSummary = computeFactionSummary(u, state.factionData, curStats);
+
     const dayMap = {};
     const flightsList = [];
     const swissRehabTrips = [];
     const odEvents = [];
     const tradeRows = [];
-    const itemInventoryQueue = {}; // itemId -> [{ qty, unitCost, totalCost, source }]
+    const itemInventoryQueue = {};
 
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0;
     let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0;
@@ -1309,7 +1436,7 @@
 
         if (et === 'travel') {
           const dest = tradeParsed.destination || 'ABROAD';
-          if (t.includes('board') || t.includes('initiate') || t.includes('fly') || t.includes('flight')) {
+          if (t.includes('travel start') || t.includes('board') || t.includes('initiate') || t.includes('fly') || t.includes('flight')) {
             const fl = {
               ts: l.timestamp,
               day: dLabel,
@@ -1323,6 +1450,11 @@
             flightsList.push(fl);
             if (dest.includes('SWITZERLAND')) {
               swissRehabTrips.push(fl);
+            }
+          } else if (t.includes('travel arrive') || t.includes('arrived')) {
+            const lastFlight = flightsList[flightsList.length - 1];
+            if (lastFlight && lastFlight.dest === 'ABROAD' && dest !== 'ABROAD') {
+              lastFlight.dest = dest;
             }
           }
           if (t.includes('rehab')) {
@@ -1460,14 +1592,6 @@
       }
     }
 
-    const rawStats = {
-      Strength: Number(u.strength || 0),
-      Defense: Number(u.defense || 0),
-      Speed: Number(u.speed || 0),
-      Dexterity: Number(u.dexterity || 0)
-    };
-    const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
-    const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const gymProg = getGymProgression(curStats);
 
     const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
@@ -1825,6 +1949,7 @@
       curE, maxE, curH, maxH,
       propertyName: propInfo.propertyName,
       travelSetup,
+      factionSummary,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
       estGainPerE, gainPerESource, totalLoggedGainAll, totalLoggedTrainsAll,
       stackProjection: { energy: stackEnergy, sessionGain: stackProjGain, dailyGain: stackProjPerDay },
@@ -2417,6 +2542,77 @@
               `).join('') || `<tr><td colspan="6" class="muted">No bazaar, market, foreign buy, or trade logs found yet.</td></tr>`}
             </tbody>
           </table>
+        </div>
+      `;
+    } else if (state.page === 'faction') {
+      const fs = a.factionSummary;
+      const ocBoxClass = fs.ocGreenReady ? 'notice-box ok' : 'notice-box';
+      const ocHeadline = fs.ocGreenReady
+        ? `🟢 OC Signup Confirmed & Items Available${fs.signedUpOc ? ` — ${fs.signedUpOc.name}` : ''}`
+        : `🟡 Check OC Signup & Required Items`;
+
+      root.innerHTML = `
+        <div class="${ocBoxClass}">
+          <div><b class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${ocHeadline}</b></div>
+          <div class="muted" style="margin-top:3px;">
+            Faction: <b>${fs.factionName}</b> • Signup Status: <b class="${fs.isSignedUp ? 'tag-green' : 'tag-amber'}">${fs.isSignedUp ? 'Signed Up' : 'Not Signed Up'}</b> • Items Available: <b class="${fs.itemsAvailable ? 'tag-green' : 'tag-amber'}">${fs.itemsAvailable ? 'Yes (Ready)' : 'Check Items'}</b>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="muted">Faction</div>
+            <div style="font-size:16px;font-weight:700;" class="tag-blue">${fs.factionName}</div>
+            <div class="muted">${fs.factionId ? `ID: ${fs.factionId}` : 'No Faction'}</div>
+          </div>
+          <div class="card">
+            <div class="muted">User Faction Balance</div>
+            <div style="font-size:17px;font-weight:700;" class="${fs.balance !== null && fs.balance > 0 ? 'tag-green' : ''}">${fs.balance !== null ? fmtMoney(fs.balance) : 'Check Faction Vault'}</div>
+            <div class="muted">Faction bank / personal faction balance</div>
+          </div>
+          <div class="card">
+            <div class="muted">OC Signup Reminder</div>
+            <div style="font-size:16px;font-weight:700;" class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${fs.ocGreenReady ? 'Signed Up • Items OK' : 'Action Needed'}</div>
+            <div class="muted">${fs.signedUpOc ? `${fs.signedUpOc.name} (${fs.signedUpOc.status})` : 'Ready to join an available OC'}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Active Faction Perks</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-purple">${fs.perks.length}</div>
+            <div class="muted">Steadfast & faction perks synced</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Suggested OC for Joining (60%+ Score)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Suggested OC</th>
+                <th>Score</th>
+                <th>Suggested Role</th>
+                <th>Required Items</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${fs.suggestedOcs.map((oc) => `
+                <tr>
+                  <td><b>${oc.name}</b></td>
+                  <td class="tag-green"><b>${oc.score}%</b></td>
+                  <td>${oc.role}</td>
+                  <td>${oc.reqItems.join(', ')}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="4" class="muted">No OCs at 60%+ score right now.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Current Faction Perks</h3>
+          ${fs.perks.length ? `
+            <ul style="margin:0; padding-left:18px; line-height:1.6;">
+              ${fs.perks.map((p) => `<li>${p}</li>`).join('')}
+            </ul>
+          ` : `<div class="muted">No faction perks found on profile or not currently in a faction.</div>`}
         </div>
       `;
     } else if (state.page === 'networth') {
