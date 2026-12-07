@@ -569,8 +569,6 @@
     const extraStrings = collectStringsFromObject(d, []);
     const combinedText = [String(title || ''), ...extraStrings].join(' | ');
 
-    // Primary exact Torn training log pattern:
-    // "You used 1000 energy and 540 happiness training your defense 200 times in Davies Den increasing it by 9,976.67 to 19,521.21"
     const mFull = combinedText.match(
       /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
     );
@@ -586,7 +584,6 @@
       };
     }
 
-    // Secondary exact "increasing it by <gain>" pattern with stat/energy/happy/times if separated across fields
     const mIncBy = combinedText.match(/increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i);
     if (mIncBy) {
       const mStat = combinedText.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
@@ -605,7 +602,6 @@
       };
     }
 
-    // Explicit structured gain field in raw.data if present (never loose "stats" totals)
     const explicitGain = typeof d.gain === 'number'
       ? d.gain
       : (typeof d.stat_gain === 'number' ? d.stat_gain : 0);
@@ -853,12 +849,8 @@
       }
 
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
-      const existingLogs = await getAllLogs();
-      let oldestSavedTs = existingLogs.length
-        ? Math.min(...existingLogs.map((l) => l.timestamp || Infinity))
-        : null;
-
-      let toTs = fullMode && oldestSavedTs ? oldestSavedTs : null;
+      let toTs = null;
+      let prevToTs = null;
       const maxBatches = fullMode ? 1000 : 3;
       let batches = 0;
 
@@ -880,10 +872,11 @@
 
         const batchMinTs = Math.min(...normalized.map((n) => n.timestamp || Infinity));
         if (!Number.isFinite(batchMinTs) || batchMinTs <= 0) break;
+        if (prevToTs !== null && batchMinTs >= prevToTs) break;
+        prevToTs = batchMinTs;
         toTs = batchMinTs;
 
         if (signupTs && toTs <= signupTs) break;
-        if (entries.length < 95) break;
 
         await sleep(800);
       }
@@ -1113,7 +1106,6 @@
       };
     }
 
-    // Happy Jump: ~1000E stacked + 5 eDVDs + 1 Ecstasy
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       const totalEInWindow = d.gymEnergy + d.xanaxEnergy;
@@ -1135,7 +1127,6 @@
       }
     }
 
-    // Candy Jump: uses Candy (typically with Ecstasy and/or stacked energy/trains), without a 5-eDVD Happy Jump
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       if (tagByKey[d.key].isHappyJumpBurst || tagByKey[d.key].isHappyJumpStack) continue;
