@@ -358,8 +358,7 @@
     'japan',
     'china',
     'uae',
-    'south africa',
-    'torn'
+    'south africa'
   ];
 
   const OC_TEMPLATES = [
@@ -476,7 +475,7 @@
     const low = String(nameStr || '').trim().toLowerCase();
     if (!low) return null;
     if (low === 'ecstasy') return '197';
-    if (low === 'xanax') return '206';
+    if (low === 'xanax' || low.includes('xanax')) return '206';
     for (const [id, info] of Object.entries(state.itemsCatalog || {})) {
       if (info && String(info.name || '').toLowerCase() === low) {
         return String(id);
@@ -566,7 +565,8 @@
       const val = obj[k];
       if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
         const matched = matchCountryFromString(val);
-        return matched || val.trim().toUpperCase();
+        if (matched) return matched;
+        if (val.trim().toLowerCase() !== 'torn') return val.trim().toUpperCase();
       }
     }
 
@@ -597,14 +597,41 @@
     const t = String(title || '').toLowerCase();
     const cat = String(category || '').toLowerCase();
 
-    const isAbroadBuy = t.includes('abroad buy') || (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined));
+    const isAbroadBuy =
+      t.includes('abroad buy') ||
+      (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined));
     const isTravelStatus = cat === 'travel' && !isAbroadBuy;
-    const isBazaarSell = (cat === 'bazaar' || t.includes('bazaar')) && (t.includes('sell') || t.includes('sold') || t.includes('bought') || (parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? 0, 0) > 0 && !t.includes('list') && !t.includes('add') && !t.includes('put')));
-    const isBazaarList = (cat === 'bazaar' || t.includes('bazaar')) && (t.includes('add') || t.includes('list') || t.includes('put'));
-    const isBazaarBuy = cat === 'bazaar' && t.includes('buy') && !isBazaarSell;
-    const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'market') && (t.includes('sell') || t.includes('sold'));
-    const isMarketBuy = (t.includes('item market') || t.includes('market') || cat === 'market') && (t.includes('buy') || t.includes('bought'));
-    const isTrade = cat === 'trade' || t.includes('trade');
+
+    const isBazaarList =
+      (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) &&
+      (t.includes('add') || t.includes('list') || t.includes('put') || t.includes('price') || t.includes('edit') || t.includes('modify') || t.includes('remove') || t.includes('take'));
+
+    const isBazaarSell =
+      !isBazaarList &&
+      (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) &&
+      (t.includes('sell') || t.includes('sold') || t.includes('bought') || Boolean(d.buyer));
+
+    const isBazaarBuy =
+      !isBazaarList &&
+      !isBazaarSell &&
+      (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) &&
+      t.includes('buy');
+
+    const isMarketSell =
+      (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') &&
+      (t.includes('sell') || t.includes('sold'));
+
+    const isMarketBuy =
+      (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') &&
+      (t.includes('buy') || t.includes('bought'));
+
+    const isItemSend =
+      cat === 'item sending' ||
+      t === 'item send' ||
+      t.includes('item send') ||
+      (t.includes('send') && !t.includes('money'));
+
+    const isTrade = cat === 'trade' || cat === 'trades' || t.includes('trade');
 
     const lineItems = [];
     if (Array.isArray(d.items) && d.items.length) {
@@ -618,6 +645,9 @@
     }
 
     let primaryItemId = d.item ?? d.item_id ?? d.item_id_fk ?? (lineItems[0]?.id || null);
+    if (!primaryItemId && t.includes('xanax')) {
+      primaryItemId = '206';
+    }
     if (!primaryItemId) {
       const mItem = String(title || '').match(/\d+x\s+([A-Za-z0-9\s'\-&]+?)(?:\s+(?:on|from|to|for|at)\b|$)/i);
       if (mItem && mItem[1]) {
@@ -639,6 +669,7 @@
     else if (isBazaarBuy) eventType = 'bazaar_buy';
     else if (isMarketSell) eventType = 'market_sell';
     else if (isMarketBuy) eventType = 'market_buy';
+    else if (isItemSend) eventType = 'item_send';
     else if (isTrade) eventType = 'trade';
     else if (isTravelStatus) eventType = 'travel';
 
@@ -756,7 +787,7 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            destination: freshDest || r.destination || 'Abroad'
+            destination: freshDest || r.destination || ''
           };
         });
         resolve(rows);
@@ -1324,8 +1355,6 @@
 
     const dayMap = {};
     const abroadBuyEntries = [];
-    const soldQtyByItem = {};
-    const consumedQtyByItem = {};
     const odEvents = [];
     const tradeRows = [];
     const itemInventoryQueue = {};
@@ -1335,38 +1364,51 @@
     let tradeIn = 0, tradeOut = 0;
     let realizedProfitTotal = 0;
     let totalXanax = 0, totalEcstasy = 0;
+    let activeTravelCountry = '';
 
-    const pushBuyLot = (itemId, qty, totalCost, source) => {
+    const pushBuyLot = (itemId, qty, totalCost, source, abroadEntryRef = null) => {
       if (!itemId || qty <= 0) return;
       const key = String(itemId);
       if (!itemInventoryQueue[key]) itemInventoryQueue[key] = [];
       const unitCost = totalCost > 0 ? totalCost / qty : 0;
-      itemInventoryQueue[key].push({ qty, unitCost, source });
+      itemInventoryQueue[key].push({
+        qty,
+        remainingQty: qty,
+        soldQty: 0,
+        sentQty: 0,
+        consumedQty: 0,
+        unitCost,
+        source,
+        abroadEntryRef
+      });
     };
 
-    const consumeSellLot = (itemId, soldQty, saleRevenue) => {
-      if (!soldQty || soldQty <= 0) return { costBasis: 0, profit: 0 };
+    const consumeItemLot = (itemId, takeQty, disposition = 'sold', saleRevenue = 0) => {
+      if (!takeQty || takeQty <= 0) return { costBasis: 0, profit: 0 };
       const key = itemId ? String(itemId) : null;
-      if (key) {
-        soldQtyByItem[key] = (soldQtyByItem[key] || 0) + soldQty;
-      }
-      let remaining = soldQty;
+      let remaining = takeQty;
       let matchedCost = 0;
 
       if (key && itemInventoryQueue[key]) {
-        while (remaining > 0 && itemInventoryQueue[key].length > 0) {
-          const lot = itemInventoryQueue[key][0];
-          const take = Math.min(remaining, lot.qty);
+        for (const lot of itemInventoryQueue[key]) {
+          if (remaining <= 0) break;
+          if (lot.remainingQty <= 0) continue;
+          const take = Math.min(remaining, lot.remainingQty);
           matchedCost += take * lot.unitCost;
-          lot.qty -= take;
+          lot.remainingQty -= take;
+          if (disposition === 'sold') lot.soldQty += take;
+          else if (disposition === 'sent') lot.sentQty += take;
+          else lot.consumedQty += take;
           remaining -= take;
-          if (lot.qty <= 0) itemInventoryQueue[key].shift();
         }
       }
 
-      const profit = saleRevenue - matchedCost;
-      realizedProfitTotal += profit;
-      return { costBasis: matchedCost, profit };
+      if (disposition === 'sold') {
+        const profit = saleRevenue - matchedCost;
+        realizedProfitTotal += profit;
+        return { costBasis: matchedCost, profit };
+      }
+      return { costBasis: matchedCost, profit: 0 };
     };
 
     const sortedLogs = logs.slice().sort((a, b) => a.timestamp - b.timestamp);
@@ -1399,9 +1441,20 @@
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
+      if (tradeParsed?.eventType === 'travel') {
+        if (t.includes('return') || t.includes('landed in torn')) {
+          activeTravelCountry = '';
+        } else if (tradeParsed.destination) {
+          activeTravelCountry = tradeParsed.destination;
+        }
+      }
+
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item;
       const usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
-      const isItemUseLog = t.startsWith('item use') || (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
+      const isItemUseLog =
+        t.startsWith('item use') ||
+        t.startsWith('drug use') ||
+        (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -1423,13 +1476,13 @@
         odEvents.push({ day: dLabel, title: l.title });
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId);
-        consumedQtyByItem[uKey] = (consumedQtyByItem[uKey] || 0) + usedAmount;
+        consumeItemLot(uKey, usedAmount, 'consumed', 0);
         const usedName = resolveItemName(uKey).toLowerCase();
-        if (uKey === '206' || usedName.includes('xanax')) {
+        if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) {
           dayMap[dKey].xanax += usedAmount;
           dayMap[dKey].xanaxEnergy += 250 * usedAmount;
           totalXanax += usedAmount;
-        } else if (uKey === '197' || usedName.includes('ecstasy')) {
+        } else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) {
           dayMap[dKey].ecstasy += usedAmount;
           totalEcstasy += usedAmount;
         } else if (usedName.includes('edvd') || usedName.includes('dvd')) {
@@ -1454,19 +1507,25 @@
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const qty = tradeParsed.qty;
-          const destLabel = tradeParsed.destination || extractDestinationFromTextOrData(l.title, dObj) || l.destination || 'Abroad';
+          const destLabel = tradeParsed.destination || activeTravelCountry || extractDestinationFromTextOrData(l.title, dObj) || 'Abroad';
           abroadBuyTotal += cost;
-          pushBuyLot(tradeParsed.itemId, qty, cost, destLabel);
 
-          abroadBuyEntries.push({
+          const buyEntry = {
             ts: l.timestamp,
             day: dLabel,
             dest: destLabel,
             itemId: tradeParsed.itemId,
             itemName: itemLabel,
             qty,
-            spent: cost
-          });
+            spent: cost,
+            lotRef: null
+          };
+          abroadBuyEntries.push(buyEntry);
+          pushBuyLot(tradeParsed.itemId, qty, cost, destLabel, buyEntry);
+          if (tradeParsed.itemId && itemInventoryQueue[tradeParsed.itemId]) {
+            const q = itemInventoryQueue[tradeParsed.itemId];
+            buyEntry.lotRef = q[q.length - 1];
+          }
 
           tradeRows.push({
             ts: l.timestamp,
@@ -1507,12 +1566,12 @@
           let lotSummary = { costBasis: 0, profit: 0 };
           if (tradeParsed.lineItems.length > 0) {
             for (const li of tradeParsed.lineItems) {
-              const part = consumeSellLot(li.id, li.qty, li.total || (rev / tradeParsed.lineItems.length));
+              const part = consumeItemLot(li.id, li.qty, 'sold', li.total || (rev / tradeParsed.lineItems.length));
               lotSummary.costBasis += part.costBasis;
               lotSummary.profit += part.profit;
             }
           } else {
-            lotSummary = consumeSellLot(tradeParsed.itemId, tradeParsed.qty, rev);
+            lotSummary = consumeItemLot(tradeParsed.itemId, tradeParsed.qty, 'sold', rev);
           }
 
           tradeRows.push({
@@ -1539,7 +1598,7 @@
         } else if (et === 'market_sell') {
           const rev = tradeParsed.totalMoney;
           marketSell += rev;
-          const lotSummary = consumeSellLot(tradeParsed.itemId, tradeParsed.qty, rev);
+          const lotSummary = consumeItemLot(tradeParsed.itemId, tradeParsed.qty, 'sold', rev);
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
@@ -1549,8 +1608,34 @@
             amount: rev,
             profit: lotSummary.profit
           });
+        } else if (et === 'item_send') {
+          if (tradeParsed.lineItems.length > 0) {
+            for (const li of tradeParsed.lineItems) {
+              consumeItemLot(li.id, li.qty, 'sent', 0);
+            }
+          } else {
+            consumeItemLot(tradeParsed.itemId, tradeParsed.qty, 'sent', 0);
+          }
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Item Send',
+            action: 'Sent',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: 0,
+            profit: null
+          });
         } else if (et === 'trade') {
           const isIncoming = t.includes('receive') || t.includes('in') || tradeParsed.totalMoney > 0;
+          if (!isIncoming) {
+            if (tradeParsed.lineItems.length > 0) {
+              for (const li of tradeParsed.lineItems) {
+                consumeItemLot(li.id, li.qty, 'sent', 0);
+              }
+            } else {
+              consumeItemLot(tradeParsed.itemId, tradeParsed.qty, 'sent', 0);
+            }
+          }
           if (isIncoming) tradeIn += Math.abs(tradeParsed.totalMoney);
           else tradeOut += Math.abs(tradeParsed.totalMoney);
           tradeRows.push({
@@ -1566,23 +1651,39 @@
       }
     }
 
-    const remainingSoldByItem = { ...soldQtyByItem };
-    const remainingConsumedByItem = { ...consumedQtyByItem };
-
     const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
-      const idKey = b.itemId ? String(b.itemId) : null;
       const qty = Math.max(1, Number(b.qty || 1));
-      let statusLabel = 'In Inventory';
+      const lot = b.lotRef;
+      let statusLabel = `${qty} in inventory`;
+      let statusKind = 'inventory';
 
-      if (idKey && (remainingSoldByItem[idKey] || 0) >= qty) {
-        remainingSoldByItem[idKey] -= qty;
-        statusLabel = 'Sold';
-      } else if (idKey && (remainingConsumedByItem[idKey] || 0) >= qty) {
-        remainingConsumedByItem[idKey] -= qty;
-        statusLabel = 'Consumed';
-      } else if (idKey && (remainingSoldByItem[idKey] || 0) > 0) {
-        remainingSoldByItem[idKey] = 0;
-        statusLabel = 'Sold';
+      if (lot) {
+        const used = lot.consumedQty || 0;
+        const sent = lot.sentQty || 0;
+        const sold = lot.soldQty || 0;
+        const outCount = sent + sold;
+        const left = Math.max(0, lot.remainingQty);
+
+        if (left > 0) {
+          const parts = [];
+          if (used > 0) parts.push(`used ${used}`);
+          if (outCount > 0) parts.push(`sold ${outCount}`);
+          parts.push(`${left} in inventory`);
+          statusLabel = parts.join(', ');
+          statusKind = (used > 0 || outCount > 0) ? 'partial' : 'inventory';
+        } else {
+          if (sold > 0 && used === 0 && sent === 0) {
+            statusLabel = 'Sold';
+            statusKind = 'sold';
+          } else {
+            const parts = [];
+            if (used > 0) parts.push(`used ${used}`);
+            if (outCount > 0) parts.push(`sold ${outCount}`);
+            parts.push('0 in inventory');
+            statusLabel = parts.join(', ');
+            statusKind = 'depleted';
+          }
+        }
       }
 
       return {
@@ -1590,7 +1691,8 @@
         dest: b.dest,
         item: `${qty}x ${b.itemName}`,
         spent: b.spent,
-        statusLabel
+        statusLabel,
+        statusKind
       };
     });
 
@@ -2461,9 +2563,10 @@
             </thead>
             <tbody>
               ${a.flightRows.map((f) => {
-                const statusCls = f.statusLabel === 'Sold'
+                const statusCls = f.statusKind === 'sold'
                   ? 'tag-green'
-                  : (f.statusLabel === 'Consumed' ? 'tag-purple' : 'tag-amber');
+                  : (f.statusKind === 'partial' ? 'tag-amber'
+                  : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
                 return `
                   <tr>
                     <td><b>${f.day}</b></td>
@@ -2492,154 +2595,146 @@
             <div class="muted">Market Buys: ${fmtMoney(a.marketBuy)}</div>
           </div>
           <div class="card">
-            <div class="muted">Realized Matched Profit</div>
+            <div class="muted">Realized Trade / Bazaar Profit</div>
             <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
-            <div class="muted">Avg: ${fmtSignedMoney(a.realizedProfitDay)}/day over ${a.spanDays.toFixed(1)}d</div>
+            <div class="muted">Avg/day: ${fmtSignedMoney(a.realizedProfitDay)}</div>
           </div>
           <div class="card">
-            <div class="muted">Trade Cashflow Net / Day</div>
-            <div style="font-size:17px;font-weight:700;">${fmtSignedMoney(a.tradeNetDay)}</div>
-            <div class="muted">In ${fmtMoney(a.tradeIn)} / Out ${fmtMoney(a.tradeOut)}</div>
+            <div class="muted">Player Trades (In / Out)</div>
+            <div style="font-size:14px;font-weight:700;">
+              <span class="tag-green">${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">${fmtMoney(a.tradeOut)}</span>
+            </div>
+            <div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div>
           </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Parsed Bazaar, Item Market, Foreign Buy & Trade Log (TCT)</h3>
+          <h3 style="margin-top:0;">Recent Trading, Bazaar & Send Activity (TCT)</h3>
           <table>
             <thead>
               <tr>
                 <th>Date (TCT)</th>
                 <th>Channel</th>
                 <th>Action</th>
-                <th>Item & Qty</th>
-                <th>Value</th>
+                <th>Item</th>
+                <th>Cash Flow</th>
                 <th>Matched Profit</th>
               </tr>
             </thead>
             <tbody>
-              ${a.tradeRows.slice(0, 80).map((tr) => `
+              ${a.tradeRows.slice(0, 50).map((tr) => `
                 <tr>
                   <td><b>${tr.day}</b></td>
                   <td>${tr.channel}</td>
-                  <td><b>${tr.action}</b></td>
+                  <td>${tr.action}</td>
                   <td>${tr.item}</td>
-                  <td class="${tr.amount >= 0 ? 'tag-green' : 'tag-amber'}">${tr.amount >= 0 ? fmtMoney(tr.amount) : '-' + fmtMoney(Math.abs(tr.amount))}</td>
-                  <td>${tr.profit !== null ? `<span class="${tr.profit >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(tr.profit)}</span>` : '<span class="muted">—</span>'}</td>
+                  <td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td>
+                  <td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td>
                 </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No bazaar, market, foreign buy, or trade logs found yet.</td></tr>`}
+              `).join('') || `<tr><td colspan="6" class="muted">No trade, bazaar, or send logs found yet.</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
     } else if (state.page === 'faction') {
       const fs = a.factionSummary;
-      const ocBoxClass = fs.ocGreenReady ? 'notice-box ok' : 'notice-box';
-      const ocHeadline = fs.ocGreenReady
-        ? `🟢 OC Signup Confirmed & Items Available${fs.signedUpOc ? ` — ${fs.signedUpOc.name}` : ''}`
-        : `🟡 Check OC Signup & Required Items`;
-
       root.innerHTML = `
-        <div class="${ocBoxClass}">
-          <div><b class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${ocHeadline}</b></div>
-          <div class="muted" style="margin-top:3px;">
-            Faction: <b>${fs.factionName}</b> • Signup Status: <b class="${fs.isSignedUp ? 'tag-green' : 'tag-amber'}">${fs.isSignedUp ? 'Signed Up' : 'Not Signed Up'}</b> • Items Available: <b class="${fs.itemsAvailable ? 'tag-green' : 'tag-amber'}">${fs.itemsAvailable ? 'Yes (Ready)' : 'Check Items'}</b>
-          </div>
-        </div>
-
         <div class="kpi-grid">
           <div class="card">
             <div class="muted">Faction</div>
             <div style="font-size:16px;font-weight:700;" class="tag-blue">${fs.factionName}</div>
-            <div class="muted">${fs.factionId ? `ID: ${fs.factionId}` : 'No Faction'}</div>
+            <div class="muted">${fs.factionId ? `ID #${fs.factionId}` : 'Not in a faction'}</div>
           </div>
           <div class="card">
-            <div class="muted">User Faction Balance</div>
-            <div style="font-size:17px;font-weight:700;" class="${fs.balance !== null && fs.balance > 0 ? 'tag-green' : ''}">${fs.balance !== null ? fmtMoney(fs.balance) : 'Check Faction Vault'}</div>
-            <div class="muted">Faction bank / personal faction balance</div>
+            <div class="muted">Faction Balance</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">${fs.balance !== null ? fmtMoney(fs.balance) : '—'}</div>
+            <div class="muted">Member / vault balance</div>
           </div>
           <div class="card">
-            <div class="muted">OC Signup Reminder</div>
-            <div style="font-size:16px;font-weight:700;" class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${fs.ocGreenReady ? 'Signed Up • Items OK' : 'Action Needed'}</div>
-            <div class="muted">${fs.signedUpOc ? `${fs.signedUpOc.name} (${fs.signedUpOc.status})` : 'Ready to join an available OC'}</div>
+            <div class="muted">Organized Crime (OC)</div>
+            <div style="font-size:15px;font-weight:700;" class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${fs.signedUpOc ? fs.signedUpOc.name : (fs.isSignedUp ? 'Ready for Slot' : 'Not Signed Up')}</div>
+            <div class="muted">${fs.signedUpOc ? `${fs.signedUpOc.status} • ${fmtCd(fs.signedUpOc.timeReady)}` : 'Check faction OC roster'}</div>
           </div>
           <div class="card">
-            <div class="muted">Active Faction Perks</div>
+            <div class="muted">Faction Perks</div>
             <div style="font-size:17px;font-weight:700;" class="tag-purple">${fs.perks.length}</div>
-            <div class="muted">Steadfast & faction perks synced</div>
+            <div class="muted">Active faction perk lines</div>
           </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Suggested OC for Joining (60%+ Score)</h3>
+          <h3 style="margin-top:0;">Suggested Organized Crimes</h3>
           <table>
-            <thead>
-              <tr>
-                <th>Suggested OC</th>
-                <th>Score</th>
-                <th>Suggested Role</th>
-                <th>Required Items</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Crime</th><th>Role</th><th>Fit Score</th><th>Required Gear</th></tr></thead>
             <tbody>
-              ${fs.suggestedOcs.map((oc) => `
+              ${fs.suggestedOcs.map((o) => `
                 <tr>
-                  <td><b>${oc.name}</b></td>
-                  <td class="tag-green"><b>${oc.score}%</b></td>
-                  <td>${oc.role}</td>
-                  <td>${oc.reqItems.join(', ')}</td>
-                </tr>
-              `).join('') || `<tr><td colspan="4" class="muted">No OCs at 60%+ score right now.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Current Faction Perks</h3>
-          ${fs.perks.length ? `
-            <ul style="margin:0; padding-left:18px; line-height:1.6;">
-              ${fs.perks.map((p) => `<li>${p}</li>`).join('')}
-            </ul>
-          ` : `<div class="muted">No faction perks found on profile or not currently in a faction.</div>`}
-        </div>
-      `;
-    } else if (state.page === 'networth') {
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)}</div></div>
-          <div class="card"><div class="muted">City Bank</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">$2B Cap Compounding</div></div>
-          <div class="card"><div class="muted">Realized Trade/Bazaar Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Synced from buy/sell logs</div></div>
-          <div class="card"><div class="muted">Bazaar Value</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curBazaar)}</div><div class="muted">Stocks: ${fmtMoney(a.curStocks)}</div></div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Projected Networth Milestones</h3>
-          <table>
-            <thead><tr><th>Day</th><th>Current Habit NW</th><th>Suggested Habit NW</th></tr></thead>
-            <tbody>
-              ${a.series.filter((_, i) => i === 0 || i === a.series.length - 1 || i % Math.max(1, Math.floor((a.series.length - 1) / 6)) === 0).map((p) => `
-                <tr>
-                  <td><b>Day ${p.day}</b> (${p.tctDate})</td>
-                  <td class="tag-amber">${fmtMoney(p.hNW)}</td>
-                  <td class="tag-green">${fmtMoney(p.oNW)}</td>
+                  <td><b>${o.name}</b></td>
+                  <td>${o.role}</td>
+                  <td class="tag-green">${o.score}%</td>
+                  <td>${o.reqItems.join(', ')}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Active Faction Perks</h3>
+          ${fs.perks.length ? `<ul style="margin:0; padding-left:18px;">${fs.perks.map((p) => `<li style="margin-bottom:4px;">${p}</li>`).join('')}</ul>` : `<div class="muted">No faction perks found.</div>`}
+        </div>
+      `;
+    } else if (state.page === 'networth') {
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="muted">Total Networth</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curNW)}</div>
+            <div class="muted">Wallet: ${fmtMoney(a.wallet)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bank Balance</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curBank)}</div>
+            <div class="muted">Compounding model: 65% APR</div>
+          </div>
+          <div class="card">
+            <div class="muted">Stock Market</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks)}</div>
+            <div class="muted">Portfolio value</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bazaar Value</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.curBazaar)}</div>
+            <div class="muted">Listed items valuation</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Networth Compounding Projection (${a.horizonDays}d)</h3>
+          ${renderChartSvg(activeSeries, fmtMoney)}
+          <div class="muted" style="margin-top:8px;">
+            Current Habit Daily Net: <b>${fmtSignedMoney(a.habitDailyCash)}</b>/day → <b>${fmtMoney(targetPt.hNW)}</b> •
+            Suggested Habit Daily Net: <b>${fmtSignedMoney(a.optDailyCash)}</b>/day → <b>${fmtMoney(targetPt.oNW)}</b>
+          </div>
+        </div>
       `;
     } else if (state.page === 'intel') {
       root.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">Local Cache & Sync Controls</h3>
-          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b> • Property: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b> • Flight Inventory: <b>${a.travelSetup.currentCapacity}</b>.</p>
-          <button id="btnClearDb" class="secondary">Clear Local Cached Logs</button>
+          <h3 style="margin-top:0;">Local Database & Sync Diagnostics</h3>
+          <div>• Stored Logs: <b>${fmtNum(state.logs.length)}</b></div>
+          <div>• Earliest Log (TCT): <b>${fmtDateTCT(a.earliestTs)}</b> • Signup (TCT): <b>${fmtDateTCT(a.signupTs)}</b></div>
+          <div>• War Date Keys Tracked: <b>${state.warDateKeys.size}</b></div>
+          <div class="controls-row" style="margin-top:12px; margin-bottom:0;">
+            <button id="btnClearLogs" class="secondary">Clear Local Log Cache</button>
+          </div>
         </div>
       `;
-      document.getElementById('btnClearDb').addEventListener('click', async () => {
-        if (confirm('Delete all locally cached Torn logs?')) {
-          await clearAllLogs();
-          state.logs = [];
-          renderPage();
-        }
+      document.getElementById('btnClearLogs').addEventListener('click', async () => {
+        await clearAllLogs();
+        state.logs = [];
+        document.getElementById('syncStatus').innerHTML = '🗑️ Cleared local log cache. Run <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to reload.';
+        renderPage();
       });
     }
   }
@@ -2649,13 +2744,9 @@
       document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.page = btn.dataset.page;
+      saveConfig();
       renderPage();
     });
-  });
-
-  document.getElementById('apiKey').addEventListener('change', () => {
-    saveConfig();
-    renderPage();
   });
 
   document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
@@ -2664,15 +2755,11 @@
     state.stopRequested = true;
   });
 
-  (async function init() {
+  (async () => {
     loadCachedItems();
     loadConfig();
     state.logs = await getAllLogs();
     renderPage();
-    const cfg = saveConfig();
-    if (cfg.apiKey) {
-      runSync(false);
-    }
   })();
 })();
 </script>
