@@ -470,16 +470,17 @@
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
         const rows = (req.result || []).map((r) => {
+          if (Number(r.statGain) > 0) return r;
           const reParsed = parseGymLogText(r.title, r.rawData || r);
-          if (reParsed) {
+          if (reParsed && reParsed.statGain > 0) {
             return {
               ...r,
               isGymTrain: true,
               statGain: reParsed.statGain,
-              statName: reParsed.statName,
-              trainsCount: reParsed.trainsCount,
-              energyUsed: reParsed.energyUsed,
-              happyUsed: reParsed.happyUsed
+              statName: reParsed.statName || r.statName || null,
+              trainsCount: reParsed.trainsCount || r.trainsCount || 1,
+              energyUsed: reParsed.energyUsed || r.energyUsed || 0,
+              happyUsed: reParsed.happyUsed || r.happyUsed || 0
             };
           }
           return r;
@@ -997,6 +998,7 @@
         const gain = gymParsed.statGain || 0;
         dayMap[dKey].gymTrains += trains;
         dayMap[dKey].gymLogEntries++;
+        dayMap[dKey].gymGain += gain;
         dayMap[dKey].gymEnergy += eUsed;
         dayMap[dKey].happyUsed += hUsed;
         if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) {
@@ -1053,8 +1055,8 @@
 
     for (const d of Object.values(dayMap)) {
       const sb = d.statBreakdown;
-      const statSum = sb.Strength + sb.Defense + sb.Speed + sb.Dexterity;
-      d.gymGain = statSum + d.unlabeledGain;
+      const statSum = sb.Strength + sb.Defense + sb.Speed + sb.Dexterity + (d.unlabeledGain || 0);
+      if (statSum > 0) d.gymGain = statSum;
     }
 
     const rawStats = {
