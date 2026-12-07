@@ -235,25 +235,31 @@
     return out;
   }
 
-  function extractDestinationFromTextOrData(title, d, preferOrigin = false) {
+  function extractDestinationFromTextOrData(title, d, preferOrigin = false, extraObj = null) {
     const obj = (d && typeof d === 'object') ? d : {};
-    const allTexts = [String(title || ''), ...collectStringsDeep(obj, [])];
+    const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
+    const allTexts = [String(title || ''), ...collectStringsDeep(ext, []), ...collectStringsDeep(obj, [])];
     for (const s of allTexts) {
       const p = extractFromCountryPhrase(s);
       if (p) return p;
     }
     const keys = preferOrigin ? ['origin','from','area','destination','country','to','location','place','city'] : ['area','destination','country','to','location','place','origin','from','city'];
-    for (const k of keys) {
-      if (typeof obj[k] === 'string' && obj[k].trim() && !/^\d+$/.test(obj[k].trim())) {
-        const norm = normalizeCountryName(obj[k]);
-        if (norm) return norm;
+    for (const src of [obj, ext]) {
+      for (const k of keys) {
+        const val = src[k];
+        if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
+          const norm = normalizeCountryName(val);
+          if (norm) return norm;
+        }
       }
     }
-    for (const k of keys) {
-      const val = obj[k];
-      if (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val.trim()))) {
-        const num = parseInt(String(val).trim(), 10);
-        if (COUNTRY_ID_MAP[num]) return COUNTRY_ID_MAP[num];
+    for (const src of [obj, ext]) {
+      for (const k of keys) {
+        const val = src[k];
+        if (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val.trim()))) {
+          const num = parseInt(String(val).trim(), 10);
+          if (COUNTRY_ID_MAP[num]) return COUNTRY_ID_MAP[num];
+        }
       }
     }
     for (const s of allTexts) {
@@ -352,7 +358,7 @@
 
   function normalizeLogEntry(id, raw) {
     const d = (raw && typeof raw.data === 'object' && raw.data) ? raw.data : {};
-    const title = String(raw?.title || raw?.log || d?.text || d?.message || '');
+    const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
     const category = String(raw?.category || '');
     const gymParsed = parseGymLogEntry(title, d, category);
     const tradeParsed = extractTradeEvent(title, d, category);
@@ -371,7 +377,7 @@
       statName: gymParsed ? gymParsed.statName : null,
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
-      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d, false),
+      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d, false, raw),
       rawData: d
     };
   }
@@ -385,7 +391,11 @@
         resolve((req.result || []).map((r) => {
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
-          const freshDest = extractDestinationFromTextOrData(r.title, r.rawData || r, false);
+          const freshDest = extractDestinationFromTextOrData(r.title, r.rawData || r, false, r);
+          const titleExplicitCountry = extractFromCountryPhrase(r.title);
+          const resolvedDest = titleExplicitCountry || freshDest || (
+            String(r.title || '').toLowerCase().includes('from hawaii') ? 'HAWAII' : (r.destination || '')
+          );
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
@@ -401,7 +411,7 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            destination: freshDest || r.destination || ''
+            destination: resolvedDest
           };
         }));
       };
@@ -729,7 +739,7 @@
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
       if (tradeParsed?.eventType === 'travel') {
-        const arrDest = extractDestinationFromTextOrData(l.title, dObj, false), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true);
+        const arrDest = extractDestinationFromTextOrData(l.title, dObj, false, l), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true, l);
         const routeLabel = (depOrigin && arrDest) ? `${depOrigin} → ${arrDest}` : (arrDest || depOrigin || l.title);
         const durLabel = fmtDurationSec(dObj.duration), methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
         flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` • ${methodLabel}` : ''})` : routeLabel });
@@ -764,8 +774,8 @@
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const explicitFrom = extractFromCountryPhrase(l.title) || collectStringsDeep(dObj, []).map((s) => extractFromCountryPhrase(s)).find(Boolean) || '';
-          const rawDest = explicitFrom || extractDestinationFromTextOrData(l.title, dObj, false);
-          const destLabel = rawDest || 'Abroad';
+          const rawDest = explicitFrom || extractDestinationFromTextOrData(l.title, dObj, false, l);
+          const destLabel = rawDest || (l.destination && l.destination !== 'CAYMAN ISLANDS' ? l.destination : 'Abroad');
           abroadBuyTotal += cost;
           const buyEntry = { ts: l.timestamp, dKey, day: dLabel, time: tLabel, dest: destLabel, itemId: tradeParsed.itemId, itemName: itemLabel, qty, spent: cost, lotRef: null };
           abroadBuyEntries.push(buyEntry);
