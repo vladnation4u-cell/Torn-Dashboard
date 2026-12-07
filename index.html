@@ -284,6 +284,7 @@
   const DB_NAME = 'TornPlannerDB_v9';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
 
   const GYM_TIERS = [
     { name: 'Premier Fitness', energyPerTrain: 5, reqStats: 0 },
@@ -362,7 +363,7 @@
   const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
   const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 
-  // Displays exact stat gain numbers (e.g., 219.62 -> "219.62", 1,250.5 -> "1,250.5", 400 -> "400")
+  // Displays exact stat gain numbers (e.g., 219.6249374016 -> "219.62")
   const fmtGain = (n) => {
     const v = Number(n) || 0;
     if (!Number.isFinite(v) || v === 0) return '0';
@@ -445,85 +446,82 @@
   }
 
   /**
-   * Parses Torn gym training logs dynamically regardless of train count (1, 10, 30, 150, etc.),
-   * energy/happy spent, stat trained, gym name, or exact stat gain.
-   * Example:
-   * "You used 150 energy and 71 happiness training your dexterity 30 times in Global Gym increasing it by 219.62 to 1,685.05"
+   * Parses Torn's structured Gym log entries:
+   * {
+   *   "log": 5303,
+   *   "title": "Gym train dexterity",
+   *   "timestamp": 1796594468,
+   *   "category": "Gym",
+   *   "data": {
+   *     "trains": 30,
+   *     "energy_used": 150,
+   *     "dexterity_before": "1465.4347669677",
+   *     "dexterity_after": "1685.0597043692999",
+   *     "dexterity_increased": 219.6249374016,
+   *     "happy_used": 71,
+   *     "gym": 8
+   *   }
+   * }
    */
-  function parseGymLogEntry(title, rawData = {}) {
+  function parseGymLogEntry(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
-    const parts = [];
+    const titleLower = String(title || '').toLowerCase();
+    const catLower = String(category || '').toLowerCase();
 
-    const collect = (v) => {
-      if (v === null || v === undefined) return;
-      if (typeof v === 'string' || typeof v === 'number') {
-        parts.push(String(v));
-      } else if (Array.isArray(v)) {
-        v.forEach(collect);
-      } else if (typeof v === 'object') {
-        Object.values(v).forEach(collect);
+    // Detect stat key from `<stat>_increased`, `<stat>_after`, `<stat>_before`, or title
+    let matchedStatKey = null;
+    for (const sk of STAT_KEYS) {
+      if (
+        d[`${sk}_increased`] !== undefined ||
+        d[`${sk}_after`] !== undefined ||
+        d[`${sk}_before`] !== undefined ||
+        titleLower.includes(sk)
+      ) {
+        matchedStatKey = sk;
+        break;
       }
-    };
-
-    parts.push(String(title || ''));
-    collect(d);
-
-    const text = parts.join(' ').replace(/\s+/g, ' ').trim();
-    if (!text) return null;
-
-    // Full standard pattern with dynamic trainsCount, energyUsed, happyUsed, statName, gymName, statGain, newStatTotal
-    const mFull = text.match(
-      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)(?:\s+to\s+([\d,]+(?:\.\d+)?))?/i
-    );
-
-    if (mFull) {
-      const statCap = mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase();
-      return {
-        isGymTrain: true,
-        energyUsed: parseCleanNumber(mFull[1], 0),
-        happyUsed: parseCleanNumber(mFull[2], 0),
-        statName: statCap,
-        trainsCount: Math.max(1, parseCleanInt(mFull[4], 1)),
-        gymName: String(mFull[5] || '').trim(),
-        statGain: parseCleanNumber(mFull[6], 0),
-        newStatTotal: mFull[7] ? parseCleanNumber(mFull[7], 0) : 0
-      };
     }
 
-    // Flexible fallback if wording varies slightly while still describing a gym train or stat gain
-    const mGain = text.match(/(?:increasing\s+it\s+by|increased\s+by|gained)\s+([\d,]+(?:\.\d+)?)/i);
-    const mStat = text.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
-      || text.match(/\b(strength|defense|speed|dexterity)\b/i);
-    const mTimes = text.match(/training\s+your\s+(?:strength|defense|speed|dexterity)\s+([\d,]+)\s+times?/i)
-      || text.match(/([\d,]+)\s+times?/i);
-    const mEnergy = text.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i)
-      || text.match(/([\d,]+(?:\.\d+)?)\s*energy/i);
-    const mHappy = text.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i)
-      || text.match(/([\d,]+(?:\.\d+)?)\s*happiness/i);
-    const mGym = text.match(/\bin\s+([A-Za-z0-9’'\-\s]+?)\s+increasing/i);
-    const mTo = text.match(/\bto\s+([\d,]+(?:\.\d+)?)/i);
+    const isGymCategory = catLower === 'gym' || titleLower.startsWith('gym train');
+    const hasIncreasedField = matchedStatKey ? (d[`${matchedStatKey}_increased`] !== undefined) : false;
 
-    const directGain = parseCleanNumber(
-      d.stat_gain ?? d.gain ?? d.increase ?? d.strength ?? d.defense ?? d.speed ?? d.dexterity ?? 0,
-      0
-    );
+    if (!isGymCategory && !hasIncreasedField) {
+      return null;
+    }
 
-    const statGain = mGain ? parseCleanNumber(mGain[1], 0) : directGain;
-    const isGymTrain = Boolean(
-      mGain || directGain > 0 || /training\s+your\s+(strength|defense|speed|dexterity)/i.test(text)
-    );
+    let statGain = 0;
+    if (matchedStatKey && d[`${matchedStatKey}_increased`] !== undefined) {
+      statGain = parseCleanNumber(d[`${matchedStatKey}_increased`], 0);
+    } else if (matchedStatKey && d[`${matchedStatKey}_after`] !== undefined && d[`${matchedStatKey}_before`] !== undefined) {
+      const afterVal = parseCleanNumber(d[`${matchedStatKey}_after`], 0);
+      const beforeVal = parseCleanNumber(d[`${matchedStatKey}_before`], 0);
+      statGain = Math.max(0, afterVal - beforeVal);
+    } else {
+      for (const sk of STAT_KEYS) {
+        if (d[`${sk}_increased`] !== undefined) {
+          statGain = parseCleanNumber(d[`${sk}_increased`], 0);
+          matchedStatKey = sk;
+          break;
+        }
+      }
+    }
 
-    if (!isGymTrain) return null;
+    const trainsCount = Math.max(1, parseCleanInt(d.trains ?? d.train_count ?? 1, 1));
+    const energyUsed = parseCleanNumber(d.energy_used ?? d.energy ?? 0, 0);
+    const happyUsed = parseCleanNumber(d.happy_used ?? d.happy ?? 0, 0);
+    const newStatTotal = matchedStatKey && d[`${matchedStatKey}_after`] !== undefined
+      ? parseCleanNumber(d[`${matchedStatKey}_after`], 0)
+      : 0;
 
     return {
       isGymTrain: true,
-      energyUsed: mEnergy ? parseCleanNumber(mEnergy[1], 0) : parseCleanNumber(d.energy ?? d.energy_used ?? 0, 0),
-      happyUsed: mHappy ? parseCleanNumber(mHappy[1], 0) : parseCleanNumber(d.happy ?? d.happiness ?? 0, 0),
-      statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
-      trainsCount: mTimes ? Math.max(1, parseCleanInt(mTimes[1], 1)) : 1,
-      gymName: mGym ? String(mGym[1] || '').trim() : '',
+      statName: matchedStatKey ? (matchedStatKey.charAt(0).toUpperCase() + matchedStatKey.slice(1)) : null,
+      trainsCount,
+      energyUsed,
+      happyUsed,
       statGain,
-      newStatTotal: mTo ? parseCleanNumber(mTo[1], 0) : 0
+      newStatTotal,
+      gymId: d.gym ?? null
     };
   }
 
@@ -574,13 +572,14 @@
   function normalizeLogEntry(id, raw) {
     const d = raw.data || {};
     const title = String(raw.title || '');
-    const parsed = parseGymLogEntry(title, d);
+    const category = String(raw.category || '');
+    const parsed = parseGymLogEntry(title, d, category);
 
     return {
       id: String(id),
       timestamp: Number(raw.timestamp || 0),
       title,
-      category: String(raw.category || ''),
+      category,
       cost: Number(d.cost_total || d.cost || 0),
       money: Number(d.money || d.total || 0),
       item: d.item || null,
@@ -590,7 +589,6 @@
       energyUsed: parsed ? parsed.energyUsed : 0,
       happyUsed: parsed ? parsed.happyUsed : 0,
       statName: parsed ? parsed.statName : null,
-      gymName: parsed ? parsed.gymName : '',
       newStatTotal: parsed ? parsed.newStatTotal : 0,
       isGymTrain: Boolean(parsed),
       destination: String(d.destination || d.country || ''),
@@ -605,23 +603,18 @@
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
         const rows = (req.result || []).map((r) => {
-          const parsed = parseGymLogEntry(r.title, r.rawData || r);
+          const parsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           if (!parsed) return r;
-
-          const savedGain = Number(r.statGain) || 0;
-          const parsedGain = Number(parsed.statGain) || 0;
-          const finalGain = savedGain > 0 ? savedGain : parsedGain;
 
           return {
             ...r,
             isGymTrain: true,
-            statGain: finalGain,
-            statName: r.statName || parsed.statName || null,
-            gymName: r.gymName || parsed.gymName || '',
-            trainsCount: (Number(r.trainsCount) > 0) ? Number(r.trainsCount) : (parsed.trainsCount || 1),
-            energyUsed: (Number(r.energyUsed) > 0) ? Number(r.energyUsed) : (parsed.energyUsed || 0),
-            happyUsed: (Number(r.happyUsed) > 0) ? Number(r.happyUsed) : (parsed.happyUsed || 0),
-            newStatTotal: (Number(r.newStatTotal) > 0) ? Number(r.newStatTotal) : (parsed.newStatTotal || 0)
+            statGain: parsed.statGain,
+            statName: parsed.statName || r.statName || null,
+            trainsCount: parsed.trainsCount,
+            energyUsed: parsed.energyUsed,
+            happyUsed: parsed.happyUsed,
+            newStatTotal: parsed.newStatTotal
           };
         });
         resolve(rows);
@@ -1038,7 +1031,7 @@
         };
       }
       const t = String(l.title || '').toLowerCase();
-      const gymParsed = parseGymLogEntry(l.title, l.rawData || l);
+      const gymParsed = parseGymLogEntry(l.title, l.rawData || l, l.category);
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
