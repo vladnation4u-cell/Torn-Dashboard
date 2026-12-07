@@ -470,7 +470,7 @@
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
         const rows = (req.result || []).map((r) => {
-          const reParsed = parseGymLogText(r.title, r);
+          const reParsed = parseGymLogText(r.title, r.rawData || r);
           if (reParsed) {
             return {
               ...r,
@@ -642,7 +642,8 @@
       happyUsed: gymParsed ? gymParsed.happyUsed : 0,
       statName: gymParsed ? gymParsed.statName : null,
       isGymTrain: Boolean(gymParsed),
-      destination: String(d.destination || d.country || '')
+      destination: String(d.destination || d.country || ''),
+      rawData: d
     };
   }
 
@@ -987,7 +988,7 @@
         happyUsed: l.happyUsed || 0,
         statName: l.statName,
         statGain: l.statGain || 0
-      } : parseGymLogText(l.title, l);
+      } : parseGymLogText(l.title, l.rawData || l);
 
       if (gymParsed) {
         const trains = gymParsed.trainsCount || 1;
