@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Torn Wealth, Gym & Intel Dashboard</title>
+<title>Torn Companion</title>
 <style>
   :root {
     --bg: #0c0c0f;
@@ -17,6 +17,7 @@
     --green: #34d399;
     --amber: #fbbf24;
     --blue: #60a5fa;
+    --purple: #c084fc;
   }
   * { box-sizing: border-box; }
   body {
@@ -38,15 +39,16 @@
     flex-shrink: 0;
   }
   .brand {
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 800;
     color: #f87171;
     margin-bottom: 4px;
   }
   .sub {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--muted);
     margin-bottom: 12px;
+    line-height: 1.35;
   }
   .nav-btn {
     text-align: left;
@@ -67,20 +69,32 @@
   }
   main {
     flex: 1;
-    padding: 22px;
+    padding: 20px 22px;
     max-width: 1320px;
     width: 100%;
   }
-  .topbar {
+  .sync-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 16px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+  }
+  .live-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .live-pill {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
   }
   .controls-row {
     display: flex;
@@ -101,34 +115,50 @@
     background: var(--accent);
     color: #fff;
     border: none;
-    padding: 8px 14px;
+    padding: 7px 13px;
     border-radius: 6px;
     font-weight: 700;
     cursor: pointer;
+    font-size: 12px;
   }
   button.secondary {
     background: var(--panel-2);
     color: var(--text);
     border: 1px solid var(--border);
-    padding: 8px 12px;
+    padding: 7px 11px;
     border-radius: 6px;
     font-weight: 600;
     cursor: pointer;
+    font-size: 12px;
   }
   button.preset-btn.active {
     background: var(--accent-soft);
     border-color: rgba(248, 113, 113, 0.5);
     color: #fca5a5;
   }
-  .xan-badge-btn {
+  .badge {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 3px;
+    margin-right: 4px;
+  }
+  .badge-blue {
     background: rgba(96, 165, 250, 0.14);
     border: 1px solid rgba(96, 165, 250, 0.45);
     color: var(--blue);
-    border-radius: 5px;
-    padding: 3px 8px;
-    font-size: 11px;
-    font-weight: 700;
-    cursor: default;
+  }
+  .badge-war {
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: var(--amber);
+  }
+  .badge-hj {
+    background: rgba(192, 132, 252, 0.14);
+    border: 1px solid rgba(192, 132, 252, 0.45);
+    color: var(--purple);
   }
   .banner {
     background: #1c1917;
@@ -136,14 +166,14 @@
     border-left: 4px solid var(--amber);
     padding: 10px 14px;
     border-radius: 8px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
     font-size: 13px;
   }
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .card {
     background: var(--panel);
@@ -191,6 +221,7 @@
   .tag-amber { color: var(--amber); font-weight: 700; }
   .tag-red { color: #f87171; font-weight: 700; }
   .tag-blue { color: var(--blue); font-weight: 700; }
+  .tag-purple { color: var(--purple); font-weight: 700; }
   .muted { color: var(--muted); font-size: 12px; }
 </style>
 </head>
@@ -198,8 +229,8 @@
 
 <aside>
   <div>
-    <div class="brand">🦇 Torn Report & Planner</div>
-    <div class="sub">IndexedDB Lifetime Sync • Habit vs. Optimized</div>
+    <div class="brand">🦇 Torn Companion</div>
+    <div class="sub">Track your gym and money</div>
   </div>
   <button class="nav-btn active" data-page="overview">📈 Overview & Trajectory</button>
   <button class="nav-btn" data-page="gym">🏋️ Gym (Current vs Suggested)</button>
@@ -210,28 +241,18 @@
 </aside>
 
 <main>
-  <div class="topbar">
-    <input id="apiKey" type="password" placeholder="Torn API Key" style="min-width:210px; flex:1;" />
-    <select id="buildType">
-      <option value="baldr">Baldr Ratio (100:80:72:72)</option>
-      <option value="hank">Hank Ratio (100:80:80:28)</option>
-    </select>
-    <select id="horizon">
-      <option value="7">7d Forecast</option>
-      <option value="14">14d Forecast</option>
-      <option value="30" selected>30d Forecast</option>
-      <option value="90">90d Forecast</option>
-    </select>
-    <label style="font-size:12px;">Capacity: <input id="travelCap" type="number" min="5" max="45" value="29" style="width:54px;" /></label>
-    <label style="font-size:12px;">Rehab $: <input id="rehabCostEst" type="number" min="0" max="500000000" step="250000" value="7500000" style="width:92px;" /></label>
-    <label style="font-size:12px;">Bank APR%: <input id="bankApr" type="number" min="0" max="200" value="65" style="width:54px;" /></label>
+  <div class="sync-bar">
+    <input id="apiKey" type="password" placeholder="Torn API Key" style="min-width:190px; flex:1; max-width:280px;" />
     <button id="btnQuickSync" class="secondary">Sync Latest</button>
     <button id="btnFullSync" class="primary">Full Sync (to Day 1)</button>
     <button id="btnStopSync" class="secondary" style="display:none;">Stop</button>
+    <span class="muted" style="margin-left:auto;">Time: <b>TCT (UTC)</b></span>
   </div>
 
+  <div id="liveTopStrip" class="live-strip"></div>
+
   <div class="banner" id="syncStatus">
-    ℹ️ <b>First Full Sync Notice:</b> Scraping logs back to your Torn Day 1 can take a few minutes. If Torn's rate limit triggers, the scraper pauses automatically and resumes after the cooldown reset.
+    ℹ️ Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to pull live stats, property happy, war dates, and TCT logs.
   </div>
 
   <div id="pageRoot"></div>
@@ -239,7 +260,7 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'tp4_web_cfg_v47';
+  const CFG_KEY = 'torn_companion_cfg_v1';
   const DB_NAME = 'TornPlannerDB_v4';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -269,46 +290,6 @@
     { name: 'Supreme Fitness', energyPerTrain: 10, reqStats: 50000000 },
     { name: 'Isabel’s', energyPerTrain: 10, reqStats: 100000000 }
   ];
-
-  const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
-  const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
-  const fmtCd = (sec) => {
-    sec = Math.max(0, Number(sec) || 0);
-    if (!sec) return '0m (No Cooldown)';
-    return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
-  };
-
-  function fmtDate(ts) {
-    if (!ts) return '—';
-    const d = new Date(Number(ts) * 1000);
-    const dd = String(d.getUTCDate()).padStart(2, '0');
-    const mon = MONTHS[d.getUTCMonth()];
-    const yy = String(d.getUTCFullYear()).slice(-2);
-    return `${dd}${mon}${yy}`;
-  }
-
-  function parseFlexibleDateToKey(str) {
-    if (!str) return null;
-    const trimmed = str.trim();
-    const m1 = trimmed.match(/^(\d{1,2})([A-Za-z]{3})(\d{2})$/);
-    if (m1) {
-      const dd = String(m1[1]).padStart(2, '0');
-      const idx = MONTHS.findIndex((m) => m.toLowerCase() === m1[2].toLowerCase());
-      if (idx >= 0) {
-        const yyyy = '20' + m1[3];
-        return `${yyyy}${String(idx + 1).padStart(2, '0')}${dd}`;
-      }
-    }
-    const m2 = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (m2) return `${m2[1]}${m2[2]}${m2[3]}`;
-    return null;
-  }
-
-  function dateKey(ts) {
-    if (!ts) return '00000000';
-    const d = new Date(Number(ts) * 1000);
-    return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-  }
 
   const COUNTRY_CATALOG = {
     mexico: [
@@ -358,11 +339,64 @@
     ]
   };
 
+  const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtCd = (sec) => {
+    sec = Math.max(0, Number(sec) || 0);
+    if (!sec) return '0m (Ready)';
+    return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  };
+
+  function fmtDateTCT(ts) {
+    if (!ts) return '—';
+    const d = new Date(Number(ts) * 1000);
+    const dd = String(d.getUTCDate()).padStart(2, '0');
+    const mon = MONTHS[d.getUTCMonth()];
+    const yy = String(d.getUTCFullYear()).slice(-2);
+    return `${dd}${mon}${yy}`;
+  }
+
+  function dateKeyTCT(ts) {
+    if (!ts) return '00000000';
+    const d = new Date(Number(ts) * 1000);
+    return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function shiftDateKeyTCT(key, deltaDays) {
+    if (!key || key.length !== 8) return key;
+    const y = parseInt(key.slice(0, 4), 10);
+    const m = parseInt(key.slice(4, 6), 10) - 1;
+    const d = parseInt(key.slice(6, 8), 10);
+    const dt = new Date(Date.UTC(y, m, d + deltaDays));
+    return `${dt.getUTCFullYear()}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function parseFlexibleDateToKey(str) {
+    if (!str) return null;
+    const trimmed = str.trim();
+    const m1 = trimmed.match(/^(\d{1,2})([A-Za-z]{3})(\d{2})$/);
+    if (m1) {
+      const dd = String(m1[1]).padStart(2, '0');
+      const idx = MONTHS.findIndex((m) => m.toLowerCase() === m1[2].toLowerCase());
+      if (idx >= 0) {
+        const yyyy = '20' + m1[3];
+        return `${yyyy}${String(idx + 1).padStart(2, '0')}${dd}`;
+      }
+    }
+    const m2 = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m2) return `${m2[1]}${m2[2]}${m2[3]}`;
+    return null;
+  }
+
   let state = {
     page: 'overview',
     stopRequested: false,
     user: null,
+    propertyData: null,
+    warDateKeys: new Set(),
+    warWindows: [],
     logs: [],
+    buildType: 'baldr',
     gymFilter: 'everyday',
     gymPreset: 'last7d',
     gymStartStr: '',
@@ -431,12 +465,7 @@
     }
 
     document.getElementById('apiKey').value = cfg.apiKey || '';
-    document.getElementById('buildType').value = cfg.buildType === 'hank' ? 'hank' : 'baldr';
-    document.getElementById('horizon').value = cfg.horizon || '30';
-    document.getElementById('travelCap').value = cfg.travelCap || '29';
-    document.getElementById('rehabCostEst').value = cfg.rehabCostEst || '7500000';
-    document.getElementById('bankApr').value = cfg.bankApr || '65';
-
+    if (cfg.buildType) state.buildType = cfg.buildType === 'hank' ? 'hank' : 'baldr';
     if (cfg.gymFilter) state.gymFilter = cfg.gymFilter;
     if (cfg.gymPreset) state.gymPreset = cfg.gymPreset;
     if (cfg.gymStartStr) state.gymStartStr = cfg.gymStartStr;
@@ -447,11 +476,7 @@
   function saveConfig() {
     const cfg = {
       apiKey: document.getElementById('apiKey').value.trim(),
-      buildType: document.getElementById('buildType').value,
-      horizon: document.getElementById('horizon').value,
-      travelCap: document.getElementById('travelCap').value,
-      rehabCostEst: document.getElementById('rehabCostEst').value,
-      bankApr: document.getElementById('bankApr').value,
+      buildType: state.buildType,
       gymFilter: state.gymFilter,
       gymPreset: state.gymPreset,
       gymStartStr: state.gymStartStr,
@@ -466,7 +491,7 @@
     return new Promise((r) => setTimeout(r, ms));
   }
 
-  async function fetchTornWithWait(url, statusEl) {
+  async function fetchTornWithWait(url, statusEl, ignoreErrors = false) {
     while (!state.stopRequested) {
       const res = await fetch(url);
       const data = await res.json();
@@ -478,6 +503,7 @@
           }
           continue;
         }
+        if (ignoreErrors) return null;
         throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
       }
       return data;
@@ -515,7 +541,6 @@
   function parseFactionSteadfast(userData) {
     const sf = { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 };
     const lines = Array.isArray(userData?.faction_perks) ? userData.faction_perks : [];
-
     for (const rawLine of lines) {
       const line = String(rawLine);
       const lower = line.toLowerCase();
@@ -523,7 +548,6 @@
       const pctMatch = line.match(/\+?(\d+(?:\.\d+)?)\s*%/);
       const pct = pctMatch ? parseFloat(pctMatch[1]) : 0;
       if (!pct) continue;
-
       if (lower.includes('strength')) sf.Strength = Math.max(sf.Strength, pct);
       if (lower.includes('defense') || lower.includes('defence')) sf.Defense = Math.max(sf.Defense, pct);
       if (lower.includes('speed')) sf.Speed = Math.max(sf.Speed, pct);
@@ -538,6 +562,82 @@
     return sf;
   }
 
+  function extractWarDates(factionPayload) {
+    const keys = new Set();
+    const windows = [];
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    const addRange = (startTs, endTs, label) => {
+      const s = Number(startTs || 0);
+      const e = Number(endTs || (s > 0 ? nowSec : 0));
+      if (!s) return;
+      const effectiveEnd = Math.max(s, e);
+      windows.push({ startTs: s, endTs: effectiveEnd, label: label || 'Faction War' });
+      const startKey = dateKeyTCT(s);
+      const endKey = dateKeyTCT(effectiveEnd);
+      let curKey = shiftDateKeyTCT(startKey, -1);
+      let safety = 0;
+      while (curKey <= endKey && safety < 366) {
+        keys.add(curKey);
+        curKey = shiftDateKeyTCT(curKey, 1);
+        safety++;
+      }
+    };
+
+    const collections = [
+      factionPayload?.wars,
+      factionPayload?.ranked_wars,
+      factionPayload?.rankedwars,
+      factionPayload?.territory_wars,
+      factionPayload?.territorywars,
+      factionPayload?.raids
+    ];
+
+    for (const col of collections) {
+      if (!col) continue;
+      const items = Array.isArray(col) ? col : Object.values(col);
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const startTs = item.start || item.started || item.timestamp || item.war?.start || 0;
+        const endTs = item.end || item.ended || item.finished || item.war?.end || 0;
+        if (startTs) {
+          addRange(startTs, endTs, item.war?.target ? `Ranked War (${item.war.target})` : 'Faction War');
+        }
+      }
+    }
+    return { keys, windows };
+  }
+
+  function detectEnergyCap(userData) {
+    if (Number(userData?.donator) > 0 || Number(userData?.subscriber) > 0) return 150;
+    const maxE = Number(userData?.energy?.maximum || 0);
+    if (maxE >= 150) return 150;
+    return 100;
+  }
+
+  function detectPropertyMaxHappy(userData, propData) {
+    const directMax = Number(userData?.happy?.maximum || 0);
+    let propHappy = 0;
+
+    const inspectObj = (obj) => {
+      if (!obj || typeof obj !== 'object') return;
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'number' && k.toLowerCase().includes('happy')) {
+          propHappy = Math.max(propHappy, v);
+        } else if (typeof v === 'object' && v !== null) {
+          inspectObj(v);
+        }
+      }
+    };
+
+    inspectObj(propData);
+    const propName = String(propData?.name || userData?.property?.name || '').toLowerCase();
+    if (!propHappy && propName.includes('private island')) {
+      propHappy = 5225;
+    }
+    return Math.max(directMax, propHappy, 100);
+  }
+
   async function runSync(fullMode) {
     const cfg = saveConfig();
     if (!cfg.apiKey) return alert('Please enter your Torn API key.');
@@ -548,11 +648,29 @@
     stopBtn.style.display = 'inline-block';
 
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, faction perks, battle stats, cooldowns, and networth...';
-      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,gym,cooldowns,networth,money,perks&key=${encodeURIComponent(cfg.apiKey)}`;
+      statusEl.innerHTML = '⏳ Fetching profile, energy, happy, cooldowns, property, faction perks, and wars...';
+      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`;
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
       state.user = userData;
+
+      const activePropId = userData?.property_id || userData?.property?.id || null;
+      if (activePropId) {
+        const propUrl = `https://api.torn.com/property/${encodeURIComponent(activePropId)}?selections=property&key=${encodeURIComponent(cfg.apiKey)}`;
+        const propData = await fetchTornWithWait(propUrl, statusEl, true);
+        if (propData) state.propertyData = propData.property || propData;
+      }
+
+      const factionId = userData?.faction?.faction_id;
+      if (factionId) {
+        const facUrl = `https://api.torn.com/faction/${encodeURIComponent(factionId)}?selections=basic,wars,rankedwars,territorywars&key=${encodeURIComponent(cfg.apiKey)}`;
+        const facData = await fetchTornWithWait(facUrl, statusEl, true);
+        if (facData) {
+          const warInfo = extractWarDates(facData);
+          state.warDateKeys = warInfo.keys;
+          state.warWindows = warInfo.windows;
+        }
+      }
 
       const signupTs = Number(userData.signup ? Math.floor(new Date(userData.signup).getTime() / 1000) : 0);
       const existingLogs = await getAllLogs();
@@ -567,7 +685,7 @@
       while (batches < maxBatches && !state.stopRequested) {
         batches++;
         const currentCount = (await getAllLogs()).length;
-        statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync (may take a few minutes)' : 'Quick Sync'}:</b> Batch ${batches} • Stored in IndexedDB: <b>${fmtNum(currentCount)}</b> logs • Oldest reached: <b>${fmtDate(toTs)}</b> (Day 1: <b>${fmtDate(signupTs)}</b>)`;
+        statusEl.innerHTML = `⏳ <b>${fullMode ? 'Full Sync' : 'Quick Sync'} (TCT):</b> Batch ${batches} • Stored logs: <b>${fmtNum(currentCount)}</b> • Oldest reached: <b>${fmtDateTCT(toTs)}</b> (Day 1: <b>${fmtDateTCT(signupTs)}</b>)`;
 
         const toQuery = toTs ? `&to=${toTs - 1}` : '';
         const logUrl = `https://api.torn.com/user/?selections=log${toQuery}&key=${encodeURIComponent(cfg.apiKey)}`;
@@ -592,7 +710,7 @@
 
       state.logs = await getAllLogs();
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
-      statusEl.innerHTML = `✅ <b>Sync Complete:</b> <b>${fmtNum(state.logs.length)}</b> unique logs in IndexedDB • Earliest log: <b>${fmtDate(earliestFinal)}</b> • Account Day 1: <b>${fmtDate(signupTs)}</b>.`;
+      statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Earliest: <b>${fmtDateTCT(earliestFinal)}</b> • Day 1: <b>${fmtDateTCT(signupTs)}</b> • War dates tracked: <b>${state.warDateKeys.size}</b>.`;
       renderPage();
     } catch (err) {
       statusEl.innerHTML = `❌ <b>Sync Error:</b> ${err.message}`;
@@ -626,23 +744,28 @@
   }
 
   function computeAnalytics() {
-    const cfg = saveConfig();
     const u = state.user || {};
     const logs = state.logs || [];
-    const buildType = cfg.buildType === 'hank' ? 'hank' : 'baldr';
-    const horizonDays = Math.max(1, parseInt(cfg.horizon, 10) || 30);
-    const travelCap = Math.max(5, parseInt(cfg.travelCap, 10) || 29);
-    const rehabCostEst = Math.max(0, parseFloat(cfg.rehabCostEst) || 7500000);
-    const bankApr = Math.max(0, parseFloat(cfg.bankApr) || 65);
+    const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
+    const horizonDays = 30;
+    const travelCap = 29;
+    const rehabCostEst = 7500000;
+    const bankApr = 65;
 
     const signupTs = u.signup ? Math.floor(new Date(u.signup).getTime() / 1000) : 0;
     const earliestTs = logs.length ? Math.min(...logs.map((l) => l.timestamp || Infinity)) : 0;
     const latestTs = logs.length ? Math.max(...logs.map((l) => l.timestamp || 0)) : 0;
     const spanDays = Math.max((latestTs - earliestTs) / 86400, 1);
 
+    const curE = Number(u?.energy?.current ?? 0);
+    const maxE = detectEnergyCap(u);
+    const curH = Number(u?.happy?.current ?? 0);
+    const maxH = detectPropertyMaxHappy(u, state.propertyData);
+
     const cd = u.cooldowns || {};
     const liveDrugCd = Number(cd.drug || 0);
     const liveBoosterCd = Number(cd.booster || 0);
+    const liveMedicalCd = Number(cd.medical || 0);
     const hasCdNow = liveDrugCd > 0 || liveBoosterCd > 0;
 
     const steadfast = parseFactionSteadfast(u);
@@ -656,8 +779,8 @@
     const sortedLogs = logs.slice().sort((a, b) => a.timestamp - b.timestamp);
 
     for (const l of sortedLogs) {
-      const dKey = dateKey(l.timestamp);
-      const dLabel = fmtDate(l.timestamp);
+      const dKey = dateKeyTCT(l.timestamp);
+      const dLabel = fmtDateTCT(l.timestamp);
       if (!dayMap[dKey]) {
         dayMap[dKey] = {
           key: dKey,
@@ -668,8 +791,11 @@
           xanaxEnergy: 0,
           xanax: 0,
           ecstasy: 0,
+          edvd: 0,
+          candy: 0,
           boosters: 0,
-          ods: 0
+          ods: 0,
+          warEnergySpent: 0
         };
       }
       const t = l.title.toLowerCase();
@@ -688,8 +814,16 @@
       } else if (t.includes('use') && t.includes('ecstasy')) {
         dayMap[dKey].ecstasy++;
         totalEcstasy++;
-      } else if (t.includes('use') && (t.includes('dvd') || t.includes('candy') || t.includes('feathery') || t.includes('can'))) {
+      } else if (t.includes('use') && (t.includes('edvd') || t.includes('dvd'))) {
+        dayMap[dKey].edvd++;
         dayMap[dKey].boosters++;
+      } else if (t.includes('use') && (t.includes('candy') || t.includes('lollipop') || t.includes('donut') || t.includes('cupcake') || t.includes('chocolate'))) {
+        dayMap[dKey].candy++;
+        dayMap[dKey].boosters++;
+      } else if (t.includes('use') && (t.includes('feathery') || t.includes('can'))) {
+        dayMap[dKey].boosters++;
+      } else if ((t.includes('attack') || t.includes('war') || t.includes('hit')) && (l.energy > 0 || state.warDateKeys.has(dKey))) {
+        dayMap[dKey].warEnergySpent += (l.energy || 25);
       } else if (t.includes('travel') && (t.includes('initiate') || t.includes('board'))) {
         const dest = (l.destination || detectCountry(t)).toUpperCase();
         const fl = { ts: l.timestamp, day: dLabel, dest, spent: 0, qty: 0, item: 'Unknown', rehabbed: false };
@@ -725,60 +859,110 @@
     };
     const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
-    const estGainPerE = Math.max(0.4, Math.min(8.0, (curStats / 100000) * 1.35 + 0.75));
     const gymProg = getGymProgression(curStats);
 
-    const dailyRows = Object.values(dayMap)
-      .sort((a, b) => b.key.localeCompare(a.key))
-      .map((d) => {
-        const isZeroTrainStacking = d.gymTrains === 0 && d.xanax > 0;
-        const missingXanax = Math.max(0, 3 - d.xanax);
-        const totalEnergyTracked = d.gymEnergy + d.xanaxEnergy;
+    const happyFactor = Math.max(0.5, maxH / 2500);
+    const estGainPerE = Math.max(0.4, Math.min(12.0, ((curStats / 100000) * 1.35 + 0.75) * happyFactor));
+    const normalBarBaselineGain = maxE * estGainPerE;
+    const spikeThreshold = Math.max(normalBarBaselineGain * 2.5, 250);
 
-        let bucket = 'on_target';
-        let statusType = 'matched';
-        let statusText = 'Matched with suggested';
-        let estExtraGain = 0;
+    // Chronological array so stacking chains can be resolved forward/backward across TCT days
+    const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
+    const tagByKey = {};
+    for (const d of chrono) {
+      tagByKey[d.key] = {
+        isApiWarDay: state.warDateKeys.has(d.key),
+        isWarStack: false,
+        isHappyJumpStack: false,
+        isHappyJumpBurst: false,
+        isXanStack: false
+      };
+    }
 
-        if (isZeroTrainStacking) {
-          bucket = 'on_target';
-          statusType = 'blue';
-          statusText = hasCdNow
-            ? `0 trains — Xanax stacking (${d.xanax}x) • Cooldown active (${fmtCd(liveDrugCd)})`
-            : `Matched with suggested (0 trains — Xanax stacking ${d.xanax}x, no cooldown)`;
-        } else if (missingXanax > 0 && hasCdNow) {
-          bucket = 'missed_gains';
-          statusType = 'cd';
-          const extraE = missingXanax * 250;
-          estExtraGain = extraE * estGainPerE;
-          statusText = `Suggest +${missingXanax}x Xanax after cooldown (${fmtCd(liveDrugCd)}) → +${fmtNum(estExtraGain)} est. stats`;
-        } else if (missingXanax > 0 && d.gymTrains > 0) {
-          bucket = 'missed_gains';
-          statusType = 'suggest';
-          const extraE = missingXanax * 250;
-          estExtraGain = extraE * estGainPerE;
-          statusText = `Suggest +${missingXanax}x Xanax (+${extraE}E) → +${fmtNum(estExtraGain)} est. stats`;
-        } else if (!hasCdNow) {
-          bucket = 'on_target';
-          statusType = 'matched';
-          statusText = 'Matched with suggested';
-        } else {
-          bucket = 'on_target';
-          statusType = 'cd';
-          statusText = `${d.xanax}x Xanax logged • Active Drug CD: ${fmtCd(liveDrugCd)}`;
+    // Resolve Happy Jump bursts and back-tag preceding 0-train stacking days with growing E
+    for (let i = 0; i < chrono.length; i++) {
+      const d = chrono[i];
+      const hasJumpSpike = d.gymTrains > 0 && d.gymGain >= spikeThreshold && (d.edvd > 0 || d.ecstasy > 0);
+      if (hasJumpSpike) {
+        tagByKey[d.key].isHappyJumpBurst = true;
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = chrono[j];
+          const growingOrStacking = prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0 || prev.edvd > 0 || prev.ecstasy > 0);
+          if (!growingOrStacking) break;
+          tagByKey[prev.key].isHappyJumpStack = true;
         }
+      }
+    }
 
-        return {
-          ...d,
-          isZeroTrainStacking,
-          missingXanax,
-          totalEnergyTracked,
-          bucket,
-          statusType,
-          statusText,
-          estExtraGain
-        };
-      });
+    // Resolve War days & back-tag preceding 0-train stacking chains when war or 0-train/0-E war release occurs
+    for (let i = 0; i < chrono.length; i++) {
+      const d = chrono[i];
+      const isWarReleaseDay = d.gymTrains === 0 && (d.warEnergySpent > 0 || (d.xanax === 0 && d.xanaxEnergy === 0 && tagByKey[d.key].isApiWarDay));
+      if (tagByKey[d.key].isApiWarDay || isWarReleaseDay) {
+        if (d.gymTrains === 0) tagByKey[d.key].isWarStack = true;
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = chrono[j];
+          const prevStacking = prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0);
+          if (!prevStacking || tagByKey[prev.key].isHappyJumpStack) break;
+          tagByKey[prev.key].isWarStack = true;
+        }
+      }
+    }
+
+    // Mark remaining 0-train days with Xanax/growing E as Xan Stacking
+    for (const d of chrono) {
+      const flags = tagByKey[d.key];
+      if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && d.xanax > 0) {
+        flags.isXanStack = true;
+      }
+    }
+
+    const dailyRows = chrono.slice().reverse().map((d) => {
+      const flags = tagByKey[d.key];
+      const totalEnergyTracked = d.gymEnergy + d.xanaxEnergy;
+      const usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
+      const usedCandyOrEcstasyWithoutStack = !flags.isHappyJumpStack && !flags.isHappyJumpBurst && !flags.isXanStack && !flags.isWarStack && (d.candy > 0 || d.ecstasy > 0);
+
+      let bucket = 'on_target';
+      let statusType = 'matched';
+      let statusText = 'On target for suggestions';
+
+      if (flags.isWarStack) {
+        bucket = 'on_target';
+        statusType = 'war';
+        statusText = `On target — stacking for War (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
+      } else if (flags.isHappyJumpStack || flags.isHappyJumpBurst) {
+        bucket = 'on_target';
+        statusType = 'hj';
+        statusText = `On target — stacking for Happy Jump (${d.xanax}x Xan, ${d.edvd} eDVD, ${d.ecstasy} Ecstasy)`;
+      } else if (flags.isXanStack) {
+        bucket = 'on_target';
+        statusType = 'blue';
+        statusText = `On target — Xanax stacking (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
+      } else if (usedCandyOrEcstasyWithoutStack) {
+        bucket = 'missed_gains';
+        statusType = 'suggest';
+        statusText = `Used Candy/Ecstasy without stacking — could have stacked Xanax/energy first for a bigger boost`;
+      } else if (d.gymTrains > 0 && !usedDrugOrBooster && !hasCdNow) {
+        bucket = 'missed_gains';
+        statusType = 'suggest';
+        statusText = `Trained in gym with no drug/booster and no cooldown — could have stacked/boosted for higher gains`;
+      } else if (hasCdNow) {
+        bucket = 'on_target';
+        statusType = 'cd';
+        statusText = `${d.xanax}x Xanax • Active Drug CD: ${fmtCd(liveDrugCd)}`;
+      }
+
+      return {
+        ...d,
+        ...flags,
+        totalEnergyTracked,
+        usedCandyOrEcstasyWithoutStack,
+        bucket,
+        statusType,
+        statusText
+      };
+    });
 
     const ratioMap = buildType === 'hank'
       ? { Strength: 1.0, Speed: 0.80, Defense: 0.80, Dexterity: 0.28 }
@@ -818,18 +1002,18 @@
       if (chosenSf <= 0 && bestSf > 0) {
         statAdvice.recommendedStat = bestBoostedStat;
         statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E: ${chosen} gives ~${fmtNum(chosenGain)} stats vs. ${bestBoostedStat} at ~${fmtNum(bestGain)} stats (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
+        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${fmtNum(maxH)} max happy): ${chosen} ~${fmtNum(chosenGain)} vs. ${bestBoostedStat} ~${fmtNum(bestGain)} (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
       } else {
         statAdvice.recommendedStat = chosen;
         statAdvice.note = chosenSf > 0
           ? `${chosen} has +${chosenSf}% Faction Steadfast from API.`
           : `No Faction Steadfast perk detected on ${chosen} in API.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E on ${chosen}: ~${fmtNum(chosenGain)} est. stats.`;
+        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${fmtNum(maxH)} max happy): ~${fmtNum(chosenGain)} est. stats.`;
       }
     } else {
       const recSf = Number(steadfast[ratioRecommended.name]) || 0;
       statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Faction Steadfast).`;
-      statAdvice.gainDiffText = `Est. gain per 250E on ${ratioRecommended.name}: ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
+      statAdvice.gainDiffText = `Est. gain per 250E (${maxE}E cap, ${fmtNum(maxH)} max happy): ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
     }
 
     const unlockStat = boostedStats.includes(statsSorted[0][0]) ? statsSorted[0][0] : bestBoostedStat;
@@ -891,9 +1075,10 @@
 
     return {
       signupTs, earliestTs, spanDays,
+      curE, maxE, curH, maxH,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
       avgXanaxDay, totalXanax, totalEcstasy,
-      odEvents, odRatePct, liveDrugCd, liveBoosterCd, hasCdNow,
+      odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasCdNow,
       habitDailyStats, optDailyStats,
       enrichedFlights, swissRehabTrips, totalSwissRehabCost, rehabCostEst,
       avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
@@ -909,13 +1094,13 @@
     const nowSec = Math.floor(Date.now() / 1000);
 
     if (state.gymPreset === 'last7d') {
-      const cutKey = dateKey(nowSec - 7 * 86400);
+      const cutKey = dateKeyTCT(nowSec - 7 * 86400);
       out = out.filter((r) => r.key >= cutKey);
     } else if (state.gymPreset === 'last14d') {
-      const cutKey = dateKey(nowSec - 14 * 86400);
+      const cutKey = dateKeyTCT(nowSec - 14 * 86400);
       out = out.filter((r) => r.key >= cutKey);
     } else if (state.gymPreset === 'last30d') {
-      const cutKey = dateKey(nowSec - 30 * 86400);
+      const cutKey = dateKeyTCT(nowSec - 30 * 86400);
       out = out.filter((r) => r.key >= cutKey);
     } else if (state.gymPreset === 'custom') {
       const startK = parseFlexibleDateToKey(state.gymStartStr);
@@ -930,6 +1115,42 @@
       out = out.filter((r) => r.bucket === 'on_target');
     }
     return out;
+  }
+
+  function renderLiveTopStrip(a) {
+    const el = document.getElementById('liveTopStrip');
+    if (!state.user) {
+      el.innerHTML = `
+        <div class="live-pill"><div class="muted">Current Energy (E)</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Cap: 100E / 150E via API</div></div>
+        <div class="live-pill"><div class="muted">Current Happy (H)</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Property Max Happy via API</div></div>
+        <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Drug • Booster • Med</div></div>
+        <div class="live-pill"><div class="muted">Current Gym</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">TCT Tracking</div></div>
+      `;
+      return;
+    }
+
+    el.innerHTML = `
+      <div class="live-pill">
+        <div class="muted">Current Energy (E)</div>
+        <div style="font-size:15px;font-weight:700;" class="${a.curE > a.maxE ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)} / ${fmtNum(a.maxE)}E</div>
+        <div class="muted">${a.maxE === 150 ? 'Donator/Subscriber Cap (150E)' : 'Standard Cap (100E)'}</div>
+      </div>
+      <div class="live-pill">
+        <div class="muted">Current Happy (H)</div>
+        <div style="font-size:15px;font-weight:700;" class="${a.curH > a.maxH ? 'tag-purple' : 'tag-amber'}">${fmtNum(a.curH)} / ${fmtNum(a.maxH)}H</div>
+        <div class="muted">Property Max Happy: ${fmtNum(a.maxH)}</div>
+      </div>
+      <div class="live-pill">
+        <div class="muted">Cooldowns</div>
+        <div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div>
+        <div class="muted">Medical CD: ${fmtCd(a.liveMedicalCd)}</div>
+      </div>
+      <div class="live-pill">
+        <div class="muted">Current Gym</div>
+        <div style="font-size:15px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div>
+        <div class="muted">Total Stats: ${fmtNum(a.curStats)}</div>
+      </div>
+    `;
   }
 
   function renderChartSvg(series) {
@@ -959,17 +1180,19 @@
   function renderPage() {
     const root = document.getElementById('pageRoot');
     if (!state.user) {
-      root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to populate your dashboard.</div>`;
+      renderLiveTopStrip(null);
+      root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to track your gym and money.</div>`;
       return;
     }
 
     const a = computeAnalytics();
+    renderLiveTopStrip(a);
     const lastPt = a.series[a.series.length - 1];
 
     if (state.page === 'overview') {
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Day 1 / Earliest Log</div><div style="font-size:16px;font-weight:700;">${fmtDate(a.signupTs)} / ${fmtDate(a.earliestTs)}</div><div class="muted">${fmtNum(state.logs.length)} logs stored</div></div>
+          <div class="card"><div class="muted">Day 1 / Earliest Log (TCT)</div><div style="font-size:16px;font-weight:700;">${fmtDateTCT(a.signupTs)} / ${fmtDateTCT(a.earliestTs)}</div><div class="muted">${fmtNum(state.logs.length)} logs stored</div></div>
           <div class="card"><div class="muted">Current Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(lastPt.hNW)}</div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)}</div></div>
           <div class="card"><div class="muted">Suggested Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(lastPt.oNW)}</div><div class="muted">Net/day: ${fmtMoney(a.optDailyCash)}</div></div>
           <div class="card"><div class="muted">Gym Progression</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to next gym</div></div>
@@ -991,7 +1214,7 @@
             <h3 style="margin-top:0;">Suggested Habit & Next Gym Focus</h3>
             <div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div>
             <div>• Next Gym Unlock: <b>${a.unlockSuggestion}</b></div>
-            <div>• Cooldown Status: <b>${a.hasCdNow ? `Drug CD ${fmtCd(a.liveDrugCd)} / Booster CD ${fmtCd(a.liveBoosterCd)}` : 'Matched with suggested (No cooldowns)'}</b></div>
+            <div>• Cooldown Status: <b>${a.hasCdNow ? `Drug CD ${fmtCd(a.liveDrugCd)} / Booster CD ${fmtCd(a.liveBoosterCd)}` : 'No active drug/booster cooldown'}</b></div>
           </div>
         </div>
       `;
@@ -1018,11 +1241,9 @@
             <div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div>
           </div>
           <div class="card">
-            <div class="muted">Active Cooldowns</div>
-            <div style="font-size:14px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">
-              ${a.hasCdNow ? `Drug: ${fmtCd(a.liveDrugCd)} • Booster: ${fmtCd(a.liveBoosterCd)}` : 'Matched with suggested'}
-            </div>
-            <div class="muted">Live cooldown check</div>
+            <div class="muted">Happy Cap & Energy Cap</div>
+            <div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtNum(a.maxH)} Max Happy • ${a.maxE}E</div>
+            <div class="muted">Pulled automatically from API</div>
           </div>
         </div>
 
@@ -1031,8 +1252,8 @@
           <div class="controls-row">
             <label class="muted">Plan:
               <select id="gymPlanSelect">
-                <option value="baldr" ${document.getElementById('buildType').value === 'baldr' ? 'selected' : ''}>Baldr (100:80:72:72)</option>
-                <option value="hank" ${document.getElementById('buildType').value === 'hank' ? 'selected' : ''}>Hank (100:80:80:28)</option>
+                <option value="baldr" ${state.buildType === 'baldr' ? 'selected' : ''}>Baldr (100:80:72:72)</option>
+                <option value="hank" ${state.buildType === 'hank' ? 'selected' : ''}>Hank (100:80:80:28)</option>
               </select>
             </label>
             <label class="muted">Stat Focus:
@@ -1072,7 +1293,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Daily Gym Log, Energy & Cooldown Comparison</h3>
+          <h3 style="margin-top:0;">Daily Gym Log, Energy & Cooldown Comparison (TCT)</h3>
           <div class="controls-row">
             <label class="muted">View:
               <select id="gymViewSelect">
@@ -1089,9 +1310,9 @@
             <button class="secondary preset-btn ${state.gymPreset === 'custom' ? 'active' : ''}" data-preset="custom">Date Range</button>
 
             <span id="customRangeBox" style="display:${state.gymPreset === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-              <input id="gymStartInput" type="text" placeholder="Start (18Nov26)" value="${state.gymStartStr}" style="width:112px;" />
+              <input id="gymStartInput" type="text" placeholder="Start (05Dec26)" value="${state.gymStartStr}" style="width:112px;" />
               <span class="muted">to</span>
-              <input id="gymEndInput" type="text" placeholder="End (25Nov26)" value="${state.gymEndStr}" style="width:112px;" />
+              <input id="gymEndInput" type="text" placeholder="End (07Dec26)" value="${state.gymEndStr}" style="width:112px;" />
               <button id="btnApplyRange" class="secondary">Apply</button>
             </span>
           </div>
@@ -1099,31 +1320,38 @@
           <table>
             <thead>
               <tr>
-                <th>Date</th>
+                <th>Date (TCT)</th>
                 <th>Trains</th>
-                <th>Day Gains</th>
                 <th>Energy Tracked</th>
-                <th>Xanax / ODs</th>
+                <th>Xanax / Boosters / ODs</th>
                 <th>Suggested Habit & Cooldown Status</th>
               </tr>
             </thead>
             <tbody>
               ${filteredRows.slice(0, 60).map((r) => {
-                const cls = r.statusType === 'matched' ? 'tag-green' : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber');
+                const cls = r.statusType === 'matched' ? 'tag-green'
+                  : (r.statusType === 'war' ? 'tag-amber'
+                  : (r.statusType === 'hj' ? 'tag-purple'
+                  : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
+
+                let badges = '';
+                if (r.isWarStack) badges += `<span class="badge badge-war">War Stacking</span>`;
+                if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
+                if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stacking</span>`;
+
                 return `
                   <tr>
                     <td><b>${r.day}</b></td>
                     <td>
                       <b>${r.gymTrains}</b>
-                      ${r.isZeroTrainStacking ? `<div style="margin-top:3px;"><button type="button" class="xan-badge-btn" disabled>Xan Stacking</button></div>` : ''}
+                      ${badges ? `<div>${badges}</div>` : ''}
                     </td>
-                    <td><b>+${fmtNum(r.gymGain)}</b></td>
                     <td>${fmtNum(r.totalEnergyTracked)}E <span class="muted">(Gym ${fmtNum(r.gymEnergy)}E + Xan ${fmtNum(r.xanaxEnergy)}E)</span></td>
-                    <td>${r.xanax}x Xan • ${r.ods} OD</td>
+                    <td>${r.xanax}x Xan • ${r.edvd} eDVD • ${r.ecstasy} Ecstasy • ${r.candy} Candy • ${r.ods} OD</td>
                     <td class="${cls}">${r.statusText}</td>
                   </tr>
                 `;
-              }).join('') || `<tr><td colspan="6" class="muted">No days match this filter.</td></tr>`}
+              }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1132,7 +1360,7 @@
           <h3 style="margin-top:0;">Logged Overdoses (ODs)</h3>
           ${a.odEvents.length ? `
             <table>
-              <thead><tr><th>Date</th><th>Log Event</th></tr></thead>
+              <thead><tr><th>Date (TCT)</th><th>Log Event</th></tr></thead>
               <tbody>
                 ${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b></td><td>${o.title}</td></tr>`).join('')}
               </tbody>
@@ -1142,7 +1370,7 @@
       `;
 
       document.getElementById('gymPlanSelect').addEventListener('change', (e) => {
-        document.getElementById('buildType').value = e.target.value;
+        state.buildType = e.target.value;
         saveConfig();
         renderPage();
       });
@@ -1179,15 +1407,15 @@
           <div class="card"><div class="muted">Flights / Day</div><div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div><div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day</div></div>
           <div class="card"><div class="muted">Switzerland Rehab Trips</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${a.swissRehabTrips.length}</div><div class="muted">Est. Rehab Cost: ${fmtMoney(a.totalSwissRehabCost)}</div></div>
           <div class="card"><div class="muted">Est. Missed Run Profit</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(a.totalMissedFlightProfit)}</div><div class="muted">Based on top item & capacity</div></div>
-          <div class="card"><div class="muted">Rehab Cost Per Trip</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.rehabCostEst)}</div><div class="muted">Editable in top bar</div></div>
+          <div class="card"><div class="muted">Est. Rehab Cost / Trip</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.rehabCostEst)}</div><div class="muted">Switzerland rehab baseline</div></div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Recent Foreign Runs & Switzerland Rehab Cost Comparison</h3>
+          <h3 style="margin-top:0;">Recent Foreign Runs & Switzerland Rehab Cost Comparison (TCT)</h3>
           <table>
             <thead>
               <tr>
-                <th>Date</th>
+                <th>Date (TCT)</th>
                 <th>Destination</th>
                 <th>Best Item</th>
                 <th>Est. Run Profit</th>
@@ -1245,13 +1473,13 @@
     } else if (state.page === 'intel') {
       root.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">Local IndexedDB Storage & Sync Controls</h3>
-          <p class="muted">Logs are stored locally in your browser via IndexedDB (<b>${fmtNum(state.logs.length)}</b> records).</p>
-          <button id="btnClearDb" class="secondary">Clear Local IndexedDB Logs</button>
+          <h3 style="margin-top:0;">Local Cache & Sync Controls</h3>
+          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b>.</p>
+          <button id="btnClearDb" class="secondary">Clear Local Cached Logs</button>
         </div>
       `;
       document.getElementById('btnClearDb').addEventListener('click', async () => {
-        if (confirm('Delete all locally cached Torn logs from IndexedDB?')) {
+        if (confirm('Delete all locally cached Torn logs?')) {
           await clearAllLogs();
           state.logs = [];
           renderPage();
@@ -1269,11 +1497,9 @@
     });
   });
 
-  ['apiKey', 'buildType', 'horizon', 'travelCap', 'rehabCostEst', 'bankApr'].forEach((id) => {
-    document.getElementById(id).addEventListener('change', () => {
-      saveConfig();
-      renderPage();
-    });
+  document.getElementById('apiKey').addEventListener('change', () => {
+    saveConfig();
+    renderPage();
   });
 
   document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
