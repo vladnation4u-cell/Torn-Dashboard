@@ -280,8 +280,8 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'torn_companion_cfg_v6';
-  const DB_NAME = 'TornPlannerDB_v7';
+  const CFG_KEY = 'torn_companion_cfg_v7';
+  const DB_NAME = 'TornPlannerDB_v8';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -363,7 +363,14 @@
   const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
   const fmtGain = (n) => {
     const v = Number(n) || 0;
-    return (Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'));
+    if (!Number.isFinite(v) || v === 0) return '0';
+    if (v % 1 !== 0) {
+      const fixed = v.toFixed(2).replace(/\.?0+$/, '');
+      const [intPart, decPart] = fixed.split('.');
+      const intFmt = Number(intPart).toLocaleString('en-US');
+      return decPart ? `${intFmt}.${decPart}` : intFmt;
+    }
+    return Math.round(v).toLocaleString('en-US');
   };
   const fmtCd = (sec) => {
     sec = Math.max(0, Number(sec) || 0);
@@ -557,33 +564,15 @@
     return out;
   }
 
-  function extractNumericField(obj, keys) {
-    if (!obj || typeof obj !== 'object') return 0;
-    for (const k of Object.keys(obj)) {
-      const kl = k.toLowerCase();
-      const val = obj[k];
-      if (keys.some((target) => kl === target || kl.includes(target))) {
-        if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
-        if (typeof val === 'string') {
-          const cleaned = parseFloat(val.replace(/,/g, ''));
-          if (Number.isFinite(cleaned) && cleaned > 0) return cleaned;
-        }
-      }
-      if (val && typeof val === 'object') {
-        const nested = extractNumericField(val, keys);
-        if (nested > 0) return nested;
-      }
-    }
-    return 0;
-  }
-
   function parseGymLogText(title, rawData = {}) {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const extraStrings = collectStringsFromObject(d, []);
     const combinedText = [String(title || ''), ...extraStrings].join(' | ');
 
+    // Primary exact Torn training log pattern:
+    // "You used 1000 energy and 540 happiness training your defense 200 times in Davies Den increasing it by 9,976.67 to 19,521.21"
     const mFull = combinedText.match(
-      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)\s+to\s+([\d,]+(?:\.\d+)?)/i
+      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
     );
     if (mFull) {
       const statCap = mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase();
@@ -597,40 +586,49 @@
       };
     }
 
-    const mGain = combinedText.match(/increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i)
-      || combinedText.match(/\+\s*([\d,]+(?:\.\d+)?)\s+(?:strength|defense|speed|dexterity|stats?)/i)
-      || combinedText.match(/(?:gained|gain)\s*[:=]?\s*\+?([\d,]+(?:\.\d+)?)/i);
+    // Secondary exact "increasing it by <gain>" pattern with stat/energy/happy/times if separated across fields
+    const mIncBy = combinedText.match(/increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i);
+    if (mIncBy) {
+      const mStat = combinedText.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
+        || combinedText.match(/\b(strength|defense|speed|dexterity)\b/i);
+      const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
+      const mEnergy = combinedText.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i);
+      const mHappy = combinedText.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i);
 
-    const mStat = combinedText.match(/training\s+your\s+(strength|defense|speed|dexterity)/i)
-      || combinedText.match(/\b(strength|defense|speed|dexterity)\b/i);
+      return {
+        matched: true,
+        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 10,
+        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : 0,
+        statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
+        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
+        statGain: parseFloat(mIncBy[1].replace(/,/g, ''))
+      };
+    }
 
-    const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
-    const mEnergy = combinedText.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i);
-    const mHappy = combinedText.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i);
+    // Explicit structured gain field in raw.data if present (never loose "stats" totals)
+    const explicitGain = typeof d.gain === 'number'
+      ? d.gain
+      : (typeof d.stat_gain === 'number' ? d.stat_gain : 0);
 
-    const dataGain = extractNumericField(d, ['gain', 'stat_gain', 'strength', 'defense', 'speed', 'dexterity', 'stats']);
-    const dataEnergy = extractNumericField(d, ['energy', 'energy_used']);
-    const dataHappy = extractNumericField(d, ['happy', 'happiness']);
-    const dataTimes = extractNumericField(d, ['times', 'trains', 'count']);
-
-    const statGain = mGain ? parseFloat(mGain[1].replace(/,/g, '')) : dataGain;
     const lowerTitle = String(title || '').toLowerCase();
-    const isGymHint = Boolean(
-      mGain ||
-      dataGain > 0 ||
-      lowerTitle.includes('gym') ||
-      lowerTitle.includes('training') ||
-      lowerTitle.includes('train')
+    const isGymEntry = Boolean(
+      explicitGain > 0 ||
+      lowerTitle.includes('training your') ||
+      (lowerTitle.includes('gym') && lowerTitle.includes('train'))
     );
 
-    if (isGymHint) {
+    if (isGymEntry) {
+      const mStat = combinedText.match(/\b(strength|defense|speed|dexterity)\b/i);
+      const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
+      const mEnergy = combinedText.match(/([\d,]+(?:\.\d+)?)\s*energy/i);
+      const mHappy = combinedText.match(/([\d,]+(?:\.\d+)?)\s*happiness/i);
       return {
-        matched: Boolean(statGain > 0 || mStat),
-        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : (dataEnergy || 10),
-        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : dataHappy,
+        matched: explicitGain > 0,
+        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 10,
+        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : 0,
         statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
-        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : (dataTimes || 1),
-        statGain
+        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
+        statGain: explicitGain > 0 ? explicitGain : 0
       };
     }
 
@@ -653,8 +651,8 @@
       qty: Number(d.quantity || d.qty || 1),
       statGain: gymParsed ? gymParsed.statGain : 0,
       trainsCount: gymParsed ? gymParsed.trainsCount : 0,
-      energyUsed: gymParsed ? gymParsed.energyUsed : Number(d.energy || d.energy_used || 0),
-      happyUsed: gymParsed ? gymParsed.happyUsed : Number(d.happy || 0),
+      energyUsed: gymParsed ? gymParsed.energyUsed : 0,
+      happyUsed: gymParsed ? gymParsed.happyUsed : 0,
       statName: gymParsed ? gymParsed.statName : null,
       isGymTrain: Boolean(gymParsed),
       destination: String(d.destination || d.country || '')
@@ -983,6 +981,7 @@
           gymTrains: 0,
           gymLogEntries: 0,
           gymGain: 0,
+          unlabeledGain: 0,
           gymEnergy: 0,
           happyUsed: 0,
           xanaxEnergy: 0,
@@ -1000,7 +999,7 @@
       const gymParsed = l.isGymTrain ? {
         matched: Boolean(l.statGain > 0 || l.statName),
         trainsCount: l.trainsCount || 1,
-        energyUsed: l.energyUsed || 10,
+        energyUsed: l.energyUsed || 0,
         happyUsed: l.happyUsed || 0,
         statName: l.statName,
         statGain: l.statGain || 0
@@ -1008,16 +1007,17 @@
 
       if (gymParsed) {
         const trains = gymParsed.trainsCount || 1;
-        const eUsed = gymParsed.energyUsed || 10;
+        const eUsed = gymParsed.energyUsed || 0;
         const hUsed = gymParsed.happyUsed || 0;
         const gain = gymParsed.statGain || 0;
         dayMap[dKey].gymTrains += trains;
         dayMap[dKey].gymLogEntries++;
-        dayMap[dKey].gymGain += gain;
         dayMap[dKey].gymEnergy += eUsed;
         dayMap[dKey].happyUsed += hUsed;
         if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) {
           dayMap[dKey].statBreakdown[gymParsed.statName] += gain;
+        } else if (gain > 0) {
+          dayMap[dKey].unlabeledGain += gain;
         }
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++;
@@ -1064,6 +1064,12 @@
         if (t.includes('receive') || t.includes('in')) tradeIn += l.money;
         if (t.includes('send') || t.includes('out')) tradeOut += l.money;
       }
+    }
+
+    for (const d of Object.values(dayMap)) {
+      const sb = d.statBreakdown;
+      const statSum = sb.Strength + sb.Defense + sb.Speed + sb.Dexterity;
+      d.gymGain = statSum + d.unlabeledGain;
     }
 
     const rawStats = {
@@ -1226,8 +1232,10 @@
       if (sb.Defense > 0) statParts.push(`DEF +${fmtGain(sb.Defense)}`);
       if (sb.Speed > 0) statParts.push(`SPD +${fmtGain(sb.Speed)}`);
       if (sb.Dexterity > 0) statParts.push(`DEX +${fmtGain(sb.Dexterity)}`);
+      if (d.unlabeledGain > 0) statParts.push(`+${fmtGain(d.unlabeledGain)}`);
 
-      const ehParts = [`${fmtNum(d.gymEnergy)}E`];
+      const ehParts = [];
+      if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`);
       if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
 
       return {
@@ -1838,7 +1846,7 @@
                     </td>
                     <td>
                       <span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>
-                      <div class="muted">${r.ehLabel}</div>
+                      ${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}
                       ${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}
                     </td>
                     <td>${r.drugsBoostersSummary}</td>
