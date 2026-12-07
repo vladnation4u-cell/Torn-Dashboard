@@ -27,74 +27,89 @@
     .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
     .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
     .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-    .muted { color: var(--muted); font-size: 12px; }
-    .tag-green { color: var(--green); } .tag-amber { color: var(--amber); } .tag-red { color: var(--red); } .tag-blue { color: var(--accent); } .tag-purple { color: var(--purple); }
-    .progress-track { width: 100%; height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 7px 0 5px; border: 1px solid var(--border); }
-    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
-    .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
-    .proj-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .notice-box { background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; }
-    .notice-box.ok { background: rgba(52, 211, 153, 0.09); border-color: rgba(52, 211, 153, 0.35); }
-    .notice-box.locked { background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.35); }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 4px; margin-top: 3px; }
-    .badge-war { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
-    .badge-hj { background: rgba(167, 139, 250, 0.16); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
-    .badge-cj { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
-    .badge-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
     th { color: var(--muted); font-size: 12px; font-weight: 600; }
-    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
-    .bazaar-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
-    .bazaar-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-    .bazaar-tile-item { font-weight: 600; font-size: 13px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .tag-green { color: var(--green); }
+    .tag-amber { color: var(--amber); }
+    .tag-red { color: var(--red); }
+    .tag-blue { color: var(--accent); }
+    .tag-purple { color: var(--purple); }
+    .progress-track { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 6px 0; }
+    .progress-fill { height: 100%; background: var(--accent); }
+    .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0; }
+    .proj-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-top: 4px; margin-right: 4px; }
+    .badge-war { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge-hj { background: rgba(167, 139, 250, 0.18); color: var(--purple); }
+    .badge-cj { background: rgba(52, 211, 153, 0.16); color: var(--green); }
+    .badge-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    .notice-box { background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--amber); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+    .notice-box.locked { border-left-color: var(--red); }
+    .notice-box.ok { border-left-color: var(--green); }
+    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .bazaar-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .bazaar-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
+    .bazaar-tile-item { font-weight: 600; margin-bottom: 4px; }
     .bazaar-tile-meta { display: flex; justify-content: space-between; font-size: 12px; }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <div class="brand">
-      <h1>Torn City Companion</h1>
-      <p>TCT logs, gym progression, travel logistics, trading, bazaar, faction &amp; networth</p>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Torn City Companion</h1>
+        <p>TCT logs • Travel &amp; FIFO profit tracker • Gym, Bazaar, Trading, Faction &amp; Networth</p>
+      </div>
+      <div class="sync-controls">
+        <input id="apiKey" type="password" placeholder="Torn API Key" style="width: 190px;" />
+        <button id="btnQuickSync">Sync Latest</button>
+        <button id="btnFullSync" class="secondary">Full Sync (to Day 1)</button>
+        <button id="btnStopSync" class="danger" style="display: none;">Stop</button>
+      </div>
     </div>
-    <div class="sync-controls">
-      <input id="apiKey" type="password" placeholder="Torn API Key" style="width:210px;" />
-      <button id="btnQuickSync">Sync Latest</button>
-      <button id="btnFullSync" class="secondary">Full Sync (to Day 1)</button>
-      <button id="btnStopSync" class="danger" style="display:none;">Stop</button>
+
+    <div id="syncStatus">Ready. Enter your Torn API key to sync profile, travel, logs, and market history.</div>
+    <div id="liveTopStrip" class="live-strip"></div>
+
+    <div class="nav">
+      <button class="secondary nav-btn active" data-page="overview">Overview</button>
+      <button class="secondary nav-btn" data-page="gym">Gym</button>
+      <button class="secondary nav-btn" data-page="flights">Flights</button>
+      <button class="secondary nav-btn" data-page="trading">Trading</button>
+      <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
+      <button class="secondary nav-btn" data-page="faction">Faction</button>
+      <button class="secondary nav-btn" data-page="networth">Networth</button>
     </div>
+
+    <div id="pageRoot"></div>
   </div>
-
-  <div id="syncStatus">Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b>.</div>
-  <div id="liveTopStrip" class="live-strip"></div>
-
-  <div class="nav">
-    <button class="secondary nav-btn active" data-page="overview">Overview</button>
-    <button class="secondary nav-btn" data-page="gym">Gym</button>
-    <button class="secondary nav-btn" data-page="flights">Flights</button>
-    <button class="secondary nav-btn" data-page="trading">Trading</button>
-    <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
-    <button class="secondary nav-btn" data-page="faction">Faction</button>
-    <button class="secondary nav-btn" data-page="networth">Networth</button>
-  </div>
-
-  <div id="pageRoot"></div>
-</div>
 
 <script>
 (() => {
-  const DB_NAME = 'torn_companion_db_v1', STORE_LOGS = 'logs', CFG_KEY = 'torn_companion_cfg_v1', ITEMS_CACHE_KEY = 'torn_companion_items_v1';
-  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const DB_NAME = 'torn_companion_db_v1';
+  const STORE_LOGS = 'logs';
+  const CFG_KEY = 'torn_companion_cfg_v1';
+  const ITEMS_CACHE_KEY = 'torn_companion_items_v1';
+  const ITEM_MARKET_FEE_RATE = 0.05;
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
-  const SYNC_SETTINGS = { quickSyncBatches: 12, fullSyncMaxBatches: 250, batchDelayMs: 350, rateLimitWaitSec: 32, maxRetries: 3 };
+
+  const SYNC_SETTINGS = {
+    quickSyncBatches: 4,
+    fullSyncMaxBatches: 120,
+    batchDelayMs: 350,
+    rateLimitWaitSec: 12,
+    maxRetries: 4
+  };
 
   const GYM_TIERS = [
-    { name: 'Premier Fitness', reqStats: 0 }, { name: 'Low Cost Gym', reqStats: 200 }, { name: 'Average Joes', reqStats: 500 },
-    { name: 'Woody’s Workout Club', reqStats: 1000 }, { name: 'Beach Workout', reqStats: 2000 }, { name: 'Pour Homme', reqStats: 2800 },
+    { name: 'Premier Fitness', reqStats: 0 }, { name: 'Average Joes', reqStats: 200 }, { name: 'Woody’s Workout Club', reqStats: 500 },
+    { name: 'Beach Bods', reqStats: 1000 }, { name: 'Silver Gym', reqStats: 2000 }, { name: 'Pour Homme', reqStats: 2800 },
     { name: 'Total Fitness', reqStats: 4800 }, { name: 'Frontline Fitness', reqStats: 7200 }, { name: 'Gym 3000', reqStats: 10000 },
     { name: 'Mr. Iso’s Gym', reqStats: 15000 }, { name: 'Genesis Fitness', reqStats: 25000 }, { name: 'Arnold’s', reqStats: 50000 },
     { name: 'George’s', reqStats: 100000 }, { name: 'Balboas Gym', reqStats: 250000 }, { name: 'Frontline Gym', reqStats: 500000 },
@@ -103,8 +118,23 @@
     { name: 'Supreme Fitness', reqStats: 50000000 }, { name: 'Isabel’s', reqStats: 100000000 }
   ];
 
-  const COUNTRY_ID_MAP = { 1:'TORN', 2:'MEXICO', 3:'CAYMAN ISLANDS', 4:'CANADA', 5:'HAWAII', 6:'UNITED KINGDOM', 7:'ARGENTINA', 8:'SWITZERLAND', 9:'CANADA', 10:'JAPAN', 11:'CHINA', 12:'UAE', 13:'SOUTH AFRICA' };
+  // Torn API v1 area/country IDs
+  const COUNTRY_ID_MAP = {
+    1: 'TORN',
+    2: 'MEXICO',
+    3: 'CAYMAN ISLANDS',
+    4: 'CANADA',
+    5: 'HAWAII',
+    6: 'UNITED KINGDOM',
+    7: 'ARGENTINA',
+    8: 'SWITZERLAND',
+    9: 'JAPAN',
+    10: 'CHINA',
+    11: 'UAE',
+    12: 'SOUTH AFRICA'
+  };
   const KNOWN_COUNTRIES = ['torn', 'mexico', 'cayman islands', 'cayman', 'canada', 'hawaii', 'united kingdom', 'argentina', 'switzerland', 'japan', 'china', 'uae', 'south africa'];
+
   const OC_TEMPLATES = [
     { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
     { name: 'Armored Car / Bank Heist', baseScore: 72, minStats: 150000, role: 'Driver / Enforcer', reqItems: ['Smoke Grenade', 'C4 / Explosives'] },
@@ -158,7 +188,8 @@
     if (typeof val === 'string') { const n = parseInt(val.replace(/[$,]/g, '').trim(), 10); return Number.isFinite(n) ? n : fallback; }
     return fallback;
   }
-  function resolveItemName(itemId) {
+  function resolveItemName(itemId, fallbackName = '') {
+    if (fallbackName && String(fallbackName).trim()) return String(fallbackName).trim();
     if (!itemId) return 'Unknown Item';
     const key = String(itemId);
     if (state.itemsCatalog[key]?.name) return state.itemsCatalog[key].name;
@@ -177,6 +208,13 @@
       if (info && String(info.name || '').toLowerCase() === low) return String(id);
     }
     return null;
+  }
+  function getLotKey(itemId, itemName = '') {
+    if (itemId) return `id:${String(itemId)}`;
+    const matched = matchItemIdByName(itemName);
+    if (matched) return `id:${matched}`;
+    const cleanName = String(itemName || '').trim().toLowerCase();
+    return cleanName ? `name:${cleanName}` : null;
   }
 
   function parseGymLogEntry(title, rawData = {}, category = '') {
@@ -217,30 +255,6 @@
     return cleaned.toUpperCase();
   }
 
-  function extractCountryPhraseByPreposition(text, prepRegex) {
-    if (!text) return '';
-    const matches = [...String(text).matchAll(prepRegex)];
-    for (let i = matches.length - 1; i >= 0; i--) {
-      const norm = normalizeCountryName(matches[i][1]);
-      if (norm) return norm;
-    }
-    return '';
-  }
-
-  function extractFromCountryPhrase(text) {
-    return extractCountryPhraseByPreposition(
-      text,
-      /\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,35}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+to\s+|[.!?;,\r\n])/gi
-    );
-  }
-
-  function extractToCountryPhrase(text) {
-    return extractCountryPhraseByPreposition(
-      text,
-      /\b(?:to|in)\s+([A-Za-z][A-Za-z\s'-]{1,35}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+from\s+|[.!?;,\r\n])/gi
-    );
-  }
-
   function collectStringsDeep(val, out = [], depth = 0) {
     if (depth > 4 || val === null || val === undefined) return out;
     if (typeof val === 'string') { out.push(val); return out; }
@@ -249,18 +263,77 @@
     return out;
   }
 
+  function parseTravelRoutePhrases(text) {
+    const str = String(text || '').trim();
+    if (!str) return { origin: '', destination: '', kind: '' };
+
+    const fromToMatch = str.match(/\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,32}?)\s+to\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|[.!?;,\r\n])/i);
+    if (fromToMatch) {
+      return {
+        origin: normalizeCountryName(fromToMatch[1]),
+        destination: normalizeCountryName(fromToMatch[2]),
+        kind: 'boarded'
+      };
+    }
+
+    const arrivedMatch = str.match(/\b(?:arrived|landed)\s+in\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+from\s+|[.!?;,\r\n])/i);
+    if (arrivedMatch) {
+      return {
+        origin: '',
+        destination: normalizeCountryName(arrivedMatch[1]),
+        kind: 'arrived'
+      };
+    }
+
+    const flyingToMatch = str.match(/\b(?:flying|traveling|travelling|departing)\s+to\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+from\s+|[.!?;,\r\n])/i);
+    if (flyingToMatch) {
+      return {
+        origin: '',
+        destination: normalizeCountryName(flyingToMatch[1]),
+        kind: 'flying_to'
+      };
+    }
+
+    const boughtFromMatch = str.match(/\b(?:bought|abroad\s+buy).*?\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+to\s+|[.!?;,\r\n])/i);
+    if (boughtFromMatch) {
+      return {
+        origin: '',
+        destination: normalizeCountryName(boughtFromMatch[1]),
+        kind: 'abroad_buy'
+      };
+    }
+
+    const departFromMatch = str.match(/\b(?:depart(?:ed|ing)?|left)\s+from\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+to\s+|[.!?;,\r\n])/i);
+    if (departFromMatch) {
+      return {
+        origin: '',
+        destination: normalizeCountryName(departFromMatch[1]),
+        kind: 'depart_from'
+      };
+    }
+
+    const trailingFromMatch = str.match(/\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,32}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|[.!?;,\r\n])/i);
+    if (trailingFromMatch) {
+      return {
+        origin: '',
+        destination: normalizeCountryName(trailingFromMatch[1]),
+        kind: 'from_place'
+      };
+    }
+
+    return { origin: '', destination: '', kind: '' };
+  }
+
   function extractDestinationFromTextOrData(title, d, preferOrigin = false, extraObj = null) {
     const obj = (d && typeof d === 'object') ? d : {};
     const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
     const titleStr = String(title || '');
     const allTexts = [titleStr, ...collectStringsDeep(ext, []), ...collectStringsDeep(obj, [])];
 
-    if (preferOrigin) {
-      const originPhrase = extractFromCountryPhrase(titleStr) || allTexts.map((s) => extractFromCountryPhrase(s)).find(Boolean) || '';
-      if (originPhrase) return originPhrase;
-    } else {
-      const destPhrase = extractToCountryPhrase(titleStr) || extractFromCountryPhrase(titleStr) || allTexts.map((s) => extractToCountryPhrase(s) || extractFromCountryPhrase(s)).find(Boolean) || '';
-      if (destPhrase) return destPhrase;
+    for (const s of allTexts) {
+      const parsed = parseTravelRoutePhrases(s);
+      if (preferOrigin && parsed.origin) return parsed.origin;
+      if (!preferOrigin && parsed.destination) return parsed.destination;
     }
 
     const keys = preferOrigin
@@ -296,58 +369,72 @@
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
     const titleStr = String(title || '');
-    const titleLower = titleStr.toLowerCase();
-    const toPhrase = extractToCountryPhrase(titleStr);
-    const fromPhrase = extractFromCountryPhrase(titleStr);
-
-    if (titleLower.includes('arrived in ') || titleLower.includes('flying to ') || titleLower.includes('traveling to ') || titleLower.includes('travelling to ')) {
-      if (toPhrase) return toPhrase;
-    }
-    if (titleLower.includes('abroad buy') || titleLower.includes('bought ') || titleLower.includes('left ')) {
-      if (fromPhrase) return fromPhrase;
-      if (toPhrase) return toPhrase;
-    }
+    const parsed = parseTravelRoutePhrases(titleStr);
+    if (parsed.destination) return parsed.destination;
 
     const extracted = extractDestinationFromTextOrData(titleStr, d, false, ext);
     if (extracted) return extracted;
-    if (fallbackDest && fallbackDest !== 'CAYMAN ISLANDS') return fallbackDest;
     return fallbackDest || '';
+  }
+
+  function parseTitleItemAndPricing(title) {
+    const str = String(title || '');
+    const itemMatch = str.match(/(\d[\d,]*)x\s+([A-Za-z0-9\s'\-&().]+?)(?=\s+(?:at\s+\$|each\b|for\s+(?:a\s+total\s+of\s+)?\$|from\b|to\b|on\b|in\b)|$)/i);
+    const qty = itemMatch ? Math.max(1, parseCleanInt(itemMatch[1], 0)) : 0;
+    const itemName = itemMatch ? itemMatch[2].trim() : '';
+
+    const eachMatch = str.match(/\bat\s+\$([\d,]+(?:\.\d+)?)\s+each\b/i);
+    const unitPrice = eachMatch ? parseCleanNumber(eachMatch[1], 0) : 0;
+
+    const totalMatch = str.match(/\b(?:for\s+a\s+total\s+of|for)\s+\$([\d,]+(?:\.\d+)?)/i);
+    const totalPrice = totalMatch ? parseCleanNumber(totalMatch[1], 0) : (unitPrice > 0 && qty > 0 ? unitPrice * qty : 0);
+
+    return { qty, itemName, unitPrice, totalPrice };
   }
 
   function extractTradeEvent(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const t = String(title || '').toLowerCase(), cat = String(category || '').toLowerCase();
-    const isAbroadBuy = t.includes('abroad buy') || t.includes('you bought ') || (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined || d.area !== undefined));
-    const isTravelStatus = cat === 'travel' && !isAbroadBuy;
+    const isAbroadBuy = t.includes('abroad buy') || (t.includes('you bought ') && /\bfrom\s+[a-z]/i.test(t) && !t.includes('bazaar') && !t.includes('market')) || (cat === 'travel' && (t.includes('buy') || t.includes('bought') || d.item !== undefined || d.cost_total !== undefined));
+    const isTravelStatus = !isAbroadBuy && (cat === 'travel' || t.includes('personal flight') || t.includes('private jet') || t.includes('airstrip') || t.includes('business class') || t.includes('standard flight') || t.startsWith('you boarded ') || t.startsWith('you arrived in ') || t.startsWith('you landed in '));
     const isBazaarList = (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && (t.includes('add') || t.includes('list') || t.includes('put') || t.includes('price') || t.includes('edit') || t.includes('modify') || t.includes('remove') || t.includes('take'));
-    const isBazaarSell = !isBazaarList && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && (t.includes('sell') || t.includes('sold') || t.includes('bought') || Boolean(d.buyer));
-    const isBazaarBuy = !isBazaarList && !isBazaarSell && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && t.includes('buy');
-    const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('sell') || t.includes('sold'));
-    const isMarketBuy = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('buy') || t.includes('bought'));
+    const isBazaarSell = !isBazaarList && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ') || t.includes('your bazaar')) && (t.includes('sell') || t.includes('sold') || t.includes('bought') || Boolean(d.buyer));
+    const isBazaarBuy = !isBazaarList && !isBazaarSell && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && (t.includes('buy') || t.includes('bought'));
+    const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('sell') || t.includes('sold') || t.includes('bought your'));
+    const isMarketBuy = !isMarketSell && (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('buy') || t.includes('bought'));
     const isItemSend = cat === 'item sending' || t === 'item send' || t.includes('item send') || (t.includes('send') && !t.includes('money'));
     const isTrade = cat === 'trade' || cat === 'trades' || t.includes('trade');
+
+    const titleParsed = parseTitleItemAndPricing(title);
 
     const lineItems = [];
     if (Array.isArray(d.items) && d.items.length) {
       for (const it of d.items) {
         const id = it?.id ?? it?.item ?? it?.item_id ?? null;
+        const name = it?.name || '';
         const qty = Math.max(1, parseCleanInt(it?.qty ?? it?.quantity ?? d.quantity ?? 1, 1));
         const unitCost = parseCleanNumber(it?.cost_each ?? it?.price ?? d.cost_each ?? 0, 0);
         const lineTotal = parseCleanNumber(it?.cost_total ?? it?.money ?? (unitCost > 0 ? unitCost * qty : 0), 0);
-        lineItems.push({ id: id ? String(id) : null, qty, unitCost, total: lineTotal });
+        lineItems.push({ id: id ? String(id) : null, name, qty, unitCost, total: lineTotal });
       }
     }
 
     let primaryItemId = d.item ?? d.item_id ?? d.item_id_fk ?? (lineItems[0]?.id || null);
+    const primaryItemName = lineItems[0]?.name || titleParsed.itemName || '';
     if (!primaryItemId && t.includes('xanax')) primaryItemId = '206';
-    if (!primaryItemId) {
-      const mItem = String(title || '').match(/\d+x\s+([A-Za-z0-9\s'\-&]+?)(?:\s+(?:at|on|from|to|for)\b|$)/i);
-      if (mItem && mItem[1]) primaryItemId = matchItemIdByName(mItem[1]);
-    }
+    if (!primaryItemId && primaryItemName) primaryItemId = matchItemIdByName(primaryItemName);
 
-    const qty = lineItems.length ? lineItems.reduce((s, li) => s + li.qty, 0) : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1));
-    const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
-    const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
+    const qty = lineItems.length
+      ? lineItems.reduce((s, li) => s + li.qty, 0)
+      : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? (titleParsed.qty || 1), 1));
+    const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? titleParsed.unitPrice ?? 0, 0);
+    const totalMoney = parseCleanNumber(
+      d.cost_total ?? d.money ?? d.total ?? d.cost ?? (titleParsed.totalPrice || (unitCost > 0 ? unitCost * qty : 0)),
+      0
+    );
+
+    const routeParsed = parseTravelRoutePhrases(title);
+    const origin = routeParsed.origin || extractDestinationFromTextOrData(title, d, true, null);
     const destination = resolveLogDestination(title, d, null, '');
 
     let eventType = null;
@@ -362,7 +449,17 @@
     else if (isTravelStatus) eventType = 'travel';
     if (!eventType) return null;
 
-    return { eventType, itemId: primaryItemId ? String(primaryItemId) : null, lineItems, qty, unitCost, totalMoney, destination };
+    return {
+      eventType,
+      itemId: primaryItemId ? String(primaryItemId) : null,
+      itemName: primaryItemName,
+      lineItems,
+      qty,
+      unitCost,
+      totalMoney,
+      origin,
+      destination
+    };
   }
 
   let state = {
@@ -412,6 +509,7 @@
       cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
       money: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
       item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
+      itemName: tradeParsed?.itemName || '',
       lineItems: tradeParsed?.lineItems || [],
       qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
       eventType: tradeParsed?.eventType || null,
@@ -422,6 +520,7 @@
       statName: gymParsed ? gymParsed.statName : null,
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
+      origin: tradeParsed?.origin || '',
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
       rawData: d
     };
@@ -448,10 +547,12 @@
             newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
             eventType: tradeParsed?.eventType || r.eventType || null,
             item: tradeParsed?.itemId || r.item || null,
+            itemName: tradeParsed?.itemName || r.itemName || '',
             lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
+            origin: tradeParsed?.origin || r.origin || '',
             destination: resolvedDest
           };
         }));
@@ -651,11 +752,13 @@
     }
     const currentCapacity = maxAbroadQty > 0 ? maxAbroadQty : Math.max(10, (hasAirstrip ? 15 : 10) + (maxAbroadQty >= 18 ? 3 : 0) + factionTravelBonus);
     const targetCapacity = 28;
+    const statusDesc = String(userData?.status?.description || '');
+    const statusParsed = parseTravelRoutePhrases(statusDesc);
     const activeDestination = normalizeCountryName(
       travelData?.destination ||
       userData?.travel?.destination ||
-      extractToCountryPhrase(userData?.status?.description || '') ||
-      extractDestinationFromTextOrData(userData?.status?.description || '', travelData || {}, false)
+      statusParsed.destination ||
+      extractDestinationFromTextOrData(statusDesc, travelData || {}, false)
     ) || 'TORN';
     let agencyStatus = 'unlocked', agencyHeadline = `Current flight inventory: ${currentCapacity} items`, agencyDetail = `Level ${level} • Target: ${targetCapacity} items.`;
     if (level < 15) { agencyStatus = 'locked'; agencyHeadline = 'Travel agency is not unlocked yet'; agencyDetail = `You are Level ${level}. Travel Agency unlocks at Level 15.`; }
@@ -753,30 +856,59 @@
 
     const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], bazaarTiles = [], itemInventoryQueue = {};
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0, bazaarSoldProfitTotal = 0;
-    let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0, tradeIn = 0, tradeOut = 0, realizedProfitTotal = 0, totalXanax = 0, totalEcstasy = 0;
+    let marketBuy = 0, marketSell = 0, marketFeeTotal = 0, marketProfitTotal = 0;
+    let abroadBuyTotal = 0, tradeIn = 0, tradeOut = 0, tradeProfitTotal = 0, realizedProfitTotal = 0, totalXanax = 0, totalEcstasy = 0;
+    let currentTripCountry = '';
 
-    const pushBuyLot = (itemId, qty, totalCost, source, abroadEntryRef = null) => {
-      if (!itemId || qty <= 0) return;
-      const key = String(itemId);
-      if (!itemInventoryQueue[key]) itemInventoryQueue[key] = [];
-      itemInventoryQueue[key].push({ qty, remainingQty: qty, soldQty: 0, sentQty: 0, consumedQty: 0, unitCost: totalCost > 0 ? totalCost / qty : 0, source, abroadEntryRef });
+    const pushBuyLot = (itemId, itemName, qty, totalCost, source, abroadEntryRef = null) => {
+      const lotKey = getLotKey(itemId, itemName);
+      if (!lotKey || qty <= 0) return;
+      if (!itemInventoryQueue[lotKey]) itemInventoryQueue[lotKey] = [];
+      itemInventoryQueue[lotKey].push({
+        qty,
+        remainingQty: qty,
+        soldQty: 0,
+        sentQty: 0,
+        consumedQty: 0,
+        realizedProfit: 0,
+        unitCost: totalCost > 0 ? totalCost / qty : 0,
+        source,
+        abroadEntryRef
+      });
     };
-    const consumeItemLot = (itemId, takeQty, disposition = 'sold', saleRevenue = 0) => {
-      if (!takeQty || takeQty <= 0) return { costBasis: 0, profit: 0 };
-      const key = itemId ? String(itemId) : null;
-      let remaining = takeQty, matchedCost = 0;
-      if (key && itemInventoryQueue[key]) {
-        for (const lot of itemInventoryQueue[key]) {
+
+    const consumeItemLot = (itemId, itemName, takeQty, disposition = 'sold', netSaleRevenue = 0) => {
+      if (!takeQty || takeQty <= 0) return { costBasis: 0, profit: 0, matchedQty: 0 };
+      const lotKey = getLotKey(itemId, itemName);
+      let remaining = takeQty, matchedCost = 0, matchedQty = 0;
+      const totalUnitRev = takeQty > 0 ? netSaleRevenue / takeQty : 0;
+
+      if (lotKey && itemInventoryQueue[lotKey]) {
+        for (const lot of itemInventoryQueue[lotKey]) {
           if (remaining <= 0) break;
           if (lot.remainingQty <= 0) continue;
           const take = Math.min(remaining, lot.remainingQty);
-          matchedCost += take * lot.unitCost; lot.remainingQty -= take;
-          if (disposition === 'sold') lot.soldQty += take; else if (disposition === 'sent') lot.sentQty += take; else lot.consumedQty += take;
+          const sliceCost = take * lot.unitCost;
+          matchedCost += sliceCost;
+          matchedQty += take;
+          lot.remainingQty -= take;
+          if (disposition === 'sold') {
+            lot.soldQty += take;
+            lot.realizedProfit += (take * totalUnitRev) - sliceCost;
+          } else if (disposition === 'sent') {
+            lot.sentQty += take;
+          } else {
+            lot.consumedQty += take;
+          }
           remaining -= take;
         }
       }
-      if (disposition === 'sold') { const profit = saleRevenue - matchedCost; realizedProfitTotal += profit; return { costBasis: matchedCost, profit }; }
-      return { costBasis: matchedCost, profit: 0 };
+      if (disposition === 'sold') {
+        const profit = netSaleRevenue - matchedCost;
+        realizedProfitTotal += profit;
+        return { costBasis: matchedCost, profit, matchedQty };
+      }
+      return { costBasis: matchedCost, profit: 0, matchedQty };
     };
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
@@ -787,10 +919,27 @@
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
       if (tradeParsed?.eventType === 'travel') {
-        const arrDest = extractDestinationFromTextOrData(l.title, dObj, false, l), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true, l);
-        const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest) ? `${depOrigin} → ${arrDest}` : (arrDest || depOrigin || l.title);
+        const routePhrases = parseTravelRoutePhrases(l.title);
+        const arrDest = routePhrases.destination || extractDestinationFromTextOrData(l.title, dObj, false, l);
+        const depOrigin = routePhrases.origin || extractDestinationFromTextOrData(l.title, dObj, true, l);
+
+        if (arrDest) {
+          currentTripCountry = arrDest;
+        }
+
+        const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest)
+          ? `${depOrigin} → ${arrDest}`
+          : (arrDest || depOrigin || l.title);
         const durLabel = fmtDurationSec(dObj.duration), methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
-        flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` • ${methodLabel}` : ''})` : routeLabel });
+        flightTimeLogEntries.push({
+          ts: l.timestamp,
+          dKey,
+          day: dLabel,
+          time: tLabel,
+          eventLabel: l.title || 'Travel',
+          destination: arrDest || depOrigin || 'TORN',
+          routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` • ${methodLabel}` : ''})` : routeLabel
+        });
       }
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
@@ -805,7 +954,8 @@
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++; odEvents.push({ day: dLabel, time: tLabel, dKey, title: l.title });
       } else if (isItemUseLog && usedItemId) {
-        const uKey = String(usedItemId); consumeItemLot(uKey, usedAmount, 'consumed', 0);
+        const uKey = String(usedItemId);
+        consumeItemLot(uKey, resolveItemName(uKey), usedAmount, 'consumed', 0);
         const usedName = resolveItemName(uKey).toLowerCase();
         if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
@@ -818,57 +968,193 @@
 
       if (tradeParsed) {
         const et = tradeParsed.eventType, qty = tradeParsed.qty;
-        const itemLabel = tradeParsed.lineItems.length > 1 ? tradeParsed.lineItems.map((li) => `${li.qty}x ${resolveItemName(li.id)}`).join(', ') : resolveItemName(tradeParsed.itemId);
+        const resolvedSingleName = resolveItemName(tradeParsed.itemId, tradeParsed.itemName);
+        const itemLabel = tradeParsed.lineItems.length > 1
+          ? tradeParsed.lineItems.map((li) => `${li.qty}x ${resolveItemName(li.id, li.name)}`).join(', ')
+          : resolvedSingleName;
+
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
-          const destLabel = resolveLogDestination(l.title, dObj, l, '') || 'Abroad';
+          const unitPrice = tradeParsed.unitCost > 0 ? tradeParsed.unitCost : (qty > 0 && cost > 0 ? cost / qty : 0);
+          const parsedDest = resolveLogDestination(l.title, dObj, l, '');
+          const destLabel = (parsedDest && parsedDest !== 'TORN')
+            ? parsedDest
+            : ((currentTripCountry && currentTripCountry !== 'TORN') ? currentTripCountry : 'Abroad');
+          if (destLabel !== 'Abroad') currentTripCountry = destLabel;
+
           abroadBuyTotal += cost;
-          const buyEntry = { ts: l.timestamp, dKey, day: dLabel, time: tLabel, dest: destLabel, itemId: tradeParsed.itemId, itemName: itemLabel, qty, spent: cost, lotRef: null };
+          const buyEntry = {
+            ts: l.timestamp,
+            dKey,
+            day: dLabel,
+            time: tLabel,
+            dest: destLabel,
+            itemId: tradeParsed.itemId,
+            itemName: resolvedSingleName,
+            qty,
+            unitCost: unitPrice,
+            spent: cost,
+            lotRef: null
+          };
           abroadBuyEntries.push(buyEntry);
-          pushBuyLot(tradeParsed.itemId, qty, cost, destLabel, buyEntry);
-          if (tradeParsed.itemId && itemInventoryQueue[tradeParsed.itemId]) { const q = itemInventoryQueue[tradeParsed.itemId]; buyEntry.lotRef = q[q.length - 1]; }
-          flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: 'Item abroad buy', routeOrDetail: `${destLabel} • ${qty}x ${itemLabel}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}` });
+          pushBuyLot(tradeParsed.itemId, resolvedSingleName, qty, cost, destLabel, buyEntry);
+          const lotKey = getLotKey(tradeParsed.itemId, resolvedSingleName);
+          if (lotKey && itemInventoryQueue[lotKey]) {
+            const q = itemInventoryQueue[lotKey];
+            buyEntry.lotRef = q[q.length - 1];
+          }
+          flightTimeLogEntries.push({
+            ts: l.timestamp,
+            dKey,
+            day: dLabel,
+            time: tLabel,
+            eventLabel: 'Item abroad buy',
+            destination: destLabel,
+            routeOrDetail: `${destLabel} • ${qty}x ${resolvedSingleName}${unitPrice > 0 ? ` @ ${fmtMoney(unitPrice)}` : ''}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}`
+          });
         } else if (et === 'bazaar_list') {
           bazaarListCount++; bazaarListQty += qty;
           bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Listed', item: `${qty}x ${itemLabel}`, amount: tradeParsed.totalMoney, profit: null });
         } else if (et === 'bazaar_buy') {
-          bazaarBuy += tradeParsed.totalMoney; pushBuyLot(tradeParsed.itemId, qty, tradeParsed.totalMoney, 'Bazaar Buy');
+          bazaarBuy += tradeParsed.totalMoney;
+          pushBuyLot(tradeParsed.itemId, resolvedSingleName, qty, tradeParsed.totalMoney, 'Bazaar Buy');
           bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, profit: null });
         } else if (et === 'bazaar_sell') {
-          const rev = tradeParsed.totalMoney; bazaarSell += rev;
+          const rev = tradeParsed.totalMoney;
+          bazaarSell += rev;
           let lotSummary = { costBasis: 0, profit: 0 };
-          if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) { const p = consumeItemLot(li.id, li.qty, 'sold', li.total || (rev / tradeParsed.lineItems.length)); lotSummary.costBasis += p.costBasis; lotSummary.profit += p.profit; }
-          else lotSummary = consumeItemLot(tradeParsed.itemId, qty, 'sold', rev);
+          if (tradeParsed.lineItems.length > 0) {
+            for (const li of tradeParsed.lineItems) {
+              const p = consumeItemLot(li.id, li.name, li.qty, 'sold', li.total || (rev / tradeParsed.lineItems.length));
+              lotSummary.costBasis += p.costBasis;
+              lotSummary.profit += p.profit;
+            }
+          } else {
+            lotSummary = consumeItemLot(tradeParsed.itemId, resolvedSingleName, qty, 'sold', rev);
+          }
           bazaarSoldProfitTotal += lotSummary.profit;
           bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Sold', item: `${qty}x ${itemLabel}`, amount: rev, profit: lotSummary.profit });
         } else if (et === 'market_buy') {
-          marketBuy += tradeParsed.totalMoney; pushBuyLot(tradeParsed.itemId, qty, tradeParsed.totalMoney, 'Market Buy');
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Market', action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, profit: null });
+          marketBuy += tradeParsed.totalMoney;
+          pushBuyLot(tradeParsed.itemId, resolvedSingleName, qty, tradeParsed.totalMoney, 'Market Buy');
+          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Market', action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, fee: 0, profit: null });
         } else if (et === 'market_sell') {
-          const rev = tradeParsed.totalMoney; marketSell += rev; const lotSummary = consumeItemLot(tradeParsed.itemId, qty, 'sold', rev);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Market', action: 'Sold', item: `${qty}x ${itemLabel}`, amount: rev, profit: lotSummary.profit });
+          const grossRev = tradeParsed.totalMoney;
+          const feeAmt = Math.round(grossRev * ITEM_MARKET_FEE_RATE);
+          const netRev = Math.max(0, grossRev - feeAmt);
+          marketSell += netRev;
+          marketFeeTotal += feeAmt;
+          let lotSummary = { costBasis: 0, profit: 0 };
+          if (tradeParsed.lineItems.length > 0) {
+            for (const li of tradeParsed.lineItems) {
+              const liGross = li.total || (grossRev / tradeParsed.lineItems.length);
+              const liNet = Math.max(0, liGross - Math.round(liGross * ITEM_MARKET_FEE_RATE));
+              const p = consumeItemLot(li.id, li.name, li.qty, 'sold', liNet);
+              lotSummary.costBasis += p.costBasis;
+              lotSummary.profit += p.profit;
+            }
+          } else {
+            lotSummary = consumeItemLot(tradeParsed.itemId, resolvedSingleName, qty, 'sold', netRev);
+          }
+          marketProfitTotal += lotSummary.profit;
+          tradeRows.push({
+            ts: l.timestamp,
+            dKey,
+            day: dLabel,
+            time: tLabel,
+            channel: 'Item Market (5% fee)',
+            action: 'Sold',
+            item: `${qty}x ${itemLabel}`,
+            amount: netRev,
+            fee: feeAmt,
+            profit: lotSummary.profit
+          });
         } else if (et === 'item_send') {
-          if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}`, amount: 0, profit: null });
+          if (tradeParsed.lineItems.length > 0) {
+            for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.name, li.qty, 'sent', 0);
+          } else {
+            consumeItemLot(tradeParsed.itemId, resolvedSingleName, qty, 'sent', 0);
+          }
+          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}`, amount: 0, fee: 0, profit: null });
         } else if (et === 'trade') {
-          const isIncoming = t.includes('receive') || t.includes('in') || tradeParsed.totalMoney > 0;
-          if (!isIncoming) { if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0); }
+          const isIncoming = t.includes('receive') || t.includes('in') || (tradeParsed.totalMoney > 0 && !t.includes('you gave') && !t.includes('you added'));
+          let lotProfit = null;
+          if (!isIncoming) {
+            const cashReceived = Math.max(0, tradeParsed.totalMoney);
+            let lotSummary = { costBasis: 0, profit: 0, matchedQty: 0 };
+            if (tradeParsed.lineItems.length > 0) {
+              for (const li of tradeParsed.lineItems) {
+                const p = consumeItemLot(li.id, li.name, li.qty, cashReceived > 0 ? 'sold' : 'sent', cashReceived / tradeParsed.lineItems.length);
+                lotSummary.costBasis += p.costBasis;
+                lotSummary.profit += p.profit;
+                lotSummary.matchedQty += p.matchedQty;
+              }
+            } else {
+              lotSummary = consumeItemLot(tradeParsed.itemId, resolvedSingleName, qty, cashReceived > 0 ? 'sold' : 'sent', cashReceived);
+            }
+            if (cashReceived > 0 && lotSummary.matchedQty > 0) {
+              lotProfit = lotSummary.profit;
+              tradeProfitTotal += lotProfit;
+            }
+          } else if (tradeParsed.totalMoney > 0 && (tradeParsed.itemId || tradeParsed.itemName)) {
+            pushBuyLot(tradeParsed.itemId, resolvedSingleName, qty, tradeParsed.totalMoney, 'Player Trade');
+          }
           if (isIncoming) tradeIn += Math.abs(tradeParsed.totalMoney); else tradeOut += Math.abs(tradeParsed.totalMoney);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: `${qty}x ${itemLabel}`, amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : -Math.abs(tradeParsed.totalMoney), profit: null });
+          tradeRows.push({
+            ts: l.timestamp,
+            dKey,
+            day: dLabel,
+            time: tLabel,
+            channel: 'Player Trade',
+            action: isIncoming ? 'Received' : 'Sold / Traded',
+            item: `${qty}x ${itemLabel}`,
+            amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : (tradeParsed.totalMoney > 0 ? tradeParsed.totalMoney : -Math.abs(tradeParsed.totalMoney)),
+            fee: 0,
+            profit: lotProfit
+          });
         }
       }
     }
 
-    const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
+    const flightRows = abroadBuyEntries.slice().reverse().slice(0, 50).map((b) => {
       const qty = Math.max(1, Number(b.qty || 1)), lot = b.lotRef;
-      let statusLabel = `${qty} in inventory`, statusKind = 'inventory';
+      let statusLabel = `${qty} in inventory`, statusKind = 'inventory', lotProfit = null;
       if (lot) {
         const used = lot.consumedQty || 0, sent = lot.sentQty || 0, sold = lot.soldQty || 0, outCount = sent + sold, left = Math.max(0, lot.remainingQty);
-        if (left > 0) { const parts = []; if (used > 0) parts.push(`used ${used}`); if (outCount > 0) parts.push(`sold ${outCount}`); parts.push(`${left} in inventory`); statusLabel = parts.join(', '); statusKind = (used > 0 || outCount > 0) ? 'partial' : 'inventory'; }
-        else if (sold > 0 && used === 0 && sent === 0) { statusLabel = 'Sold'; statusKind = 'sold'; }
-        else { const parts = []; if (used > 0) parts.push(`used ${used}`); if (outCount > 0) parts.push(`sold ${outCount}`); parts.push('0 in inventory'); statusLabel = parts.join(', '); statusKind = 'depleted'; }
+        if (sold > 0) lotProfit = lot.realizedProfit;
+        if (left > 0) {
+          const parts = [];
+          if (used > 0) parts.push(`used ${used}`);
+          if (sold > 0) parts.push(`sold ${sold}`);
+          if (sent > 0) parts.push(`sent ${sent}`);
+          parts.push(`${left} in inventory`);
+          statusLabel = parts.join(', ');
+          statusKind = (used > 0 || outCount > 0) ? 'partial' : 'inventory';
+        } else if (sold > 0 && used === 0 && sent === 0) {
+          statusLabel = `Sold (${fmtSignedMoney(lot.realizedProfit)})`;
+          statusKind = 'sold';
+        } else {
+          const parts = [];
+          if (used > 0) parts.push(`used ${used}`);
+          if (sold > 0) parts.push(`sold ${sold}`);
+          if (sent > 0) parts.push(`sent ${sent}`);
+          parts.push('0 in inventory');
+          statusLabel = parts.join(', ');
+          statusKind = 'depleted';
+        }
       }
-      return { dKey: b.dKey, day: b.day, time: b.time, dest: b.dest, item: `${qty}x ${b.itemName}`, spent: b.spent, statusLabel, statusKind };
+      return {
+        dKey: b.dKey,
+        day: b.day,
+        time: b.time,
+        dest: b.dest,
+        item: `${qty}x ${b.itemName}`,
+        unitCost: b.unitCost,
+        spent: b.spent,
+        lotProfit,
+        statusLabel,
+        statusKind
+      };
     });
 
     const gymProg = getGymProgression(curStats), chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
@@ -987,7 +1273,7 @@
       liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow, habitDailyStats, optDailyStats,
       flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), avgFlightsDay, optFlightsDay, abroadBuyTotal,
       bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarTiles: bazaarTiles.slice().reverse(),
-      marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
+      marketBuy, marketSell, marketFeeTotal, marketProfitTotal, tradeIn, tradeOut, tradeProfitTotal, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
@@ -1114,7 +1400,7 @@
         </div>
         <div class="split">
           <div class="card"><h3 style="margin-top:0;">Account &amp; Habit Snapshot</h3><div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})</div><div>• Property &amp; Max Happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
-          <div class="card"><h3 style="margin-top:0;">Suggested Habit &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
+          <div class="card"><h3 style="margin-top:0;">Suggested Habit &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market/Trade Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
         </div>`;
       document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
       document.querySelectorAll('.cycle-btn').forEach((b) => b.addEventListener('click', () => { state.trajectoryHorizon = b.dataset.days; saveConfig(); renderPage(); }));
@@ -1196,26 +1482,32 @@
         <div class="kpi-grid">
           <div class="card"><div class="muted">Current Flight Inventory</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${ts.currentCapacity} items</div><div class="muted">Target setup: ${ts.targetCapacity} items • Now: ${ts.activeDestination}</div></div>
           <div class="card"><div class="muted">Flights / Day</div><div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div><div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day</div></div>
-          <div class="card"><div class="muted">Realized Matched Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Paired buy-to-sale profit</div></div>
+          <div class="card"><div class="muted">Realized Matched Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Bazaar, Trade &amp; Market (-5% fee)</div></div>
           <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">Across ${fmtNum(a.flightRows.length)} recent buys</div></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Recent Foreign Buys (TCT)</h3>
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Destination</th><th>Items Bought</th><th>Buy Cost</th><th>Status</th></tr></thead><tbody>
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Destination</th><th>Items Bought</th><th>Buy Cost</th><th>Status &amp; P/L</th></tr></thead><tbody>
           ${a.flightRows.map((f) => {
-            const statusCls = f.statusKind === 'sold' ? 'tag-green' : (f.statusKind === 'partial' ? 'tag-amber' : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
-            return `<tr><td><b>${f.day}</b> <span class="muted">${f.time}</span></td><td>${f.dest}</td><td>${f.item}</td><td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td><td class="${statusCls}"><b>${f.statusLabel}</b></td></tr>`;
+            const statusCls = f.statusKind === 'sold'
+              ? ((f.lotProfit ?? 0) >= 0 ? 'tag-green' : 'tag-red')
+              : (f.statusKind === 'partial' ? 'tag-amber' : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
+            const unitSub = f.unitCost > 0 ? `<div class="muted">${fmtMoney(f.unitCost)} each</div>` : '';
+            const partialProfitSub = (f.statusKind === 'partial' && f.lotProfit !== null)
+              ? `<div class="muted">Sold P/L: ${fmtSignedMoney(f.lotProfit)}</div>`
+              : '';
+            return `<tr><td><b>${f.day}</b> <span class="muted">${f.time}</span></td><td><b>${f.dest}</b></td><td>${f.item}${unitSub}</td><td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td><td class="${statusCls}"><b>${f.statusLabel}</b>${partialProfitSub}</td></tr>`;
           }).join('') || `<tr><td colspan="5" class="muted">No foreign buy logs found yet.</td></tr>`}
           </tbody></table>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Flight Time Log (TCT)</h3>
           ${renderRangeToolbar('flight', state.flightRange, state.flightStartStr, state.flightEndStr)}
-          <table><thead><tr><th>Time (TCT)</th><th>Date (TCT)</th><th>Event</th><th>Destination / Details</th></tr></thead><tbody>
+          <table><thead><tr><th>Time (TCT)</th><th>Date (TCT)</th><th>Destination</th><th>Event</th><th>Details</th></tr></thead><tbody>
           ${filteredFlightTimeLogs.slice(0, 80).map((ft) => {
-            const evCls = ft.eventLabel.toLowerCase().includes('arrive') ? 'tag-green' : (ft.eventLabel.toLowerCase().includes('depart') ? 'tag-amber' : 'tag-blue');
-            return `<tr><td><b>${ft.time}</b></td><td><b>${ft.day}</b></td><td class="${evCls}">${ft.eventLabel}</td><td>${ft.routeOrDetail}</td></tr>`;
-          }).join('') || `<tr><td colspan="4" class="muted">No flight time logs match this filter.</td></tr>`}
+            const evCls = ft.eventLabel.toLowerCase().includes('arrive') ? 'tag-green' : (ft.eventLabel.toLowerCase().includes('board') || ft.eventLabel.toLowerCase().includes('depart') ? 'tag-amber' : 'tag-blue');
+            return `<tr><td><b>${ft.time}</b></td><td><b>${ft.day}</b></td><td><b>${ft.destination || '—'}</b></td><td class="${evCls}">${ft.eventLabel}</td><td>${ft.routeOrDetail}</td></tr>`;
+          }).join('') || `<tr><td colspan="5" class="muted">No flight time logs match this filter.</td></tr>`}
           </tbody></table>
         </div>`;
       bindRangeToolbar('flight', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
@@ -1223,16 +1515,19 @@
       const filteredTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Item Market Sales</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div><div class="muted">Market Buys: ${fmtMoney(a.marketBuy)}</div></div>
-          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:14px;font-weight:700;"><span class="tag-green">${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">${fmtMoney(a.tradeOut)}</span></div><div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div></div>
-          <div class="card"><div class="muted">Realized Trade / Market Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Avg/day: ${fmtSignedMoney(a.realizedProfitDay)}</div></div>
-          <div class="card"><div class="muted">Bazaar Tab</div><div style="font-size:15px;font-weight:700;" class="tag-purple">Moved to Bazaar</div><div class="muted">Sales: ${fmtMoney(a.bazaarSell)} • Listed: ${a.bazaarListCount}</div></div>
+          <div class="card"><div class="muted">Item Market Net Sales</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div><div class="muted">5% Market Fees: -${fmtMoney(a.marketFeeTotal)} • Buys: ${fmtMoney(a.marketBuy)}</div></div>
+          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:14px;font-weight:700;"><span class="tag-green">${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">${fmtMoney(a.tradeOut)}</span></div><div class="muted">Matched Trade P/L: ${fmtSignedMoney(a.tradeProfitTotal)}</div></div>
+          <div class="card"><div class="muted">Realized All-Channel P/L</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Bazaar + Market (-5%) + Trades</div></div>
+          <div class="card"><div class="muted">Bazaar Tab</div><div style="font-size:15px;font-weight:700;" class="tag-purple">Moved to Bazaar</div><div class="muted">Sales: ${fmtMoney(a.bazaarSell)} • P/L: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Recent Player Trades, Item Market &amp; Sends (TCT)</h3>
+          <h3 style="margin-top:0;">Recent Player Trades, Item Market (5% Fee) &amp; Sends (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Matched Profit</th></tr></thead><tbody>
-          ${filteredTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs match this filter.</td></tr>`}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Net Cash Flow</th><th>Matched Profit / Loss</th></tr></thead><tbody>
+          ${filteredTrades.slice(0, 60).map((tr) => {
+            const feeNote = tr.fee > 0 ? `<div class="muted">5% fee: -${fmtMoney(tr.fee)}</div>` : '';
+            return `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}${feeNote}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`;
+          }).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs match this filter.</td></tr>`}
           </tbody></table>
         </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
