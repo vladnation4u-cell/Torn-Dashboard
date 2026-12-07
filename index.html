@@ -341,10 +341,11 @@
     6: 'UNITED KINGDOM',
     7: 'ARGENTINA',
     8: 'SWITZERLAND',
-    9: 'CHINA',
+    9: 'CANADA',
     10: 'JAPAN',
-    11: 'UAE',
-    12: 'SOUTH AFRICA'
+    11: 'CHINA',
+    12: 'UAE',
+    13: 'SOUTH AFRICA'
   };
 
   const KNOWN_COUNTRIES = [
@@ -549,20 +550,56 @@
     };
   }
 
+  function normalizeCountryName(raw) {
+    if (!raw) return '';
+    const cleaned = String(raw)
+      .replace(/^from\s+/i, '')
+      .replace(/[.!?;,]+$/g, '')
+      .trim();
+    if (!cleaned || /^\d+$/.test(cleaned)) return '';
+
+    const low = cleaned.toLowerCase();
+    if (low === 'uk' || low === 'united kingdom') return 'UNITED KINGDOM';
+    if (low === 'uae' || low === 'dubai') return 'UAE';
+    if (low === 'cayman' || low === 'cayman islands') return 'CAYMAN ISLANDS';
+    if (low === 'south africa') return 'SOUTH AFRICA';
+    if (low === 'torn' || low === 'torn city') return 'TORN';
+
+    for (const country of KNOWN_COUNTRIES) {
+      if (low === country || low.includes(country)) {
+        return country === 'cayman' ? 'CAYMAN ISLANDS' : country.toUpperCase();
+      }
+    }
+    return cleaned.toUpperCase();
+  }
+
+  function extractFromCountryPhrase(text) {
+    if (!text) return '';
+    const match = String(text).match(/\bfrom\s+([A-Za-z][A-Za-z\s'-]{1,35}?)(?=$|\s+at\s+|\s+for\s+|\s+on\s+|\s+to\s+|[.!?;,\r\n])/i);
+    if (!match || !match[1]) return '';
+    return normalizeCountryName(match[1]);
+  }
+
   function matchCountryFromString(str) {
     if (!str) return '';
-    const c = String(str).toLowerCase().trim();
-    if (!c) return '';
-    for (const country of KNOWN_COUNTRIES) {
-      if (c.includes(country)) return country.toUpperCase();
-    }
-    if (/\buk\b/.test(c)) return 'UNITED KINGDOM';
-    if (/\buae\b/.test(c) || c.includes('dubai')) return 'UAE';
-    return '';
+    const fromPhrase = extractFromCountryPhrase(str);
+    if (fromPhrase) return fromPhrase;
+    return normalizeCountryName(str);
   }
 
   function extractDestinationFromTextOrData(title, d, preferOrigin = false) {
     const obj = (d && typeof d === 'object') ? d : {};
+
+    const titleFrom = extractFromCountryPhrase(title);
+    if (titleFrom) return titleFrom;
+
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string') {
+        const valFrom = extractFromCountryPhrase(val);
+        if (valFrom) return valFrom;
+      }
+    }
+
     const directKeys = preferOrigin
       ? ['origin', 'from', 'area', 'destination', 'country', 'to', 'location', 'place', 'city']
       : ['area', 'destination', 'country', 'to', 'location', 'place', 'origin', 'from', 'city'];
@@ -570,9 +607,8 @@
     for (const k of directKeys) {
       const val = obj[k];
       if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
-        const matched = matchCountryFromString(val);
-        if (matched) return matched;
-        return val.trim().toUpperCase();
+        const norm = normalizeCountryName(val);
+        if (norm) return norm;
       }
     }
 
@@ -590,13 +626,6 @@
 
     const fromTitle = matchCountryFromString(title);
     if (fromTitle) return fromTitle;
-
-    for (const val of Object.values(obj)) {
-      if (typeof val === 'string') {
-        const m = matchCountryFromString(val);
-        if (m) return m;
-      }
-    }
 
     return '';
   }
@@ -2556,233 +2585,4 @@
           <div class="card">
             <div class="muted">Flights / Day</div>
             <div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div>
-            <div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day • Abroad Spend: ${fmtMoney(a.abroadBuyTotal)}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Realized Matched Profit</div>
-            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
-            <div class="muted">Paired buy-to-sale profit</div>
-          </div>
-          <div class="card">
-            <div class="muted">Abroad Buy Spend</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div>
-            <div class="muted">Across ${fmtNum(a.flightRows.length)} recent foreign buys</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Recent Foreign Buys (TCT)</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Date (TCT)</th>
-                <th>Destination</th>
-                <th>Items Bought</th>
-                <th>Buy Cost</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${a.flightRows.map((f) => {
-                const statusCls = f.statusKind === 'sold'
-                  ? 'tag-green'
-                  : (f.statusKind === 'partial' ? 'tag-amber'
-                  : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
-                return `
-                  <tr>
-                    <td><b>${f.day}</b></td>
-                    <td>${f.dest}</td>
-                    <td>${f.item}</td>
-                    <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
-                    <td class="${statusCls}"><b>${f.statusLabel}</b></td>
-                  </tr>
-                `;
-              }).join('') || `<tr><td colspan="5" class="muted">No foreign buy logs found yet.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-      `;
-    } else if (state.page === 'trading') {
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card">
-            <div class="muted">Bazaar Sales</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div>
-            <div class="muted">Buys: ${fmtMoney(a.bazaarBuy)} • Listed: ${a.bazaarListCount} (${fmtNum(a.bazaarListQty)} items)</div>
-          </div>
-          <div class="card">
-            <div class="muted">Item Market Sales</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div>
-            <div class="muted">Market Buys: ${fmtMoney(a.marketBuy)}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Realized Trade / Bazaar Profit</div>
-            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
-            <div class="muted">Avg/day: ${fmtSignedMoney(a.realizedProfitDay)}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Player Trades (In / Out)</div>
-            <div style="font-size:14px;font-weight:700;">
-              <span class="tag-green">${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">${fmtMoney(a.tradeOut)}</span>
-            </div>
-            <div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Recent Trading, Bazaar & Send Activity (TCT)</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Date (TCT)</th>
-                <th>Channel</th>
-                <th>Action</th>
-                <th>Item</th>
-                <th>Cash Flow</th>
-                <th>Matched Profit</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${a.tradeRows.slice(0, 50).map((tr) => `
-                <tr>
-                  <td><b>${tr.day}</b></td>
-                  <td>${tr.channel}</td>
-                  <td>${tr.action}</td>
-                  <td>${tr.item}</td>
-                  <td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td>
-                  <td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td>
-                </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No trade, bazaar, or send logs found yet.</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-      `;
-    } else if (state.page === 'faction') {
-      const fs = a.factionSummary;
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card">
-            <div class="muted">Faction</div>
-            <div style="font-size:16px;font-weight:700;" class="tag-blue">${fs.factionName}</div>
-            <div class="muted">${fs.factionId ? `ID #${fs.factionId}` : 'Not in a faction'}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Faction Balance</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-green">${fs.balance !== null ? fmtMoney(fs.balance) : '—'}</div>
-            <div class="muted">Member / vault balance</div>
-          </div>
-          <div class="card">
-            <div class="muted">Organized Crime (OC)</div>
-            <div style="font-size:15px;font-weight:700;" class="${fs.ocGreenReady ? 'tag-green' : 'tag-amber'}">${fs.signedUpOc ? fs.signedUpOc.name : (fs.isSignedUp ? 'Ready for Slot' : 'Not Signed Up')}</div>
-            <div class="muted">${fs.signedUpOc ? `${fs.signedUpOc.status} • ${fmtCd(fs.signedUpOc.timeReady)}` : 'Check faction OC roster'}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Faction Perks</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-purple">${fs.perks.length}</div>
-            <div class="muted">Active faction perk lines</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Suggested Organized Crimes</h3>
-          <table>
-            <thead><tr><th>Crime</th><th>Role</th><th>Fit Score</th><th>Required Gear</th></tr></thead>
-            <tbody>
-              ${fs.suggestedOcs.map((o) => `
-                <tr>
-                  <td><b>${o.name}</b></td>
-                  <td>${o.role}</td>
-                  <td class="tag-green">${o.score}%</td>
-                  <td>${o.reqItems.join(', ')}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Active Faction Perks</h3>
-          ${fs.perks.length ? `<ul style="margin:0; padding-left:18px;">${fs.perks.map((p) => `<li style="margin-bottom:4px;">${p}</li>`).join('')}</ul>` : `<div class="muted">No faction perks found.</div>`}
-        </div>
-      `;
-    } else if (state.page === 'networth') {
-      root.innerHTML = `
-        <div class="kpi-grid">
-          <div class="card">
-            <div class="muted">Total Networth</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curNW)}</div>
-            <div class="muted">Wallet: ${fmtMoney(a.wallet)}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Bank Balance</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curBank)}</div>
-            <div class="muted">Compounding model: 65% APR</div>
-          </div>
-          <div class="card">
-            <div class="muted">Stock Market</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks)}</div>
-            <div class="muted">Portfolio value</div>
-          </div>
-          <div class="card">
-            <div class="muted">Bazaar Value</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.curBazaar)}</div>
-            <div class="muted">Listed items valuation</div>
-          </div>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-top:0;">Networth Compounding Projection (${a.horizonDays}d)</h3>
-          ${renderChartSvg(activeSeries, fmtMoney)}
-          <div class="muted" style="margin-top:8px;">
-            Current Habit Daily Net: <b>${fmtSignedMoney(a.habitDailyCash)}</b>/day → <b>${fmtMoney(targetPt.hNW)}</b> •
-            Suggested Habit Daily Net: <b>${fmtSignedMoney(a.optDailyCash)}</b>/day → <b>${fmtMoney(targetPt.oNW)}</b>
-          </div>
-        </div>
-      `;
-    } else if (state.page === 'intel') {
-      root.innerHTML = `
-        <div class="card">
-          <h3 style="margin-top:0;">Local Database & Sync Diagnostics</h3>
-          <div>• Stored Logs: <b>${fmtNum(state.logs.length)}</b></div>
-          <div>• Earliest Log (TCT): <b>${fmtDateTCT(a.earliestTs)}</b> • Signup (TCT): <b>${fmtDateTCT(a.signupTs)}</b></div>
-          <div>• War Date Keys Tracked: <b>${state.warDateKeys.size}</b></div>
-          <div class="controls-row" style="margin-top:12px; margin-bottom:0;">
-            <button id="btnClearLogs" class="secondary">Clear Local Log Cache</button>
-          </div>
-        </div>
-      `;
-      document.getElementById('btnClearLogs').addEventListener('click', async () => {
-        await clearAllLogs();
-        state.logs = [];
-        document.getElementById('syncStatus').innerHTML = '🗑️ Cleared local log cache. Run <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to reload.';
-        renderPage();
-      });
-    }
-  }
-
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.page = btn.dataset.page;
-      saveConfig();
-      renderPage();
-    });
-  });
-
-  document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
-  document.getElementById('btnFullSync').addEventListener('click', () => runSync(true));
-  document.getElementById('btnStopSync').addEventListener('click', () => {
-    state.stopRequested = true;
-  });
-
-  (async () => {
-    loadCachedItems();
-    loadConfig();
-    state.logs = await getAllLogs();
-    renderPage();
-  })();
-})();
-</script>
-</body>
-</html>
+            <div class="muted">Suggested: ${
