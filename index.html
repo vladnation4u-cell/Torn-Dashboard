@@ -252,7 +252,7 @@
   <div id="liveTopStrip" class="live-strip"></div>
 
   <div class="banner" id="syncStatus">
-    ℹ️ Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to pull live stats, property happy, war dates, and TCT logs.
+    ℹ️ Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to track your gym and money.
   </div>
 
   <div id="pageRoot"></div>
@@ -260,7 +260,7 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'torn_companion_cfg_v1';
+  const CFG_KEY = 'torn_companion_cfg_v2';
   const DB_NAME = 'TornPlannerDB_v4';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -608,14 +608,42 @@
     return { keys, windows };
   }
 
-  function detectEnergyCap(userData) {
-    if (Number(userData?.donator) > 0 || Number(userData?.subscriber) > 0) return 150;
+  function parseDonatorInfo(userData) {
+    const isSubscriber = Number(userData?.subscriber) > 0;
+    const isDonator = Number(userData?.donator) > 0 || isSubscriber;
+
+    const rawDays =
+      userData?.donator_days ??
+      userData?.donator_days_left ??
+      userData?.subscriber_days ??
+      userData?.subscriber_days_left ??
+      null;
+
+    let daysLeft = null;
+    if (typeof rawDays === 'number' && Number.isFinite(rawDays)) {
+      daysLeft = Math.max(0, Math.round(rawDays));
+    } else if (typeof rawDays === 'string' && rawDays.trim() !== '') {
+      const n = parseFloat(rawDays);
+      if (Number.isFinite(n)) daysLeft = Math.max(0, Math.round(n));
+    }
+
+    const labelType = isSubscriber ? 'Subscriber' : (isDonator ? 'Donator' : 'No');
+    return {
+      isDonator,
+      isSubscriber,
+      labelType,
+      daysLeft
+    };
+  }
+
+  function detectEnergyCap(userData, donatorInfo) {
+    if (donatorInfo?.isDonator) return 150;
     const maxE = Number(userData?.energy?.maximum || 0);
     if (maxE >= 150) return 150;
     return 100;
   }
 
-  function detectPropertyMaxHappy(userData, propData) {
+  function detectPropertyInfo(userData, propData) {
     const directMax = Number(userData?.happy?.maximum || 0);
     let propHappy = 0;
 
@@ -631,11 +659,38 @@
     };
 
     inspectObj(propData);
-    const propName = String(propData?.name || userData?.property?.name || '').toLowerCase();
-    if (!propHappy && propName.includes('private island')) {
+
+    let propName =
+      propData?.name ||
+      propData?.property ||
+      (typeof userData?.property === 'string' ? userData.property : userData?.property?.name) ||
+      '';
+
+    if (!propName && Array.isArray(propData?.properties) && propData.properties.length) {
+      const first = propData.properties[0];
+      propName = first?.name || first?.property || '';
+      inspectObj(first);
+    }
+
+    if (!propName && propData && typeof propData === 'object') {
+      const vals = Object.values(propData);
+      const match = vals.find((v) => v && typeof v === 'object' && (v.name || v.property));
+      if (match) {
+        propName = match.name || match.property || '';
+        inspectObj(match);
+      }
+    }
+
+    const lowerName = String(propName || '').toLowerCase();
+    if (!propHappy && lowerName.includes('private island')) {
       propHappy = 5225;
     }
-    return Math.max(directMax, propHappy, 100);
+
+    const maxH = Math.max(directMax, propHappy, 100);
+    return {
+      propertyName: propName || 'Property',
+      maxH
+    };
   }
 
   async function runSync(fullMode) {
@@ -648,8 +703,8 @@
     stopBtn.style.display = 'inline-block';
 
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, energy, happy, cooldowns, property, faction perks, and wars...';
-      const userUrl = `https://api.torn.com/user/?selections=profile,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`;
+      statusEl.innerHTML = '⏳ Fetching profile, donator status, energy, happy, cooldowns, property, faction perks, and wars...';
+      const userUrl = `https://api.torn.com/user/?selections=profile,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`;
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
       state.user = userData;
@@ -659,6 +714,10 @@
         const propUrl = `https://api.torn.com/property/${encodeURIComponent(activePropId)}?selections=property&key=${encodeURIComponent(cfg.apiKey)}`;
         const propData = await fetchTornWithWait(propUrl, statusEl, true);
         if (propData) state.propertyData = propData.property || propData;
+      } else {
+        const userPropsUrl = `https://api.torn.com/user/?selections=properties&key=${encodeURIComponent(cfg.apiKey)}`;
+        const userPropsData = await fetchTornWithWait(userPropsUrl, statusEl, true);
+        if (userPropsData?.properties) state.propertyData = userPropsData.properties;
       }
 
       const factionId = userData?.faction?.faction_id;
@@ -757,10 +816,12 @@
     const latestTs = logs.length ? Math.max(...logs.map((l) => l.timestamp || 0)) : 0;
     const spanDays = Math.max((latestTs - earliestTs) / 86400, 1);
 
+    const donatorInfo = parseDonatorInfo(u);
     const curE = Number(u?.energy?.current ?? 0);
-    const maxE = detectEnergyCap(u);
+    const maxE = detectEnergyCap(u, donatorInfo);
     const curH = Number(u?.happy?.current ?? 0);
-    const maxH = detectPropertyMaxHappy(u, state.propertyData);
+    const propInfo = detectPropertyInfo(u, state.propertyData);
+    const maxH = propInfo.maxH;
 
     const cd = u.cooldowns || {};
     const liveDrugCd = Number(cd.drug || 0);
@@ -866,7 +927,6 @@
     const normalBarBaselineGain = maxE * estGainPerE;
     const spikeThreshold = Math.max(normalBarBaselineGain * 2.5, 250);
 
-    // Chronological array so stacking chains can be resolved forward/backward across TCT days
     const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
     const tagByKey = {};
     for (const d of chrono) {
@@ -879,7 +939,6 @@
       };
     }
 
-    // Resolve Happy Jump bursts and back-tag preceding 0-train stacking days with growing E
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       const hasJumpSpike = d.gymTrains > 0 && d.gymGain >= spikeThreshold && (d.edvd > 0 || d.ecstasy > 0);
@@ -894,7 +953,6 @@
       }
     }
 
-    // Resolve War days & back-tag preceding 0-train stacking chains when war or 0-train/0-E war release occurs
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       const isWarReleaseDay = d.gymTrains === 0 && (d.warEnergySpent > 0 || (d.xanax === 0 && d.xanaxEnergy === 0 && tagByKey[d.key].isApiWarDay));
@@ -909,7 +967,6 @@
       }
     }
 
-    // Mark remaining 0-train days with Xanax/growing E as Xan Stacking
     for (const d of chrono) {
       const flags = tagByKey[d.key];
       if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && d.xanax > 0) {
@@ -1002,18 +1059,18 @@
       if (chosenSf <= 0 && bestSf > 0) {
         statAdvice.recommendedStat = bestBoostedStat;
         statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${fmtNum(maxH)} max happy): ${chosen} ~${fmtNum(chosenGain)} vs. ${bestBoostedStat} ~${fmtNum(bestGain)} (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
+        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ${chosen} ~${fmtNum(chosenGain)} vs. ${bestBoostedStat} ~${fmtNum(bestGain)} (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
       } else {
         statAdvice.recommendedStat = chosen;
         statAdvice.note = chosenSf > 0
           ? `${chosen} has +${chosenSf}% Faction Steadfast from API.`
           : `No Faction Steadfast perk detected on ${chosen} in API.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${fmtNum(maxH)} max happy): ~${fmtNum(chosenGain)} est. stats.`;
+        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ~${fmtNum(chosenGain)} est. stats.`;
       }
     } else {
       const recSf = Number(steadfast[ratioRecommended.name]) || 0;
       statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Faction Steadfast).`;
-      statAdvice.gainDiffText = `Est. gain per 250E (${maxE}E cap, ${fmtNum(maxH)} max happy): ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
+      statAdvice.gainDiffText = `Est. gain per 250E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
     }
 
     const unlockStat = boostedStats.includes(statsSorted[0][0]) ? statsSorted[0][0] : bestBoostedStat;
@@ -1075,7 +1132,9 @@
 
     return {
       signupTs, earliestTs, spanDays,
+      donatorInfo,
       curE, maxE, curH, maxH,
+      propertyName: propInfo.propertyName,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
       avgXanaxDay, totalXanax, totalEcstasy,
       odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasCdNow,
@@ -1117,38 +1176,50 @@
     return out;
   }
 
+  function formatDonatorDisplay(d) {
+    if (!d.isDonator) return { main: 'No', sub: '100E Standard Cap', cls: 'muted' };
+    const daysText = d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active';
+    return {
+      main: `Yes (${daysText})`,
+      sub: `${d.labelType} • 150E Cap`,
+      cls: 'tag-green'
+    };
+  }
+
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
       el.innerHTML = `
-        <div class="live-pill"><div class="muted">Current Energy (E)</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Cap: 100E / 150E via API</div></div>
-        <div class="live-pill"><div class="muted">Current Happy (H)</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Property Max Happy via API</div></div>
-        <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Drug • Booster • Med</div></div>
-        <div class="live-pill"><div class="muted">Current Gym</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">TCT Tracking</div></div>
+        <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Yes/No • Days Left</div></div>
+        <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Property Happy Cap</div></div>
+        <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Energy & Happy</div></div>
+        <div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:15px;font-weight:700;">—</div><div class="muted">Drug • Boost • Med</div></div>
       `;
       return;
     }
 
+    const don = formatDonatorDisplay(a.donatorInfo);
+
     el.innerHTML = `
       <div class="live-pill">
-        <div class="muted">Current Energy (E)</div>
-        <div style="font-size:15px;font-weight:700;" class="${a.curE > a.maxE ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)} / ${fmtNum(a.maxE)}E</div>
-        <div class="muted">${a.maxE === 150 ? 'Donator/Subscriber Cap (150E)' : 'Standard Cap (100E)'}</div>
+        <div class="muted">Donator Status</div>
+        <div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div>
+        <div class="muted">${don.sub}</div>
       </div>
       <div class="live-pill">
-        <div class="muted">Current Happy (H)</div>
-        <div style="font-size:15px;font-weight:700;" class="${a.curH > a.maxH ? 'tag-purple' : 'tag-amber'}">${fmtNum(a.curH)} / ${fmtNum(a.maxH)}H</div>
-        <div class="muted">Property Max Happy: ${fmtNum(a.maxH)}</div>
+        <div class="muted">Property & Max H</div>
+        <div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div>
+        <div class="muted">Max Happy from API</div>
       </div>
       <div class="live-pill">
-        <div class="muted">Cooldowns</div>
+        <div class="muted">Current E & H</div>
+        <div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div>
+        <div class="muted">Live bars from API</div>
+      </div>
+      <div class="live-pill">
+        <div class="muted">Cooldowns & Gym</div>
         <div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div>
-        <div class="muted">Medical CD: ${fmtCd(a.liveMedicalCd)}</div>
-      </div>
-      <div class="live-pill">
-        <div class="muted">Current Gym</div>
-        <div style="font-size:15px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div>
-        <div class="muted">Total Stats: ${fmtNum(a.curStats)}</div>
+        <div class="muted">${a.gymProg.currentGym.name} • Med: ${fmtCd(a.liveMedicalCd)}</div>
       </div>
     `;
   }
@@ -1188,6 +1259,7 @@
     const a = computeAnalytics();
     renderLiveTopStrip(a);
     const lastPt = a.series[a.series.length - 1];
+    const don = formatDonatorDisplay(a.donatorInfo);
 
     if (state.page === 'overview') {
       root.innerHTML = `
@@ -1205,8 +1277,9 @@
 
         <div class="split">
           <div class="card">
-            <h3 style="margin-top:0;">Current Habit Snapshot</h3>
-            <div>• Daily Stat Pace: <b>~${fmtNum(a.habitDailyStats)}/day</b> (${a.avgXanaxDay.toFixed(2)} Xanax/day)</div>
+            <h3 style="margin-top:0;">Account & Habit Snapshot</h3>
+            <div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})</div>
+            <div>• Property & Max Happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div>
             <div>• Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b> • Swiss Rehab Cost: <b>${fmtMoney(a.totalSwissRehabCost)}</b></div>
             <div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div>
           </div>
@@ -1241,9 +1314,9 @@
             <div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div>
           </div>
           <div class="card">
-            <div class="muted">Happy Cap & Energy Cap</div>
-            <div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtNum(a.maxH)} Max Happy • ${a.maxE}E</div>
-            <div class="muted">Pulled automatically from API</div>
+            <div class="muted">Donator & Property Happy</div>
+            <div style="font-size:14px;font-weight:700;" class="tag-purple">${don.main} • ${fmtNum(a.maxH)}H</div>
+            <div class="muted">${a.propertyName} (${a.maxE}E cap)</div>
           </div>
         </div>
 
@@ -1474,7 +1547,7 @@
       root.innerHTML = `
         <div class="card">
           <h3 style="margin-top:0;">Local Cache & Sync Controls</h3>
-          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b>.</p>
+          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b> • Property: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b>.</p>
           <button id="btnClearDb" class="secondary">Clear Local Cached Logs</button>
         </div>
       `;
