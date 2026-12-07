@@ -448,6 +448,29 @@
     return fallback;
   }
 
+  function resolveItemName(itemId) {
+    if (!itemId) return 'Unknown Item';
+    const key = String(itemId);
+    const itemObj = state.itemsCatalog[key];
+    if (itemObj && itemObj.name) return itemObj.name;
+    if (key === '197') return 'Ecstasy';
+    if (key === '206') return 'Xanax';
+    return `Item #${key}`;
+  }
+
+  function matchItemIdByName(nameStr) {
+    const low = String(nameStr || '').trim().toLowerCase();
+    if (!low) return null;
+    if (low === 'ecstasy') return '197';
+    if (low === 'xanax') return '206';
+    for (const [id, info] of Object.entries(state.itemsCatalog || {})) {
+      if (info && String(info.name || '').toLowerCase() === low) {
+        return String(id);
+      }
+    }
+    return null;
+  }
+
   function parseGymLogEntry(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const titleLower = String(title || '').toLowerCase();
@@ -537,11 +560,11 @@
 
     const isAbroadBuy = t.includes('abroad buy') || (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined));
     const isTravelStatus = cat === 'travel' && !isAbroadBuy;
-    const isBazaarSell = cat === 'bazaar' && (t.includes('sell') || t.includes('sold'));
-    const isBazaarList = cat === 'bazaar' && (t.includes('add') || t.includes('list') || t.includes('put'));
-    const isBazaarBuy = cat === 'bazaar' && t.includes('buy');
-    const isMarketSell = (t.includes('item market') || t.includes('market')) && (t.includes('sell') || t.includes('sold'));
-    const isMarketBuy = (t.includes('item market') || t.includes('market')) && (t.includes('buy') || t.includes('bought'));
+    const isBazaarSell = (cat === 'bazaar' || t.includes('bazaar')) && (t.includes('sell') || t.includes('sold') || t.includes('bought') || (parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? 0, 0) > 0 && !t.includes('list') && !t.includes('add') && !t.includes('put')));
+    const isBazaarList = (cat === 'bazaar' || t.includes('bazaar')) && (t.includes('add') || t.includes('list') || t.includes('put'));
+    const isBazaarBuy = cat === 'bazaar' && t.includes('buy') && !isBazaarSell;
+    const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'market') && (t.includes('sell') || t.includes('sold'));
+    const isMarketBuy = (t.includes('item market') || t.includes('market') || cat === 'market') && (t.includes('buy') || t.includes('bought'));
     const isTrade = cat === 'trade' || t.includes('trade');
 
     const lineItems = [];
@@ -555,7 +578,14 @@
       }
     }
 
-    const primaryItemId = d.item ?? d.item_id ?? (lineItems[0]?.id || null);
+    let primaryItemId = d.item ?? d.item_id ?? d.item_id_fk ?? (lineItems[0]?.id || null);
+    if (!primaryItemId) {
+      const mItem = String(title || '').match(/\d+x\s+([A-Za-z0-9\s'\-&]+?)(?:\s+(?:on|from|to|for|at)\b|$)/i);
+      if (mItem && mItem[1]) {
+        primaryItemId = matchItemIdByName(mItem[1]);
+      }
+    }
+
     const qty = lineItems.length
       ? lineItems.reduce((s, li) => s + li.qty, 0)
       : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1));
@@ -565,8 +595,8 @@
 
     let eventType = null;
     if (isAbroadBuy) eventType = 'abroad_buy';
-    else if (isBazaarSell) eventType = 'bazaar_sell';
     else if (isBazaarList) eventType = 'bazaar_list';
+    else if (isBazaarSell) eventType = 'bazaar_sell';
     else if (isBazaarBuy) eventType = 'bazaar_buy';
     else if (isMarketSell) eventType = 'market_sell';
     else if (isMarketBuy) eventType = 'market_buy';
@@ -778,14 +808,6 @@
       return data;
     }
     return null;
-  }
-
-  function resolveItemName(itemId) {
-    if (!itemId) return 'Unknown Item';
-    const key = String(itemId);
-    const itemObj = state.itemsCatalog[key];
-    if (itemObj && itemObj.name) return itemObj.name;
-    return `Item #${key}`;
   }
 
   function parseFactionSteadfast(userData) {
@@ -1512,18 +1534,15 @@
       const qty = Math.max(1, Number(b.qty || 1));
       let statusLabel = 'In Inventory';
 
-      if (idKey && (remainingConsumedByItem[idKey] || 0) >= qty) {
-        remainingConsumedByItem[idKey] -= qty;
-        statusLabel = 'Consumed';
-      } else if (idKey && (remainingSoldByItem[idKey] || 0) >= qty) {
+      if (idKey && (remainingSoldByItem[idKey] || 0) >= qty) {
         remainingSoldByItem[idKey] -= qty;
         statusLabel = 'Sold';
+      } else if (idKey && (remainingConsumedByItem[idKey] || 0) >= qty) {
+        remainingConsumedByItem[idKey] -= qty;
+        statusLabel = 'Consumed';
       } else if (idKey && (remainingSoldByItem[idKey] || 0) > 0) {
         remainingSoldByItem[idKey] = 0;
         statusLabel = 'Sold';
-      } else if (idKey && (remainingConsumedByItem[idKey] || 0) > 0) {
-        remainingConsumedByItem[idKey] = 0;
-        statusLabel = 'Consumed';
       }
 
       return {
