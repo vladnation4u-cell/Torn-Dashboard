@@ -333,20 +333,22 @@
   ];
 
   const COUNTRY_ID_MAP = {
-    1: 'MEXICO',
-    2: 'CAYMAN ISLANDS',
-    3: 'CANADA',
-    4: 'HAWAII',
-    5: 'UNITED KINGDOM',
-    6: 'ARGENTINA',
-    7: 'SWITZERLAND',
-    8: 'JAPAN',
+    1: 'TORN',
+    2: 'MEXICO',
+    3: 'CAYMAN ISLANDS',
+    4: 'CANADA',
+    5: 'HAWAII',
+    6: 'UNITED KINGDOM',
+    7: 'ARGENTINA',
+    8: 'SWITZERLAND',
     9: 'CHINA',
-    10: 'UAE',
-    11: 'SOUTH AFRICA'
+    10: 'JAPAN',
+    11: 'UAE',
+    12: 'SOUTH AFRICA'
   };
 
   const KNOWN_COUNTRIES = [
+    'torn',
     'mexico',
     'cayman islands',
     'cayman',
@@ -468,6 +470,7 @@
     if (itemObj && itemObj.name) return itemObj.name;
     if (key === '197') return 'Ecstasy';
     if (key === '206') return 'Xanax';
+    if (key === '261') return 'Wolverine Plushie';
     return `Item #${key}`;
   }
 
@@ -476,6 +479,7 @@
     if (!low) return null;
     if (low === 'ecstasy') return '197';
     if (low === 'xanax' || low.includes('xanax')) return '206';
+    if (low.includes('wolverine plushie')) return '261';
     for (const [id, info] of Object.entries(state.itemsCatalog || {})) {
       if (info && String(info.name || '').toLowerCase() === low) {
         return String(id);
@@ -557,20 +561,25 @@
     return '';
   }
 
-  function extractDestinationFromTextOrData(title, d) {
+  function extractDestinationFromTextOrData(title, d, preferOrigin = false) {
     const obj = (d && typeof d === 'object') ? d : {};
-    const directKeys = ['destination', 'country', 'to', 'location', 'place', 'origin', 'from', 'city'];
+    const directKeys = preferOrigin
+      ? ['origin', 'from', 'area', 'destination', 'country', 'to', 'location', 'place', 'city']
+      : ['area', 'destination', 'country', 'to', 'location', 'place', 'origin', 'from', 'city'];
 
     for (const k of directKeys) {
       const val = obj[k];
       if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
         const matched = matchCountryFromString(val);
         if (matched) return matched;
-        if (val.trim().toLowerCase() !== 'torn') return val.trim().toUpperCase();
+        return val.trim().toUpperCase();
       }
     }
 
-    const idKeys = ['country_id', 'destination_id', 'location_id', 'country'];
+    const idKeys = preferOrigin
+      ? ['origin', 'area', 'destination', 'country_id', 'destination_id', 'location_id', 'country']
+      : ['area', 'destination', 'country_id', 'destination_id', 'location_id', 'origin', 'country'];
+
     for (const k of idKeys) {
       const val = obj[k];
       if (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val.trim()))) {
@@ -599,7 +608,7 @@
 
     const isAbroadBuy =
       t.includes('abroad buy') ||
-      (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined));
+      (cat === 'travel' && (t.includes('buy') || d.item !== undefined || d.cost_total !== undefined || d.area !== undefined));
     const isTravelStatus = cat === 'travel' && !isAbroadBuy;
 
     const isBazaarList =
@@ -660,7 +669,7 @@
       : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1));
     const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
     const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
-    const destination = extractDestinationFromTextOrData(title, d);
+    const destination = extractDestinationFromTextOrData(title, d, false);
 
     let eventType = null;
     if (isAbroadBuy) eventType = 'abroad_buy';
@@ -757,7 +766,7 @@
       statName: gymParsed ? gymParsed.statName : null,
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
-      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d),
+      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d, false),
       rawData: d
     };
   }
@@ -771,7 +780,7 @@
         const rows = (req.result || []).map((r) => {
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
-          const freshDest = tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r);
+          const freshDest = tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r, false);
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
@@ -1364,7 +1373,7 @@
     let tradeIn = 0, tradeOut = 0;
     let realizedProfitTotal = 0;
     let totalXanax = 0, totalEcstasy = 0;
-    let activeTravelCountry = '';
+    let currentLocation = 'TORN';
 
     const pushBuyLot = (itemId, qty, totalCost, source, abroadEntryRef = null) => {
       if (!itemId || qty <= 0) return;
@@ -1442,10 +1451,16 @@
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
       if (tradeParsed?.eventType === 'travel') {
-        if (t.includes('return') || t.includes('landed in torn')) {
-          activeTravelCountry = '';
+        if (t.includes('arrive')) {
+          const arrDest = extractDestinationFromTextOrData(l.title, dObj, false);
+          if (arrDest) currentLocation = arrDest;
+        } else if (t.includes('depart')) {
+          const depDest = extractDestinationFromTextOrData(l.title, dObj, false);
+          const depOrigin = extractDestinationFromTextOrData(l.title, dObj, true);
+          if (depDest) currentLocation = depDest;
+          else if (depOrigin && depOrigin !== 'TORN') currentLocation = depOrigin;
         } else if (tradeParsed.destination) {
-          activeTravelCountry = tradeParsed.destination;
+          currentLocation = tradeParsed.destination;
         }
       }
 
@@ -1507,7 +1522,13 @@
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const qty = tradeParsed.qty;
-          const destLabel = tradeParsed.destination || activeTravelCountry || extractDestinationFromTextOrData(l.title, dObj) || 'Abroad';
+          const rawDest = extractDestinationFromTextOrData(l.title, dObj, false);
+          const destLabel = (rawDest && rawDest !== 'TORN')
+            ? rawDest
+            : ((currentLocation && currentLocation !== 'TORN') ? currentLocation : 'Abroad');
+          if (destLabel && destLabel !== 'ABROAD') {
+            currentLocation = destLabel;
+          }
           abroadBuyTotal += cost;
 
           const buyEntry = {
