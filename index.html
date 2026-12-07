@@ -70,7 +70,7 @@
   main {
     flex: 1;
     padding: 20px 22px;
-    max-width: 1320px;
+    max-width: 1360px;
     width: 100%;
   }
   .sync-bar {
@@ -133,7 +133,8 @@
   }
   button.preset-btn.active,
   button.cycle-btn.active,
-  button.chart-mode-btn.active {
+  button.chart-mode-btn.active,
+  button.gym-tab-btn.active {
     background: var(--accent-soft);
     border-color: rgba(248, 113, 113, 0.5);
     color: #fca5a5;
@@ -177,6 +178,19 @@
     gap: 12px;
     margin-bottom: 16px;
   }
+  .proj-3col {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 12px;
+    margin-bottom: 12px;
+  }
+  .proj-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -205,7 +219,7 @@
   @media (max-width: 900px) {
     body { flex-direction: column; }
     aside { width: 100%; flex-direction: row; flex-wrap: wrap; }
-    .split { grid-template-columns: 1fr; }
+    .split, .proj-3col { grid-template-columns: 1fr; }
   }
   table {
     width: 100%;
@@ -262,8 +276,8 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'torn_companion_cfg_v3';
-  const DB_NAME = 'TornPlannerDB_v4';
+  const CFG_KEY = 'torn_companion_cfg_v4';
+  const DB_NAME = 'TornPlannerDB_v5';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -343,6 +357,10 @@
 
   const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
   const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtGain = (n) => {
+    const v = Number(n) || 0;
+    return (Math.abs(v) < 10 && v % 1 !== 0 ? v.toFixed(2) : Math.round(v).toLocaleString('en-US'));
+  };
   const fmtCd = (sec) => {
     sec = Math.max(0, Number(sec) || 0);
     if (!sec) return '0m (Ready)';
@@ -399,6 +417,7 @@
     warWindows: [],
     logs: [],
     buildType: 'baldr',
+    gymSubTab: 'log',
     gymFilter: 'everyday',
     gymPreset: 'last7d',
     gymStartStr: '',
@@ -470,6 +489,7 @@
 
     document.getElementById('apiKey').value = cfg.apiKey || '';
     if (cfg.buildType) state.buildType = cfg.buildType === 'hank' ? 'hank' : 'baldr';
+    if (cfg.gymSubTab) state.gymSubTab = cfg.gymSubTab === 'gains' ? 'gains' : 'log';
     if (cfg.gymFilter) state.gymFilter = cfg.gymFilter;
     if (cfg.gymPreset) state.gymPreset = cfg.gymPreset;
     if (cfg.gymStartStr) state.gymStartStr = cfg.gymStartStr;
@@ -483,6 +503,7 @@
     const cfg = {
       apiKey: document.getElementById('apiKey').value.trim(),
       buildType: state.buildType,
+      gymSubTab: state.gymSubTab,
       gymFilter: state.gymFilter,
       gymPreset: state.gymPreset,
       gymStartStr: state.gymStartStr,
@@ -519,29 +540,77 @@
     return null;
   }
 
-  function extractStatGain(raw) {
-    const d = raw.data || {};
-    const direct = Number(d.strength || d.speed || d.defense || d.dexterity || d.gain || d.stat_gain || 0);
-    if (direct) return direct;
-    const text = `${raw.title || ''} ${JSON.stringify(d)}`;
-    const m = text.match(/\+?([\d,]+(?:\.\d+)?)\s*(?:strength|speed|defense|dexterity|stats?)/i);
-    return m ? parseFloat(m[1].replace(/,/g, '')) : 0;
+  function parseGymLogText(title, rawData = {}) {
+    const d = rawData || {};
+    const text = `${title || ''} ${typeof d === 'string' ? d : JSON.stringify(d)}`;
+
+    // Matches: "You used 150 energy and 71 happiness training your dexterity 30 times in Global Gym increasing it by 219.62 to 1,685.05"
+    const mFull = text.match(
+      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)\s+to\s+([\d,]+(?:\.\d+)?)/i
+    );
+    if (mFull) {
+      const statCap = mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase();
+      return {
+        matched: true,
+        energyUsed: parseFloat(mFull[1].replace(/,/g, '')),
+        happyUsed: parseFloat(mFull[2].replace(/,/g, '')),
+        statName: statCap,
+        trainsCount: parseInt(mFull[4].replace(/,/g, ''), 10) || 1,
+        gymName: mFull[5].trim(),
+        statGain: parseFloat(mFull[6].replace(/,/g, '')),
+        newStatTotal: parseFloat(mFull[7].replace(/,/g, ''))
+      };
+    }
+
+    const mGain = text.match(/increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i);
+    const mStat = text.match(/training\s+your\s+(strength|defense|speed|dexterity)/i);
+    const mTimes = text.match(/([\d,]+)\s+times?/i);
+    const mEnergy = text.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i);
+    const mHappy = text.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i);
+    const mGym = text.match(/\bin\s+([A-Za-z0-9’'\-\s]+?)\s+increasing/i);
+    const mTo = text.match(/\bto\s+([\d,]+(?:\.\d+)?)/i);
+
+    const directGain = Number(d.strength || d.speed || d.defense || d.dexterity || d.gain || d.stat_gain || 0);
+    const statGain = mGain ? parseFloat(mGain[1].replace(/,/g, '')) : directGain;
+
+    if (mGain || mStat || directGain > 0 || (title || '').toLowerCase().includes('training your')) {
+      return {
+        matched: Boolean(mGain || mStat || directGain > 0),
+        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : Number(d.energy || d.energy_used || 0),
+        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : Number(d.happy || 0),
+        statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
+        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
+        gymName: mGym ? mGym[1].trim() : '',
+        statGain,
+        newStatTotal: mTo ? parseFloat(mTo[1].replace(/,/g, '')) : 0
+      };
+    }
+
+    return null;
   }
 
   function normalizeLogEntry(id, raw) {
     const d = raw.data || {};
+    const title = String(raw.title || '');
+    const gymParsed = parseGymLogText(title, d);
+
     return {
       id: String(id),
       timestamp: Number(raw.timestamp || 0),
-      title: String(raw.title || ''),
+      title,
       category: String(raw.category || ''),
       cost: Number(d.cost_total || d.cost || 0),
       money: Number(d.money || d.total || 0),
       item: d.item || null,
       qty: Number(d.quantity || d.qty || 1),
-      statGain: extractStatGain(raw),
-      happy: Number(d.happy || 0),
-      energy: Number(d.energy || d.energy_used || 0),
+      statGain: gymParsed ? gymParsed.statGain : 0,
+      trainsCount: gymParsed ? gymParsed.trainsCount : 0,
+      energyUsed: gymParsed ? gymParsed.energyUsed : Number(d.energy || d.energy_used || 0),
+      happyUsed: gymParsed ? gymParsed.happyUsed : Number(d.happy || 0),
+      statName: gymParsed ? gymParsed.statName : null,
+      gymName: gymParsed ? gymParsed.gymName : '',
+      newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
+      isGymTrain: Boolean(gymParsed),
       destination: String(d.destination || d.country || '')
     };
   }
@@ -844,7 +913,9 @@
     const liveDrugCd = Number(cd.drug || 0);
     const liveBoosterCd = Number(cd.booster || 0);
     const liveMedicalCd = Number(cd.medical || 0);
-    const hasCdNow = liveDrugCd > 0 || liveBoosterCd > 0;
+    const hasDrugCdNow = liveDrugCd > 0;
+    const hasBoosterCdNow = liveBoosterCd > 0;
+    const hasCdNow = hasDrugCdNow || hasBoosterCdNow;
 
     const steadfast = parseFactionSteadfast(u);
 
@@ -864,8 +935,10 @@
           key: dKey,
           day: dLabel,
           gymTrains: 0,
+          gymLogEntries: 0,
           gymGain: 0,
           gymEnergy: 0,
+          happyUsed: 0,
           xanaxEnergy: 0,
           xanax: 0,
           ecstasy: 0,
@@ -873,15 +946,36 @@
           candy: 0,
           boosters: 0,
           ods: 0,
-          warEnergySpent: 0
+          warEnergySpent: 0,
+          statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 },
+          gymsUsed: new Set()
         };
       }
       const t = l.title.toLowerCase();
+      const gymParsed = l.isGymTrain ? {
+        matched: Boolean(l.statGain > 0 || l.statName),
+        trainsCount: l.trainsCount || 1,
+        energyUsed: l.energyUsed || 10,
+        happyUsed: l.happyUsed || 0,
+        statName: l.statName,
+        statGain: l.statGain || 0,
+        gymName: l.gymName || ''
+      } : parseGymLogText(l.title, l);
 
-      if (t.includes('gym') || t.includes('train')) {
-        dayMap[dKey].gymTrains++;
-        dayMap[dKey].gymGain += l.statGain;
-        dayMap[dKey].gymEnergy += (l.energy || 10);
+      if (gymParsed || t.includes('gym') || t.includes('train')) {
+        const trains = gymParsed ? (gymParsed.trainsCount || 1) : 1;
+        const eUsed = gymParsed ? (gymParsed.energyUsed || 10) : (l.energy || 10);
+        const hUsed = gymParsed ? (gymParsed.happyUsed || 0) : (l.happy || 0);
+        const gain = gymParsed ? (gymParsed.statGain || 0) : (l.statGain || 0);
+        dayMap[dKey].gymTrains += trains;
+        dayMap[dKey].gymLogEntries++;
+        dayMap[dKey].gymGain += gain;
+        dayMap[dKey].gymEnergy += eUsed;
+        dayMap[dKey].happyUsed += hUsed;
+        if (gymParsed?.gymName) dayMap[dKey].gymsUsed.add(gymParsed.gymName);
+        if (gymParsed?.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) {
+          dayMap[dKey].statBreakdown[gymParsed.statName] += gain;
+        }
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++;
         odEvents.push({ day: dLabel, title: l.title });
@@ -939,12 +1033,25 @@
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const gymProg = getGymProgression(curStats);
 
+    const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
+    let realGainSum = 0;
+    let realEnergySum = 0;
+    for (const d of chrono) {
+      if (d.gymGain > 0 && d.gymEnergy > 0) {
+        realGainSum += d.gymGain;
+        realEnergySum += d.gymEnergy;
+      }
+    }
+
     const happyFactor = Math.max(0.5, maxH / 2500);
-    const estGainPerE = Math.max(0.4, Math.min(12.0, ((curStats / 100000) * 1.35 + 0.75) * happyFactor));
+    const formulaGainPerE = Math.max(0.4, Math.min(12.0, ((curStats / 100000) * 1.35 + 0.75) * happyFactor));
+    const observedGainPerE = realEnergySum > 0 ? (realGainSum / realEnergySum) : null;
+    const estGainPerE = observedGainPerE || formulaGainPerE;
+    const gainPerESource = observedGainPerE ? 'Logged Gym Gains' : 'Formula Est.';
+
     const normalBarBaselineGain = maxE * estGainPerE;
     const spikeThreshold = Math.max(normalBarBaselineGain * 2.5, 250);
 
-    const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
     const tagByKey = {};
     for (const d of chrono) {
       tagByKey[d.key] = {
@@ -997,6 +1104,11 @@
       const usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
       const usedCandyOrEcstasyWithoutStack = !flags.isHappyJumpStack && !flags.isHappyJumpBurst && !flags.isXanStack && !flags.isWarStack && (d.candy > 0 || d.ecstasy > 0);
 
+      let stackState = 'none';
+      if (flags.isWarStack) stackState = 'war_stack';
+      else if (flags.isHappyJumpStack || flags.isHappyJumpBurst) stackState = 'hj_stack';
+      else if (flags.isXanStack) stackState = 'xan_stack';
+
       let bucket = 'on_target';
       let statusType = 'matched';
       let statusText = 'On target for suggestions';
@@ -1004,39 +1116,56 @@
       if (flags.isWarStack) {
         bucket = 'on_target';
         statusType = 'war';
-        statusText = `On target — stacking for War (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
+        statusText = `On target — War stack (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
       } else if (flags.isHappyJumpStack || flags.isHappyJumpBurst) {
         bucket = 'on_target';
         statusType = 'hj';
-        statusText = `On target — stacking for Happy Jump (${d.xanax}x Xan, ${d.edvd} eDVD, ${d.ecstasy} Ecstasy)`;
+        statusText = `On target — Happy Jump stack (${d.xanax}x Xan, ${d.edvd} eDVD, ${d.ecstasy} Ecstasy)`;
       } else if (flags.isXanStack) {
         bucket = 'on_target';
         statusType = 'blue';
-        statusText = `On target — Xanax stacking (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
+        statusText = `On target — Xanax stack (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
       } else if (usedCandyOrEcstasyWithoutStack) {
         bucket = 'missed_gains';
         statusType = 'suggest';
-        statusText = `Used Candy/Ecstasy without stacking — could have stacked Xanax/energy first for a bigger boost`;
+        statusText = `Used Candy/Ecstasy without stacking — stack Xanax/energy first for higher gains`;
       } else if (d.gymTrains > 0 && !usedDrugOrBooster && !hasCdNow) {
         bucket = 'missed_gains';
         statusType = 'suggest';
-        statusText = `Trained in gym with no drug/booster and no cooldown — could have stacked/boosted for higher gains`;
+        statusText = `Trained with no drug/booster and no cooldown — stack/boost for higher gains`;
       } else if (hasCdNow) {
         bucket = 'on_target';
         statusType = 'cd';
-        statusText = `${d.xanax}x Xanax • Active Drug CD: ${fmtCd(liveDrugCd)}`;
+        statusText = `${d.xanax}x Xan • Drug CD ${fmtCd(liveDrugCd)} • Boost CD ${fmtCd(liveBoosterCd)}`;
       }
+
+      const gainPerE = d.gymEnergy > 0 && d.gymGain > 0 ? (d.gymGain / d.gymEnergy) : 0;
+      const drugsBoostersList = [];
+      if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
+      if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
+      if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
+      if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
+      if (d.boosters > (d.edvd + d.candy)) drugsBoostersList.push(`${d.boosters - d.edvd - d.candy}x Booster`);
+      if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
 
       return {
         ...d,
         ...flags,
+        stackState,
         totalEnergyTracked,
         usedCandyOrEcstasyWithoutStack,
+        gainPerE,
+        drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None',
+        gymsList: Array.from(d.gymsUsed).join(', '),
         bucket,
         statusType,
         statusText
       };
     });
+
+    const lastDayRow = dailyRows[0] || null;
+    const lastDayStackState = lastDayRow ? lastDayRow.stackState : 'none';
+    const lastDayHasStack = lastDayStackState !== 'none' || (lastDayRow && lastDayRow.xanax > 0 && lastDayRow.gymTrains === 0);
 
     const ratioMap = buildType === 'hank'
       ? { Strength: 1.0, Speed: 0.80, Defense: 0.80, Dexterity: 0.28 }
@@ -1058,36 +1187,72 @@
       ? boostedStats.reduce((a, b) => ((Number(steadfast[b]) || 0) > (Number(steadfast[a]) || 0) ? b : a))
       : statsSorted[0][0];
 
+    const chosenFocusStat = state.statFocus !== 'auto' ? state.statFocus : ratioRecommended.name;
+    const chosenSf = Number(steadfast[chosenFocusStat]) || 0;
+    const bestSf = Number(steadfast[bestBoostedStat]) || 0;
+    const activeTrainStat = (state.statFocus !== 'auto' && chosenSf <= 0 && bestSf > 0) ? bestBoostedStat : chosenFocusStat;
+    const activeSf = Number(steadfast[activeTrainStat]) || 0;
+    const sfMult = 1 + activeSf / 100;
+
+    // 3-column projections: Stacking, Candy, Ecstasy
+    const stackEnergy = Math.max(maxE * 2, 500);
+    const stackProjGain = stackEnergy * estGainPerE * sfMult * 1.12;
+    const stackProjPerDay = (stackEnergy / 2) * estGainPerE * sfMult * 1.12;
+
+    const candyHappyMult = Math.min(2.2, 1 + (250 / Math.max(maxH, 100)) * 0.65);
+    const candyProjGain = maxE * estGainPerE * sfMult * candyHappyMult;
+    const candyProjPerDay = (maxE * 2) * estGainPerE * sfMult * candyHappyMult;
+
+    const ecstasyHappyMult = Math.min(3.5, 1 + (maxH / 2500) * 1.35);
+    const ecstasyEnergy = Math.max(maxE, 250);
+    const ecstasyProjGain = ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult;
+    const ecstasyProjPerDay = ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult;
+
+    let actionHeadline = '';
+    let actionDetail = '';
+
+    if (lastDayHasStack) {
+      const stackLabel = lastDayStackState === 'war_stack'
+        ? 'War stack'
+        : (lastDayStackState === 'hj_stack' ? 'Happy Jump stack' : 'Xanax/energy stack');
+      if (hasBoosterCdNow) {
+        actionHeadline = `Active ${stackLabel} from ${lastDayRow.day} • Booster CD ${fmtCd(liveBoosterCd)}`;
+        actionDetail = `You carried a ${stackLabel} into/from ${lastDayRow.day}. Booster cooldown is active (${fmtCd(liveBoosterCd)}), so hold off on extra boosters/candy until cooldown clears and train ${activeTrainStat} when releasing energy.`;
+      } else {
+        actionHeadline = `Active ${stackLabel} from ${lastDayRow.day} • Booster Ready`;
+        actionDetail = `Last day (${lastDayRow.day}) shows an active stack (${lastDayRow.xanax}x Xanax). Booster cooldown is ready (0m) if you need a happy/ecstasy finish, or train ${activeTrainStat} on stack release.`;
+      }
+    } else if (hasBoosterCdNow) {
+      actionHeadline = `No prior stack on ${lastDayRow ? lastDayRow.day : 'last day'} • Booster CD ${fmtCd(liveBoosterCd)}`;
+      actionDetail = `Booster cooldown is currently running (${fmtCd(liveBoosterCd)}), so skip candy/eDVD/ecstasy right now. ${hasDrugCdNow ? `Drug CD is ${fmtCd(liveDrugCd)} — train available energy on ${activeTrainStat}.` : `Drug CD is ready — you can stack Xanax or train ${activeTrainStat}.`}`;
+    } else {
+      actionHeadline = `No prior stack on ${lastDayRow ? lastDayRow.day : 'last day'} • Booster Ready`;
+      actionDetail = `Both last day's stack state and booster cooldown (0m) are clear. Stack Xanax/energy or apply a Candy/Ecstasy boost before training ${activeTrainStat} (+${activeSf}% Steadfast, ${aMaxLabel(maxE, maxH)}).`;
+    }
+
+    function aMaxLabel(eCap, hCap) {
+      return `${eCap}E cap • ${propInfo.propertyName} ${fmtNum(hCap)}H`;
+    }
+
     let statAdvice = {
-      recommendedStat: ratioRecommended.name,
+      recommendedStat: activeTrainStat,
       note: '',
-      gainDiffText: ''
+      gainDiffText: '',
+      actionHeadline,
+      actionDetail
     };
 
-    if (state.statFocus !== 'auto') {
-      const chosen = state.statFocus;
-      const chosenSf = Number(steadfast[chosen]) || 0;
-      const bestSf = Number(steadfast[bestBoostedStat]) || 0;
+    if (state.statFocus !== 'auto' && chosenSf <= 0 && bestSf > 0) {
       const sampleE = 250;
       const chosenGain = sampleE * estGainPerE * (1 + chosenSf / 100);
       const bestGain = sampleE * estGainPerE * (1 + bestSf / 100);
-      const diff = bestGain - chosenGain;
-
-      if (chosenSf <= 0 && bestSf > 0) {
-        statAdvice.recommendedStat = bestBoostedStat;
-        statAdvice.note = `Faction Steadfast isn't active on ${chosen} (0%), so ${chosen} is not recommended. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ${chosen} ~${fmtNum(chosenGain)} vs. ${bestBoostedStat} ~${fmtNum(bestGain)} (Δ ${diff >= 0 ? '+' : ''}${fmtNum(diff)} stats).`;
-      } else {
-        statAdvice.recommendedStat = chosen;
-        statAdvice.note = chosenSf > 0
-          ? `${chosen} has +${chosenSf}% Faction Steadfast from API.`
-          : `No Faction Steadfast perk detected on ${chosen} in API.`;
-        statAdvice.gainDiffText = `Per ${sampleE}E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ~${fmtNum(chosenGain)} est. stats.`;
-      }
+      statAdvice.note = `Faction Steadfast isn't active on ${chosenFocusStat} (0%), so ${chosenFocusStat} is not recommended. Train ${bestBoostedStat} (+${bestSf}% Steadfast) instead.`;
+      statAdvice.gainDiffText = `Per ${sampleE}E (${gainPerESource}): ${chosenFocusStat} ~${fmtGain(chosenGain)} vs. ${bestBoostedStat} ~${fmtGain(bestGain)}.`;
     } else {
-      const recSf = Number(steadfast[ratioRecommended.name]) || 0;
-      statAdvice.note = `Based on ${buildType.toUpperCase()} ratio, ${ratioRecommended.name} has the biggest gap (${recSf > 0 ? `+${recSf}%` : '0%'} Faction Steadfast).`;
-      statAdvice.gainDiffText = `Est. gain per 250E (${maxE}E cap, ${propInfo.propertyName} ${fmtNum(maxH)}H): ~${fmtNum(250 * estGainPerE * (1 + recSf / 100))} stats.`;
+      statAdvice.note = state.statFocus !== 'auto'
+        ? `${activeTrainStat} selected (${activeSf > 0 ? `+${activeSf}%` : '0%'} Faction Steadfast).`
+        : `Based on ${buildType.toUpperCase()} ratio, ${activeTrainStat} has the biggest gap (${activeSf > 0 ? `+${activeSf}%` : '0%'} Faction Steadfast).`;
+      statAdvice.gainDiffText = `Observed pace: ~${fmtGain(estGainPerE)} stats/E (${gainPerESource}, ${aMaxLabel(maxE, maxH)}).`;
     }
 
     const unlockStat = boostedStats.includes(statsSorted[0][0]) ? statsSorted[0][0] : bestBoostedStat;
@@ -1174,6 +1339,9 @@
       };
     });
 
+    const totalLoggedGainAll = chrono.reduce((s, d) => s + d.gymGain, 0);
+    const totalLoggedTrainsAll = chrono.reduce((s, d) => s + d.gymTrains, 0);
+
     return {
       signupTs, earliestTs, spanDays,
       horizonDays,
@@ -1181,8 +1349,13 @@
       curE, maxE, curH, maxH,
       propertyName: propInfo.propertyName,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
+      estGainPerE, gainPerESource, totalLoggedGainAll, totalLoggedTrainsAll,
+      stackProjection: { energy: stackEnergy, sessionGain: stackProjGain, dailyGain: stackProjPerDay },
+      candyProjection: { sessionGain: candyProjGain, dailyGain: candyProjPerDay },
+      ecstasyProjection: { energy: ecstasyEnergy, sessionGain: ecstasyProjGain, dailyGain: ecstasyProjPerDay },
+      lastDayRow, lastDayStackState, lastDayHasStack,
       avgXanaxDay, totalXanax, totalEcstasy,
-      odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasCdNow,
+      odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow,
       habitDailyStats, optDailyStats,
       enrichedFlights, swissRehabTrips, totalSwissRehabCost, rehabCostEst,
       avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
@@ -1429,6 +1602,10 @@
     } else if (state.page === 'gym') {
       const filteredRows = filterGymRows(a.dailyRows);
       const sf = a.steadfast;
+      const isGainsTab = state.gymSubTab === 'gains';
+      const filteredGainsSum = filteredRows.reduce((s, r) => s + r.gymGain, 0);
+      const filteredTrainsSum = filteredRows.reduce((s, r) => s + r.gymTrains, 0);
+      const filteredEnergySum = filteredRows.reduce((s, r) => s + r.gymEnergy, 0);
 
       root.innerHTML = `
         <div class="kpi-grid">
@@ -1439,9 +1616,9 @@
             <div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>
           </div>
           <div class="card">
-            <div class="muted">Next Gym Stat Suggestion</div>
-            <div style="font-size:14px;font-weight:700;" class="tag-green">${a.unlockSuggestion}</div>
-            <div class="muted">Total Battle Stats: ${fmtNum(a.curStats)}</div>
+            <div class="muted">Logged Stats Gained (Synced)</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div>
+            <div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div>
           </div>
           <div class="card">
             <div class="muted">OD Tracker</div>
@@ -1456,7 +1633,7 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Suggested Habit</h3>
+          <h3 style="margin-top:0;">Suggested</h3>
           <div class="controls-row">
             <label class="muted">Plan:
               <select id="gymPlanSelect">
@@ -1475,13 +1652,35 @@
             </label>
           </div>
 
-          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-top:8px;">
-            <div><b>Suggested Train:</b> <span class="tag-green">${a.statAdvice.recommendedStat}</span> — ${a.statAdvice.note}</div>
-            <div class="muted" style="margin-top:4px;">${a.statAdvice.gainDiffText}</div>
-            <div class="muted" style="margin-top:4px;"><b>Next Gym Path:</b> ${a.unlockSuggestion}</div>
+          <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+            <div><b>Last-Day Stack & Booster Check:</b> <span class="${a.lastDayHasStack ? 'tag-blue' : 'tag-amber'}">${a.statAdvice.actionHeadline}</span></div>
+            <div class="muted" style="margin-top:4px;">${a.statAdvice.actionDetail}</div>
+            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${a.statAdvice.recommendedStat}</span> — ${a.statAdvice.note} <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
+            <div class="muted" style="margin-top:3px;"><b>Next Gym Path:</b> ${a.unlockSuggestion}</div>
           </div>
 
-          <table style="margin-top:12px;">
+          <div class="proj-3col">
+            <div class="proj-box">
+              <div class="tag-blue" style="font-size:13px;">Stacking Projection</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.stackProjection.sessionGain)} <span class="muted">/ ${fmtNum(a.stackProjection.energy)}E stack</span></div>
+              <div class="muted" style="margin-top:4px;">Est. daily pace: <b>+${fmtGain(a.stackProjection.dailyGain)}</b>/day</div>
+              <div class="muted">Best when stacking Xanax/energy before bulk gym trains.</div>
+            </div>
+            <div class="proj-box">
+              <div class="tag-amber" style="font-size:13px;">Candy Projection</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.candyProjection.sessionGain)} <span class="muted">/ ${a.maxE}E bar</span></div>
+              <div class="muted" style="margin-top:4px;">Est. daily pace: <b>+${fmtGain(a.candyProjection.dailyGain)}</b>/day</div>
+              <div class="muted">${a.hasBoosterCdNow ? `Booster CD active (${fmtCd(a.liveBoosterCd)})` : 'Booster slot ready (0m CD)'}</div>
+            </div>
+            <div class="proj-box">
+              <div class="tag-purple" style="font-size:13px;">Ecstasy Projection</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(a.ecstasyProjection.sessionGain)} <span class="muted">/ ${fmtNum(a.ecstasyProjection.energy)}E run</span></div>
+              <div class="muted" style="margin-top:4px;">Est. daily pace: <b>+${fmtGain(a.ecstasyProjection.dailyGain)}</b>/day</div>
+              <div class="muted">Happy multiplier scaled to ${a.propertyName} (${fmtNum(a.maxH)}H).</div>
+            </div>
+          </div>
+
+          <table>
             <thead><tr><th>Stat</th><th>Current</th><th>Target</th><th>Weight</th><th>Faction Steadfast</th></tr></thead>
             <tbody>
               ${a.targets.map((t) => {
@@ -1501,15 +1700,24 @@
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Daily Gym Log, Energy & Cooldown Comparison (TCT)</h3>
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h3 style="margin:0;">${isGainsTab ? 'Stats Gained — Current Synced Days (TCT)' : 'Daily Gym Log (TCT)'}</h3>
+            <div class="controls-row" style="margin-bottom:0;">
+              <button class="secondary gym-tab-btn ${!isGainsTab ? 'active' : ''}" data-gymtab="log">Daily Log</button>
+              <button class="secondary gym-tab-btn ${isGainsTab ? 'active' : ''}" data-gymtab="gains">Stats Gained</button>
+            </div>
+          </div>
+
           <div class="controls-row">
-            <label class="muted">View:
-              <select id="gymViewSelect">
-                <option value="everyday" ${state.gymFilter === 'everyday' ? 'selected' : ''}>Everyday</option>
-                <option value="missed_gains" ${state.gymFilter === 'missed_gains' ? 'selected' : ''}>Missed Gains</option>
-                <option value="on_target" ${state.gymFilter === 'on_target' ? 'selected' : ''}>On Target</option>
-              </select>
-            </label>
+            ${!isGainsTab ? `
+              <label class="muted">Filter:
+                <select id="gymViewSelect">
+                  <option value="everyday" ${state.gymFilter === 'everyday' ? 'selected' : ''}>Everyday</option>
+                  <option value="missed_gains" ${state.gymFilter === 'missed_gains' ? 'selected' : ''}>Missed Gains</option>
+                  <option value="on_target" ${state.gymFilter === 'on_target' ? 'selected' : ''}>On Target</option>
+                </select>
+              </label>
+            ` : ''}
 
             <button class="secondary preset-btn ${state.gymPreset === 'last7d' ? 'active' : ''}" data-preset="last7d">Last 7d</button>
             <button class="secondary preset-btn ${state.gymPreset === 'last14d' ? 'active' : ''}" data-preset="last14d">Last 14d</button>
@@ -1525,43 +1733,97 @@
             </span>
           </div>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Date (TCT)</th>
-                <th>Trains</th>
-                <th>Energy Tracked</th>
-                <th>Xanax / Boosters / ODs</th>
-                <th>Suggested Habit & Cooldown Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${filteredRows.slice(0, 60).map((r) => {
-                const cls = r.statusType === 'matched' ? 'tag-green'
-                  : (r.statusType === 'war' ? 'tag-amber'
-                  : (r.statusType === 'hj' ? 'tag-purple'
-                  : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
+          ${isGainsTab ? `
+            <div class="muted" style="margin-bottom:10px;">
+              Selected Window Total: <b class="tag-green">+${fmtGain(filteredGainsSum)}</b> stats gained •
+              <b>${fmtNum(filteredTrainsSum)}</b> trains •
+              <b>${fmtNum(filteredEnergySum)}E</b> used
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date (TCT)</th>
+                  <th>Trains</th>
+                  <th>Stats Gained</th>
+                  <th>Energy & Happy Used</th>
+                  <th>Stat / Gym Breakdown</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredRows.slice(0, 60).map((r) => {
+                  const sb = r.statBreakdown || {};
+                  const parts = [];
+                  if (sb.Strength > 0) parts.push(`STR +${fmtGain(sb.Strength)}`);
+                  if (sb.Defense > 0) parts.push(`DEF +${fmtGain(sb.Defense)}`);
+                  if (sb.Speed > 0) parts.push(`SPD +${fmtGain(sb.Speed)}`);
+                  if (sb.Dexterity > 0) parts.push(`DEX +${fmtGain(sb.Dexterity)}`);
+                  const extra = [parts.join(' • '), r.gymsList].filter(Boolean).join(' • ');
+                  return `
+                    <tr>
+                      <td><b>${r.day}</b></td>
+                      <td><b>${fmtNum(r.gymTrains)}</b> <span class="muted">(${r.gymLogEntries} logs)</span></td>
+                      <td class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</td>
+                      <td>${fmtNum(r.gymEnergy)}E • ${fmtNum(r.happyUsed)}H ${r.gainPerE > 0 ? `<span class="muted">(${r.gainPerE.toFixed(2)}/E)</span>` : ''}</td>
+                      <td class="muted">${extra || '—'}</td>
+                    </tr>
+                  `;
+                }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
+              </tbody>
+            </table>
+          ` : `
+            <table>
+              <thead>
+                <tr>
+                  <th>Date (TCT)</th>
+                  <th>Trains</th>
+                  <th>Stats Gained</th>
+                  <th>Drugs / Boosters Used</th>
+                  <th>Suggested</th>
+                  <th>Suggested</th>
+                  <th>Suggested</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredRows.slice(0, 60).map((r) => {
+                  let badges = '';
+                  if (r.isWarStack) badges += `<span class="badge badge-war">War Stack</span>`;
+                  if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
+                  if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stack</span>`;
 
-                let badges = '';
-                if (r.isWarStack) badges += `<span class="badge badge-war">War Stacking</span>`;
-                if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
-                if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stacking</span>`;
+                  const nextStepText = r.stackState !== 'none'
+                    ? `On target (${r.xanax}x Xan, ${fmtNum(r.totalEnergyTracked)}E)`
+                    : (a.hasBoosterCdNow ? `Wait Booster CD (${fmtCd(a.liveBoosterCd)})` : `Train ${a.statAdvice.recommendedStat}`);
 
-                return `
-                  <tr>
-                    <td><b>${r.day}</b></td>
-                    <td>
-                      <b>${r.gymTrains}</b>
-                      ${badges ? `<div>${badges}</div>` : ''}
-                    </td>
-                    <td>${fmtNum(r.totalEnergyTracked)}E <span class="muted">(Gym ${fmtNum(r.gymEnergy)}E + Xan ${fmtNum(r.xanaxEnergy)}E)</span></td>
-                    <td>${r.xanax}x Xan • ${r.edvd} eDVD • ${r.ecstasy} Ecstasy • ${r.candy} Candy • ${r.ods} OD</td>
-                    <td class="${cls}">${r.statusText}</td>
-                  </tr>
-                `;
-              }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
-            </tbody>
-          </table>
+                  const boostPlanText = a.hasBoosterCdNow
+                    ? `Skip booster (${fmtCd(a.liveBoosterCd)} CD)`
+                    : (r.usedCandyOrEcstasyWithoutStack ? 'Stack before Candy/Ecstasy' : `Stack / Candy / Ecstasy ready`);
+
+                  const statusCls = r.statusType === 'matched' ? 'tag-green'
+                    : (r.statusType === 'war' ? 'tag-amber'
+                    : (r.statusType === 'hj' ? 'tag-purple'
+                    : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
+
+                  return `
+                    <tr>
+                      <td><b>${r.day}</b></td>
+                      <td>
+                        <b>${fmtNum(r.gymTrains)}</b>
+                        ${badges ? `<div>${badges}</div>` : ''}
+                      </td>
+                      <td class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">
+                        ${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}
+                        <div class="muted">${fmtNum(r.gymEnergy)}E</div>
+                      </td>
+                      <td>${r.drugsBoostersSummary}</td>
+                      <td class="${statusCls}">${nextStepText}</td>
+                      <td class="muted">${boostPlanText}</td>
+                      <td class="${statusCls}">${r.statusText}</td>
+                    </tr>
+                  `;
+                }).join('') || `<tr><td colspan="7" class="muted">No days match this filter.</td></tr>`}
+              </tbody>
+            </table>
+          `}
         </div>
 
         <div class="card">
@@ -1577,6 +1839,13 @@
         </div>
       `;
 
+      document.querySelectorAll('.gym-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.gymSubTab = btn.dataset.gymtab;
+          saveConfig();
+          renderPage();
+        });
+      });
       document.getElementById('gymPlanSelect').addEventListener('change', (e) => {
         state.buildType = e.target.value;
         saveConfig();
@@ -1587,11 +1856,14 @@
         saveConfig();
         renderPage();
       });
-      document.getElementById('gymViewSelect').addEventListener('change', (e) => {
-        state.gymFilter = e.target.value;
-        saveConfig();
-        renderPage();
-      });
+      const gymViewSelect = document.getElementById('gymViewSelect');
+      if (gymViewSelect) {
+        gymViewSelect.addEventListener('change', (e) => {
+          state.gymFilter = e.target.value;
+          saveConfig();
+          renderPage();
+        });
+      }
       document.querySelectorAll('.preset-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           state.gymPreset = btn.dataset.preset;
