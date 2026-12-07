@@ -332,6 +332,20 @@
     { name: 'Isabel’s', energyPerTrain: 10, reqStats: 100000000 }
   ];
 
+  const COUNTRY_ID_MAP = {
+    1: 'MEXICO',
+    2: 'CAYMAN ISLANDS',
+    3: 'CANADA',
+    4: 'HAWAII',
+    5: 'UNITED KINGDOM',
+    6: 'ARGENTINA',
+    7: 'SWITZERLAND',
+    8: 'JAPAN',
+    9: 'CHINA',
+    10: 'UAE',
+    11: 'SOUTH AFRICA'
+  };
+
   const KNOWN_COUNTRIES = [
     'mexico',
     'cayman islands',
@@ -532,24 +546,49 @@
     };
   }
 
+  function matchCountryFromString(str) {
+    if (!str) return '';
+    const c = String(str).toLowerCase().trim();
+    if (!c) return '';
+    for (const country of KNOWN_COUNTRIES) {
+      if (c.includes(country)) return country.toUpperCase();
+    }
+    if (/\buk\b/.test(c)) return 'UNITED KINGDOM';
+    if (/\buae\b/.test(c) || c.includes('dubai')) return 'UAE';
+    return '';
+  }
+
   function extractDestinationFromTextOrData(title, d) {
-    const rawDest = d.destination ?? d.country ?? d.to;
-    if (typeof rawDest === 'string' && rawDest.trim() && !/^\d+$/.test(rawDest.trim())) {
-      return rawDest.trim().toUpperCase();
-    }
+    const obj = (d && typeof d === 'object') ? d : {};
+    const directKeys = ['destination', 'country', 'to', 'location', 'place', 'origin', 'from', 'city'];
 
-    const candidates = [
-      rawDest,
-      title
-    ].filter((v) => v !== undefined && v !== null).map((v) => String(v).toLowerCase());
-
-    for (const c of candidates) {
-      for (const country of KNOWN_COUNTRIES) {
-        if (c.includes(country)) return country.toUpperCase();
+    for (const k of directKeys) {
+      const val = obj[k];
+      if (typeof val === 'string' && val.trim() && !/^\d+$/.test(val.trim())) {
+        const matched = matchCountryFromString(val);
+        return matched || val.trim().toUpperCase();
       }
-      if (/\buk\b/.test(c)) return 'UNITED KINGDOM';
-      if (/\buae\b/.test(c) || c.includes('dubai')) return 'UAE';
     }
+
+    const idKeys = ['country_id', 'destination_id', 'location_id', 'country'];
+    for (const k of idKeys) {
+      const val = obj[k];
+      if (typeof val === 'number' || (typeof val === 'string' && /^\d+$/.test(val.trim()))) {
+        const num = parseInt(String(val).trim(), 10);
+        if (COUNTRY_ID_MAP[num]) return COUNTRY_ID_MAP[num];
+      }
+    }
+
+    const fromTitle = matchCountryFromString(title);
+    if (fromTitle) return fromTitle;
+
+    for (const val of Object.values(obj)) {
+      if (typeof val === 'string') {
+        const m = matchCountryFromString(val);
+        if (m) return m;
+      }
+    }
+
     return '';
   }
 
@@ -701,6 +740,7 @@
         const rows = (req.result || []).map((r) => {
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
+          const freshDest = tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r);
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
@@ -716,7 +756,7 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            destination: tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r) || ''
+            destination: freshDest || r.destination || 'Abroad'
           };
         });
         resolve(rows);
@@ -1414,7 +1454,7 @@
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const qty = tradeParsed.qty;
-          const destLabel = tradeParsed.destination || 'Abroad';
+          const destLabel = tradeParsed.destination || extractDestinationFromTextOrData(l.title, dObj) || l.destination || 'Abroad';
           abroadBuyTotal += cost;
           pushBuyLot(tradeParsed.itemId, qty, cost, destLabel);
 
