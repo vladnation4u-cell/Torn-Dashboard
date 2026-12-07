@@ -162,6 +162,11 @@
     border: 1px solid rgba(192, 132, 252, 0.45);
     color: var(--purple);
   }
+  .badge-cj {
+    background: rgba(52, 211, 153, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: var(--green);
+  }
   .banner {
     background: #1c1917;
     border: 1px solid #44403c;
@@ -275,8 +280,8 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'torn_companion_cfg_v5';
-  const DB_NAME = 'TornPlannerDB_v6';
+  const CFG_KEY = 'torn_companion_cfg_v6';
+  const DB_NAME = 'TornPlannerDB_v7';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -588,9 +593,7 @@
         happyUsed: parseFloat(mFull[2].replace(/,/g, '')),
         statName: statCap,
         trainsCount: parseInt(mFull[4].replace(/,/g, ''), 10) || 1,
-        gymName: mFull[5].trim(),
-        statGain: parseFloat(mFull[6].replace(/,/g, '')),
-        newStatTotal: parseFloat(mFull[7].replace(/,/g, ''))
+        statGain: parseFloat(mFull[6].replace(/,/g, ''))
       };
     }
 
@@ -604,8 +607,6 @@
     const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
     const mEnergy = combinedText.match(/used\s+([\d,]+(?:\.\d+)?)\s+energy/i);
     const mHappy = combinedText.match(/and\s+([\d,]+(?:\.\d+)?)\s+happiness/i);
-    const mGym = combinedText.match(/\bin\s+([A-Za-z0-9’'\-\s]+?)\s+increasing/i);
-    const mTo = combinedText.match(/\bto\s+([\d,]+(?:\.\d+)?)/i);
 
     const dataGain = extractNumericField(d, ['gain', 'stat_gain', 'strength', 'defense', 'speed', 'dexterity', 'stats']);
     const dataEnergy = extractNumericField(d, ['energy', 'energy_used']);
@@ -629,9 +630,7 @@
         happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : dataHappy,
         statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
         trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : (dataTimes || 1),
-        gymName: mGym ? mGym[1].trim() : '',
-        statGain,
-        newStatTotal: mTo ? parseFloat(mTo[1].replace(/,/g, '')) : 0
+        statGain
       };
     }
 
@@ -657,8 +656,6 @@
       energyUsed: gymParsed ? gymParsed.energyUsed : Number(d.energy || d.energy_used || 0),
       happyUsed: gymParsed ? gymParsed.happyUsed : Number(d.happy || 0),
       statName: gymParsed ? gymParsed.statName : null,
-      gymName: gymParsed ? gymParsed.gymName : '',
-      newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
       destination: String(d.destination || d.country || '')
     };
@@ -996,8 +993,7 @@
           boosters: 0,
           ods: 0,
           warEnergySpent: 0,
-          statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 },
-          gymsUsed: new Set()
+          statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 }
         };
       }
       const t = l.title.toLowerCase();
@@ -1007,8 +1003,7 @@
         energyUsed: l.energyUsed || 10,
         happyUsed: l.happyUsed || 0,
         statName: l.statName,
-        statGain: l.statGain || 0,
-        gymName: l.gymName || ''
+        statGain: l.statGain || 0
       } : parseGymLogText(l.title, l);
 
       if (gymParsed) {
@@ -1021,7 +1016,6 @@
         dayMap[dKey].gymGain += gain;
         dayMap[dKey].gymEnergy += eUsed;
         dayMap[dKey].happyUsed += hUsed;
-        if (gymParsed.gymName) dayMap[dKey].gymsUsed.add(gymParsed.gymName);
         if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) {
           dayMap[dKey].statBreakdown[gymParsed.statName] += gain;
         }
@@ -1108,14 +1102,23 @@
         isWarStack: false,
         isHappyJumpStack: false,
         isHappyJumpBurst: false,
+        isCandyJumpBurst: false,
         isXanStack: false
       };
     }
 
+    // Happy Jump: ~1000E stacked + 5 eDVDs + 1 Ecstasy
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
-      const hasJumpSpike = d.gymTrains > 0 && d.gymGain >= spikeThreshold && (d.edvd > 0 || d.ecstasy > 0);
-      if (hasJumpSpike) {
+      const totalEInWindow = d.gymEnergy + d.xanaxEnergy;
+      const isHappyJump =
+        d.gymTrains > 0 &&
+        d.gymGain >= spikeThreshold &&
+        d.edvd >= 5 &&
+        d.ecstasy >= 1 &&
+        totalEInWindow >= 900;
+
+      if (isHappyJump) {
         tagByKey[d.key].isHappyJumpBurst = true;
         for (let j = i - 1; j >= 0; j--) {
           const prev = chrono[j];
@@ -1123,6 +1126,16 @@
           if (!growingOrStacking) break;
           tagByKey[prev.key].isHappyJumpStack = true;
         }
+      }
+    }
+
+    // Candy Jump: uses Candy (typically with Ecstasy and/or stacked energy/trains), without a 5-eDVD Happy Jump
+    for (let i = 0; i < chrono.length; i++) {
+      const d = chrono[i];
+      if (tagByKey[d.key].isHappyJumpBurst || tagByKey[d.key].isHappyJumpStack) continue;
+      const isCandyJump = d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0);
+      if (isCandyJump) {
+        tagByKey[d.key].isCandyJumpBurst = true;
       }
     }
 
@@ -1142,7 +1155,7 @@
 
     for (const d of chrono) {
       const flags = tagByKey[d.key];
-      if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && d.xanax > 0) {
+      if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && !flags.isCandyJumpBurst && d.xanax > 0) {
         flags.isXanStack = true;
       }
     }
@@ -1151,11 +1164,18 @@
       const flags = tagByKey[d.key];
       const totalEnergyTracked = d.gymEnergy + d.xanaxEnergy;
       const usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
-      const usedCandyOrEcstasyWithoutStack = !flags.isHappyJumpStack && !flags.isHappyJumpBurst && !flags.isXanStack && !flags.isWarStack && (d.candy > 0 || d.ecstasy > 0);
+      const usedCandyOrEcstasyWithoutStack =
+        !flags.isHappyJumpStack &&
+        !flags.isHappyJumpBurst &&
+        !flags.isCandyJumpBurst &&
+        !flags.isXanStack &&
+        !flags.isWarStack &&
+        (d.candy > 0 || d.ecstasy > 0);
 
       let stackState = 'none';
       if (flags.isWarStack) stackState = 'war_stack';
       else if (flags.isHappyJumpStack || flags.isHappyJumpBurst) stackState = 'hj_stack';
+      else if (flags.isCandyJumpBurst) stackState = 'cj_jump';
       else if (flags.isXanStack) stackState = 'xan_stack';
 
       let bucket = 'on_target';
@@ -1169,7 +1189,11 @@
       } else if (flags.isHappyJumpStack || flags.isHappyJumpBurst) {
         bucket = 'on_target';
         statusType = 'hj';
-        statusText = `On target — Happy Jump stack (${d.xanax}x Xan, ${d.edvd} eDVD, ${d.ecstasy} Ecstasy)`;
+        statusText = `On target — Happy Jump (${d.xanax}x Xan, ${d.edvd} eDVD, ${d.ecstasy} Ecstasy)`;
+      } else if (flags.isCandyJumpBurst) {
+        bucket = 'on_target';
+        statusType = 'matched';
+        statusText = `On target — Candy Jump (${d.candy}x Candy, ${d.ecstasy}x Ecstasy, ${fmtNum(d.gymEnergy)}E)`;
       } else if (flags.isXanStack) {
         bucket = 'on_target';
         statusType = 'blue';
@@ -1188,7 +1212,6 @@
         statusText = `${d.xanax}x Xan • Drug CD ${fmtCd(liveDrugCd)} • Boost CD ${fmtCd(liveBoosterCd)}`;
       }
 
-      const gainPerE = d.gymEnergy > 0 && d.gymGain > 0 ? (d.gymGain / d.gymEnergy) : 0;
       const drugsBoostersList = [];
       if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
       if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
@@ -1204,15 +1227,18 @@
       if (sb.Speed > 0) statParts.push(`SPD +${fmtGain(sb.Speed)}`);
       if (sb.Dexterity > 0) statParts.push(`DEX +${fmtGain(sb.Dexterity)}`);
 
+      const ehParts = [`${fmtNum(d.gymEnergy)}E`];
+      if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
+
       return {
         ...d,
         ...flags,
         stackState,
         totalEnergyTracked,
         usedCandyOrEcstasyWithoutStack,
-        gainPerE,
         drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None',
-        statBreakdownLabel: [statParts.join(' • '), Array.from(d.gymsUsed).join(', ')].filter(Boolean).join(' • '),
+        ehLabel: ehParts.join(' • '),
+        statBreakdownLabel: statParts.join(' • '),
         bucket,
         statusType,
         statusText
@@ -1237,7 +1263,6 @@
       return { name, current, target, deficit, deficitPct, weightPct: Math.round(w * 100) };
     });
 
-    // Maximize stats by current gym & Faction Steadfast
     const maxStatsCandidate = ['Strength', 'Defense', 'Speed', 'Dexterity'].reduce((best, cur) => {
       const bestSf = Number(steadfast[best]) || 0;
       const curSf = Number(steadfast[cur]) || 0;
@@ -1788,6 +1813,7 @@
                 let badges = '';
                 if (r.isWarStack) badges += `<span class="badge badge-war">War Stack</span>`;
                 if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
+                if (r.isCandyJumpBurst) badges += `<span class="badge badge-cj">Candy Jump</span>`;
                 if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stack</span>`;
 
                 const primaryAction = r.stackState !== 'none'
@@ -1812,7 +1838,7 @@
                     </td>
                     <td>
                       <span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>
-                      <div class="muted">${fmtNum(r.gymEnergy)}E${r.happyUsed > 0 ? ` • ${fmtNum(r.happyUsed)}H` : ''}</div>
+                      <div class="muted">${r.ehLabel}</div>
                       ${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}
                     </td>
                     <td>${r.drugsBoostersSummary}</td>
