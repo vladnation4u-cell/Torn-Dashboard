@@ -99,7 +99,7 @@
   .controls-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
     margin-bottom: 14px;
   }
@@ -125,13 +125,15 @@
     background: var(--panel-2);
     color: var(--text);
     border: 1px solid var(--border);
-    padding: 7px 11px;
+    padding: 6px 10px;
     border-radius: 6px;
     font-weight: 600;
     cursor: pointer;
     font-size: 12px;
   }
-  button.preset-btn.active {
+  button.preset-btn.active,
+  button.cycle-btn.active,
+  button.chart-mode-btn.active {
     background: var(--accent-soft);
     border-color: rgba(248, 113, 113, 0.5);
     color: #fca5a5;
@@ -260,7 +262,7 @@
 
 <script>
 (() => {
-  const CFG_KEY = 'torn_companion_cfg_v2';
+  const CFG_KEY = 'torn_companion_cfg_v3';
   const DB_NAME = 'TornPlannerDB_v4';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -401,7 +403,9 @@
     gymPreset: 'last7d',
     gymStartStr: '',
     gymEndStr: '',
-    statFocus: 'auto'
+    statFocus: 'auto',
+    trajectoryHorizon: '30',
+    overviewChartMode: 'networth'
   };
 
   function openDB() {
@@ -471,6 +475,8 @@
     if (cfg.gymStartStr) state.gymStartStr = cfg.gymStartStr;
     if (cfg.gymEndStr) state.gymEndStr = cfg.gymEndStr;
     if (cfg.statFocus) state.statFocus = cfg.statFocus;
+    if (cfg.trajectoryHorizon) state.trajectoryHorizon = String(cfg.trajectoryHorizon);
+    if (cfg.overviewChartMode) state.overviewChartMode = cfg.overviewChartMode === 'stats' ? 'stats' : 'networth';
   }
 
   function saveConfig() {
@@ -481,7 +487,9 @@
       gymPreset: state.gymPreset,
       gymStartStr: state.gymStartStr,
       gymEndStr: state.gymEndStr,
-      statFocus: state.statFocus
+      statFocus: state.statFocus,
+      trajectoryHorizon: state.trajectoryHorizon,
+      overviewChartMode: state.overviewChartMode
     };
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
     return cfg;
@@ -802,11 +810,20 @@
     return { currentGym, nextGym, pctToNext, statsNeeded };
   }
 
+  function getGymTierAtStats(statTotal) {
+    let tier = GYM_TIERS[0];
+    for (const g of GYM_TIERS) {
+      if (statTotal >= g.reqStats) tier = g;
+    }
+    return tier.name;
+  }
+
   function computeAnalytics() {
     const u = state.user || {};
     const logs = state.logs || [];
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
-    const horizonDays = 30;
+    const horizonDays = Math.max(7, Math.min(90, parseInt(state.trajectoryHorizon, 10) || 30));
+    const maxSimDays = 90;
     const travelCap = 29;
     const rehabCostEst = 7500000;
     const bankApr = 65;
@@ -1113,12 +1130,22 @@
     const optDailyStats = (360 + 3 * 250) * estGainPerE * 1.1;
 
     const dailyRate = (bankApr / 100) / 365;
+    const anchorTs = latestTs || Math.floor(Date.now() / 1000);
+    const anchorKey = dateKeyTCT(anchorTs);
     const series = [];
     let hNW = curNW, hBank = curBank, hS = curStats;
     let oNW = curNW, oBank = curBank, oS = curStats;
 
-    for (let d = 0; d <= horizonDays; d++) {
-      series.push({ day: d, hNW, oNW, hS, oS });
+    for (let d = 0; d <= maxSimDays; d++) {
+      series.push({
+        day: d,
+        tctDate: fmtDateTCT(anchorTs + d * 86400),
+        tctKey: shiftDateKeyTCT(anchorKey, d),
+        hNW,
+        oNW,
+        hS,
+        oS
+      });
       const hy = hBank * dailyRate;
       hBank = Math.min(2000000000, hBank + hy);
       hNW = Math.max(0, hNW + hy + habitDailyCash);
@@ -1130,8 +1157,26 @@
       oS += optDailyStats;
     }
 
+    const milestoneDays = [7, 14, 30, 60, 90].filter((n) => n <= horizonDays);
+    const cycleMilestones = milestoneDays.map((dayNum) => {
+      const pt = series[dayNum] || series[series.length - 1];
+      return {
+        day: dayNum,
+        tctDate: pt.tctDate,
+        hNW: pt.hNW,
+        oNW: pt.oNW,
+        nwDelta: pt.oNW - pt.hNW,
+        hS: pt.hS,
+        oS: pt.oS,
+        statDelta: pt.oS - pt.hS,
+        hGym: getGymTierAtStats(pt.hS),
+        oGym: getGymTierAtStats(pt.oS)
+      };
+    });
+
     return {
       signupTs, earliestTs, spanDays,
+      horizonDays,
       donatorInfo,
       curE, maxE, curH, maxH,
       propertyName: propInfo.propertyName,
@@ -1144,7 +1189,7 @@
       bazaarBuy, bazaarSell, bazaarNetDay, tradeIn, tradeOut, tradeNetDay,
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
       wallet: Number(u.money_onhand || 0),
-      habitDailyCash, optDailyCash, series
+      habitDailyCash, optDailyCash, series, cycleMilestones
     };
   }
 
@@ -1224,7 +1269,7 @@
     `;
   }
 
-  function renderChartSvg(series) {
+  function renderChartSvg(series, formatter = fmtMoney) {
     if (!series || series.length < 2) return '';
     const w = 860, h = 210, pad = 32;
     const maxV = Math.max(...series.map((p) => Math.max(p.hNW, p.oNW)), 1);
@@ -1241,9 +1286,9 @@
         <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" />
         <path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" />
         <path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" />
-        <text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${fmtMoney(series[0].hNW)})</text>
-        <text x="${w - pad - 120}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day}</text>
-        <text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${fmtMoney(maxV)}</text>
+        <text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text>
+        <text x="${w - pad - 155}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate})</text>
+        <text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text>
       </svg>
     `;
   }
@@ -1258,21 +1303,96 @@
 
     const a = computeAnalytics();
     renderLiveTopStrip(a);
-    const lastPt = a.series[a.series.length - 1];
+    const activeSeries = a.series.slice(0, a.horizonDays + 1);
+    const targetPt = activeSeries[activeSeries.length - 1];
     const don = formatDonatorDisplay(a.donatorInfo);
 
     if (state.page === 'overview') {
+      const isStatsMode = state.overviewChartMode === 'stats';
+      const chartSeries = activeSeries.map((p) => ({
+        day: p.day,
+        tctDate: p.tctDate,
+        hNW: isStatsMode ? p.hS : p.hNW,
+        oNW: isStatsMode ? p.oS : p.oNW
+      }));
+
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Day 1 / Earliest Log (TCT)</div><div style="font-size:16px;font-weight:700;">${fmtDateTCT(a.signupTs)} / ${fmtDateTCT(a.earliestTs)}</div><div class="muted">${fmtNum(state.logs.length)} logs stored</div></div>
-          <div class="card"><div class="muted">Current Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(lastPt.hNW)}</div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)}</div></div>
-          <div class="card"><div class="muted">Suggested Habit (${lastPt.day}d NW)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(lastPt.oNW)}</div><div class="muted">Net/day: ${fmtMoney(a.optDailyCash)}</div></div>
-          <div class="card"><div class="muted">Gym Progression</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to next gym</div></div>
+          <div class="card">
+            <div class="muted">Current Gym Stats</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.curStats)}</div>
+            <div class="muted">${a.gymProg.currentGym.name} (${a.gymProg.pctToNext.toFixed(1)}% to next)</div>
+          </div>
+          <div class="card">
+            <div class="muted">Current Habit (${a.horizonDays}d Stats)</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div>
+            <div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div>
+          </div>
+          <div class="card">
+            <div class="muted">Suggested Habit (${a.horizonDays}d Stats)</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div>
+            <div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div>
+          </div>
+          <div class="card">
+            <div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div>
+            <div style="font-size:14px;font-weight:700;">
+              <span class="tag-amber">${fmtMoney(targetPt.hNW)}</span>
+              <span class="muted">→</span>
+              <span class="tag-green">${fmtMoney(targetPt.oNW)}</span>
+            </div>
+            <div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div>
+          </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Networth Trajectory: Current Habit (Amber) vs. Suggested Habit (Green)</h3>
-          ${renderChartSvg(a.series)}
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h3 style="margin:0;">
+              ${isStatsMode ? 'Gym Stats Trajectory' : 'Networth Trajectory'}: Current Habit (Amber) vs. Suggested Habit (Green)
+            </h3>
+            <div class="controls-row" style="margin-bottom:0;">
+              <button class="secondary chart-mode-btn ${!isStatsMode ? 'active' : ''}" data-mode="networth">Networth</button>
+              <button class="secondary chart-mode-btn ${isStatsMode ? 'active' : ''}" data-mode="stats">Gym Stats</button>
+              ${[7, 14, 30, 60, 90].map((days) => `
+                <button class="secondary cycle-btn ${a.horizonDays === days ? 'active' : ''}" data-days="${days}">Next ${days}d</button>
+              `).join('')}
+            </div>
+          </div>
+          ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
+          <div class="muted" style="margin-top:6px;">
+            Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) •
+            Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b> •
+            NW Gap: <b class="tag-green">${(targetPt.oNW - targetPt.hNW) >= 0 ? '+' : ''}${fmtMoney(targetPt.oNW - targetPt.hNW)}</b>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Projected Gym Stats & Networth by Cycle (TCT)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Cycle</th>
+                <th>Date (TCT)</th>
+                <th>Current Habit Stats</th>
+                <th>Suggested Habit Stats</th>
+                <th>Stat Gap</th>
+                <th>Current Habit NW</th>
+                <th>Suggested Habit NW</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${a.cycleMilestones.map((m) => `
+                <tr>
+                  <td><b>Next ${m.day}d</b></td>
+                  <td><b>${m.tctDate}</b></td>
+                  <td class="tag-amber">${fmtNum(m.hS)} <span class="muted">(${m.hGym})</span></td>
+                  <td class="tag-green">${fmtNum(m.oS)} <span class="muted">(${m.oGym})</span></td>
+                  <td class="tag-blue">+${fmtNum(m.statDelta)}</td>
+                  <td class="tag-amber">${fmtMoney(m.hNW)}</td>
+                  <td class="tag-green">${fmtMoney(m.oNW)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
         </div>
 
         <div class="split">
@@ -1291,6 +1411,21 @@
           </div>
         </div>
       `;
+
+      document.querySelectorAll('.chart-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.overviewChartMode = btn.dataset.mode;
+          saveConfig();
+          renderPage();
+        });
+      });
+      document.querySelectorAll('.cycle-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.trajectoryHorizon = btn.dataset.days;
+          saveConfig();
+          renderPage();
+        });
+      });
     } else if (state.page === 'gym') {
       const filteredRows = filterGymRows(a.dailyRows);
       const sf = a.steadfast;
@@ -1534,7 +1669,7 @@
             <tbody>
               ${a.series.filter((_, i) => i === 0 || i === a.series.length - 1 || i % Math.max(1, Math.floor((a.series.length - 1) / 6)) === 0).map((p) => `
                 <tr>
-                  <td><b>Day ${p.day}</b></td>
+                  <td><b>Day ${p.day}</b> (${p.tctDate})</td>
                   <td class="tag-amber">${fmtMoney(p.hNW)}</td>
                   <td class="tag-green">${fmtMoney(p.oNW)}</td>
                 </tr>
