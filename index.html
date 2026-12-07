@@ -176,6 +176,22 @@
     margin-bottom: 14px;
     font-size: 13px;
   }
+  .notice-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--amber);
+    border-radius: 8px;
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .notice-box.ok {
+    border-left-color: var(--green);
+  }
+  .notice-box.locked {
+    border-left-color: #f87171;
+  }
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -281,6 +297,7 @@
 <script>
 (() => {
   const CFG_KEY = 'torn_companion_cfg_v8';
+  const ITEMS_CACHE_KEY = 'torn_companion_items_v1';
   const DB_NAME = 'TornPlannerDB_v9';
   const STORE_LOGS = 'logs';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -360,10 +377,18 @@
     ]
   };
 
-  const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmtMoney = (n) => {
+    const num = Math.round(Number(n) || 0);
+    return (num < 0 ? '-$' : '$') + Math.abs(num).toLocaleString('en-US');
+  };
+  const fmtSignedMoney = (n) => {
+    const num = Math.round(Number(n) || 0);
+    if (num > 0) return '+$' + num.toLocaleString('en-US');
+    if (num < 0) return '-$' + Math.abs(num).toLocaleString('en-US');
+    return '$0';
+  };
   const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 
-  // Displays exact stat gain numbers (e.g., 219.6249374016 -> "219.62")
   const fmtGain = (n) => {
     const v = Number(n) || 0;
     if (!Number.isFinite(v) || v === 0) return '0';
@@ -426,7 +451,7 @@
   function parseCleanNumber(val, fallback = 0) {
     if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
     if (typeof val === 'string') {
-      const cleaned = val.replace(/,/g, '').trim();
+      const cleaned = val.replace(/[$,]/g, '').trim();
       if (!cleaned) return fallback;
       const n = parseFloat(cleaned);
       return Number.isFinite(n) ? n : fallback;
@@ -437,7 +462,7 @@
   function parseCleanInt(val, fallback = 0) {
     if (typeof val === 'number') return Number.isFinite(val) ? Math.trunc(val) : fallback;
     if (typeof val === 'string') {
-      const cleaned = val.replace(/,/g, '').trim();
+      const cleaned = val.replace(/[$,]/g, '').trim();
       if (!cleaned) return fallback;
       const n = parseInt(cleaned, 10);
       return Number.isFinite(n) ? n : fallback;
@@ -445,30 +470,11 @@
     return fallback;
   }
 
-  /**
-   * Parses Torn's structured Gym log entries:
-   * {
-   *   "log": 5303,
-   *   "title": "Gym train dexterity",
-   *   "timestamp": 1796594468,
-   *   "category": "Gym",
-   *   "data": {
-   *     "trains": 30,
-   *     "energy_used": 150,
-   *     "dexterity_before": "1465.4347669677",
-   *     "dexterity_after": "1685.0597043692999",
-   *     "dexterity_increased": 219.6249374016,
-   *     "happy_used": 71,
-   *     "gym": 8
-   *   }
-   * }
-   */
   function parseGymLogEntry(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const titleLower = String(title || '').toLowerCase();
     const catLower = String(category || '').toLowerCase();
 
-    // Detect stat key from `<stat>_increased`, `<stat>_after`, `<stat>_before`, or title
     let matchedStatKey = null;
     for (const sk of STAT_KEYS) {
       if (
@@ -525,11 +531,89 @@
     };
   }
 
+  function extractDestinationFromTextOrData(title, d) {
+    const candidates = [
+      d.destination,
+      d.country,
+      d.to,
+      d.area,
+      title
+    ].filter(Boolean).map((v) => String(v).toLowerCase());
+
+    for (const c of candidates) {
+      for (const country of Object.keys(COUNTRY_CATALOG)) {
+        if (c.includes(country)) return country.toUpperCase();
+      }
+      if (c.includes('torn')) return 'TORN';
+      if (c.includes('united kingdom') || /\buk\b/.test(c)) return 'UK';
+      if (c.includes('uae') || c.includes('dubai')) return 'UAE';
+      if (c.includes('south africa')) return 'SOUTH AFRICA';
+    }
+    return '';
+  }
+
+  function extractTradeEvent(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const t = String(title || '').toLowerCase();
+    const cat = String(category || '').toLowerCase();
+
+    const isAbroadBuy = cat === 'travel' || t.includes('abroad buy') || t.includes('bought') && t.includes('from');
+    const isTravelBoard = t.includes('board') || t.includes('travel') || t.includes('fly') || t.includes('flight') || t.includes('arrived');
+    const isBazaarSell = cat === 'bazaar' && (t.includes('sell') || t.includes('sold'));
+    const isBazaarList = cat === 'bazaar' && (t.includes('add') || t.includes('list') || t.includes('put'));
+    const isBazaarBuy = cat === 'bazaar' && t.includes('buy');
+    const isMarketSell = (t.includes('item market') || t.includes('market')) && (t.includes('sell') || t.includes('sold'));
+    const isMarketBuy = (t.includes('item market') || t.includes('market')) && (t.includes('buy') || t.includes('bought'));
+    const isTrade = cat === 'trade' || t.includes('trade');
+
+    const lineItems = [];
+    if (Array.isArray(d.items) && d.items.length) {
+      for (const it of d.items) {
+        const id = it?.id ?? it?.item ?? it?.item_id ?? null;
+        const qty = Math.max(1, parseCleanInt(it?.qty ?? it?.quantity ?? d.quantity ?? 1, 1));
+        const unitCost = parseCleanNumber(it?.cost_each ?? it?.price ?? d.cost_each ?? 0, 0);
+        const lineTotal = parseCleanNumber(it?.cost_total ?? it?.money ?? (unitCost > 0 ? unitCost * qty : 0), 0);
+        lineItems.push({ id: id ? String(id) : null, qty, unitCost, total: lineTotal });
+      }
+    }
+
+    const primaryItemId = d.item ?? d.item_id ?? (lineItems[0]?.id || null);
+    const qty = lineItems.length
+      ? lineItems.reduce((s, li) => s + li.qty, 0)
+      : Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? 1, 1));
+    const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
+    const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
+    const destination = extractDestinationFromTextOrData(title, d);
+
+    let eventType = null;
+    if (isAbroadBuy) eventType = 'abroad_buy';
+    else if (isBazaarSell) eventType = 'bazaar_sell';
+    else if (isBazaarList) eventType = 'bazaar_list';
+    else if (isBazaarBuy) eventType = 'bazaar_buy';
+    else if (isMarketSell) eventType = 'market_sell';
+    else if (isMarketBuy) eventType = 'market_buy';
+    else if (isTrade) eventType = 'trade';
+    else if (isTravelBoard || cat === 'travel') eventType = 'travel';
+
+    if (!eventType) return null;
+
+    return {
+      eventType,
+      itemId: primaryItemId ? String(primaryItemId) : null,
+      lineItems,
+      qty,
+      unitCost,
+      totalMoney,
+      destination
+    };
+  }
+
   let state = {
     page: 'overview',
     stopRequested: false,
     user: null,
     propertyData: null,
+    itemsCatalog: {},
     warDateKeys: new Set(),
     warWindows: [],
     logs: [],
@@ -573,25 +657,28 @@
     const d = raw.data || {};
     const title = String(raw.title || '');
     const category = String(raw.category || '');
-    const parsed = parseGymLogEntry(title, d, category);
+    const gymParsed = parseGymLogEntry(title, d, category);
+    const tradeParsed = extractTradeEvent(title, d, category);
 
     return {
       id: String(id),
       timestamp: Number(raw.timestamp || 0),
       title,
       category,
-      cost: Number(d.cost_total || d.cost || 0),
-      money: Number(d.money || d.total || 0),
-      item: d.item || null,
-      qty: Number(d.quantity || d.qty || 1),
-      statGain: parsed ? parsed.statGain : 0,
-      trainsCount: parsed ? parsed.trainsCount : 0,
-      energyUsed: parsed ? parsed.energyUsed : 0,
-      happyUsed: parsed ? parsed.happyUsed : 0,
-      statName: parsed ? parsed.statName : null,
-      newStatTotal: parsed ? parsed.newStatTotal : 0,
-      isGymTrain: Boolean(parsed),
-      destination: String(d.destination || d.country || ''),
+      cost: parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
+      money: parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
+      item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
+      lineItems: tradeParsed?.lineItems || [],
+      qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? 1, 1),
+      eventType: tradeParsed?.eventType || null,
+      statGain: gymParsed ? gymParsed.statGain : 0,
+      trainsCount: gymParsed ? gymParsed.trainsCount : 0,
+      energyUsed: gymParsed ? gymParsed.energyUsed : 0,
+      happyUsed: gymParsed ? gymParsed.happyUsed : 0,
+      statName: gymParsed ? gymParsed.statName : null,
+      newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
+      isGymTrain: Boolean(gymParsed),
+      destination: tradeParsed?.destination || extractDestinationFromTextOrData(title, d),
       rawData: d
     };
   }
@@ -603,18 +690,24 @@
       const req = tx.objectStore(STORE_LOGS).getAll();
       req.onsuccess = () => {
         const rows = (req.result || []).map((r) => {
-          const parsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
-          if (!parsed) return r;
-
+          const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
+          const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
           return {
             ...r,
-            isGymTrain: true,
-            statGain: parsed.statGain,
-            statName: parsed.statName || r.statName || null,
-            trainsCount: parsed.trainsCount,
-            energyUsed: parsed.energyUsed,
-            happyUsed: parsed.happyUsed,
-            newStatTotal: parsed.newStatTotal
+            isGymTrain: Boolean(gymParsed),
+            statGain: gymParsed ? gymParsed.statGain : (r.statGain || 0),
+            statName: gymParsed ? (gymParsed.statName || r.statName || null) : (r.statName || null),
+            trainsCount: gymParsed ? gymParsed.trainsCount : (r.trainsCount || 0),
+            energyUsed: gymParsed ? gymParsed.energyUsed : (r.energyUsed || 0),
+            happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
+            newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
+            eventType: tradeParsed?.eventType || r.eventType || null,
+            item: tradeParsed?.itemId || r.item || null,
+            lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
+            qty: tradeParsed?.qty || r.qty || 1,
+            cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
+            money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
+            destination: tradeParsed?.destination || r.destination || ''
           };
         });
         resolve(rows);
@@ -631,6 +724,16 @@
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
+  }
+
+  function loadCachedItems() {
+    try {
+      const raw = localStorage.getItem(ITEMS_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') state.itemsCatalog = parsed;
+      }
+    } catch {}
   }
 
   function loadConfig() {
@@ -696,6 +799,14 @@
       return data;
     }
     return null;
+  }
+
+  function resolveItemName(itemId) {
+    if (!itemId) return 'Unknown Item';
+    const key = String(itemId);
+    const itemObj = state.itemsCatalog[key];
+    if (itemObj && itemObj.name) return itemObj.name;
+    return `Item #${key}`;
   }
 
   function parseFactionSteadfast(userData) {
@@ -806,12 +917,18 @@
   function detectPropertyInfo(userData, propData) {
     const directMax = Number(userData?.happy?.maximum || 0);
     let propHappy = 0;
+    let hasAirstrip = false;
+    let serialized = '';
 
     const inspectObj = (obj) => {
       if (!obj || typeof obj !== 'object') return;
       for (const [k, v] of Object.entries(obj)) {
-        if (typeof v === 'number' && k.toLowerCase().includes('happy')) {
+        const lk = String(k).toLowerCase();
+        if (typeof v === 'number' && lk.includes('happy')) {
           propHappy = Math.max(propHappy, v);
+        } else if (typeof v === 'string') {
+          serialized += ' ' + v.toLowerCase();
+          if (v.toLowerCase().includes('airstrip')) hasAirstrip = true;
         } else if (typeof v === 'object' && v !== null) {
           inspectObj(v);
         }
@@ -842,14 +959,88 @@
     }
 
     const lowerName = String(propName || '').toLowerCase();
-    if (!propHappy && lowerName.includes('private island')) {
+    const isPrivateIsland = lowerName.includes('private island') || serialized.includes('private island');
+    if (isPrivateIsland && serialized.includes('airstrip')) {
+      hasAirstrip = true;
+    }
+    if (!propHappy && isPrivateIsland) {
       propHappy = 5225;
     }
 
     const maxH = Math.max(directMax, propHappy, 100);
     return {
       propertyName: propName || 'Property',
+      isPrivateIsland,
+      hasAirstrip,
       maxH
+    };
+  }
+
+  function detectTravelSetup(userData, propInfo, logs) {
+    const level = Number(userData?.level || 0);
+    const hasAirstrip = Boolean(propInfo?.hasAirstrip);
+
+    let maxAbroadQty = 0;
+    for (const l of logs) {
+      if (l.eventType === 'abroad_buy' && Number(l.qty || 0) > maxAbroadQty) {
+        maxAbroadQty = Number(l.qty || 0);
+      }
+    }
+
+    let factionTravelBonus = 0;
+    const perkLines = [
+      ...(Array.isArray(userData?.faction_perks) ? userData.faction_perks : []),
+      ...(Array.isArray(userData?.enhancer_perks) ? userData.enhancer_perks : []),
+      ...(Array.isArray(userData?.company_perks) ? userData.company_perks : [])
+    ];
+    for (const line of perkLines) {
+      const low = String(line).toLowerCase();
+      if (low.includes('travel') || low.includes('excursion') || low.includes('items')) {
+        const m = low.match(/\+?(\d+)\s*(?:travel|items?)/);
+        if (m) factionTravelBonus = Math.max(factionTravelBonus, parseInt(m[1], 10));
+      }
+    }
+
+    const baseCapacity = hasAirstrip ? 15 : 10;
+    const suitcaseBonus = maxAbroadQty >= 18 ? 3 : 0;
+    const estimatedCapacity = maxAbroadQty > 0
+      ? Math.max(maxAbroadQty, baseCapacity + suitcaseBonus + factionTravelBonus)
+      : Math.max(10, baseCapacity + suitcaseBonus + factionTravelBonus);
+
+    const targetCapacity = 28;
+    const currentCapacity = maxAbroadQty > 0 ? maxAbroadQty : estimatedCapacity;
+
+    let agencyStatus = 'unlocked';
+    let agencyHeadline = 'Travel Agency Unlocked';
+    let agencyDetail = `Level ${level} • Current flight inventory: ${currentCapacity} items.`;
+
+    if (level < 15) {
+      agencyStatus = 'locked';
+      agencyHeadline = 'Travel agency is not unlocked yet';
+      agencyDetail = `You are Level ${level}. Travel Agency unlocks at Level 15.`;
+    } else if (!hasAirstrip) {
+      agencyStatus = 'no_airstrip';
+      agencyHeadline = 'Recommend getting a Private Island (PI) with an airstrip';
+      agencyDetail = `Level ${level} is unlocked, but you are not currently in a PI with an airstrip. Current flight inventory: ${currentCapacity} items (target 28 with PI airstrip + Large Suitcase + faction perk).`;
+    } else if (currentCapacity < targetCapacity) {
+      agencyStatus = 'upgrade_gear';
+      agencyHeadline = `Current flight inventory: ${currentCapacity} items (Target: ${targetCapacity})`;
+      agencyDetail = `Airstrip active. Recommend getting a Large Suitcase (+3 capacity) and joining a faction with travel/Excursion perks (up to +10) to reach 28 items.`;
+    } else {
+      agencyStatus = 'optimal';
+      agencyHeadline = `Current flight inventory: ${currentCapacity} items`;
+      agencyDetail = `PI airstrip, suitcase, and travel perks aligned at ${currentCapacity} flight inventory.`;
+    }
+
+    return {
+      level,
+      hasAirstrip,
+      currentCapacity,
+      targetCapacity,
+      hasLargeSuitcase: suitcaseBonus > 0,
+      agencyStatus,
+      agencyHeadline,
+      agencyDetail
     };
   }
 
@@ -868,6 +1059,15 @@
       const userData = await fetchTornWithWait(userUrl, statusEl);
       if (!userData) return;
       state.user = userData;
+
+      if (!Object.keys(state.itemsCatalog).length) {
+        const itemsUrl = `https://api.torn.com/torn/?selections=items&key=${encodeURIComponent(cfg.apiKey)}`;
+        const itemsResp = await fetchTornWithWait(itemsUrl, statusEl, true);
+        if (itemsResp?.items) {
+          state.itemsCatalog = itemsResp.items;
+          try { localStorage.setItem(ITEMS_CACHE_KEY, JSON.stringify(itemsResp.items)); } catch {}
+        }
+      }
 
       const activePropId = userData?.property_id || userData?.property?.id || null;
       if (activePropId) {
@@ -935,13 +1135,6 @@
     }
   }
 
-  function detectCountry(title) {
-    for (const c of Object.keys(COUNTRY_CATALOG)) {
-      if (title.includes(c)) return c.toUpperCase();
-    }
-    return 'ABROAD';
-  }
-
   function getGymProgression(curStats) {
     let currentIdx = 0;
     for (let i = 0; i < GYM_TIERS.length; i++) {
@@ -973,7 +1166,6 @@
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
     const horizonDays = Math.max(7, Math.min(90, parseInt(state.trajectoryHorizon, 10) || 30));
     const maxSimDays = 90;
-    const travelCap = 29;
     const rehabCostEst = 7500000;
     const bankApr = 65;
 
@@ -988,6 +1180,7 @@
     const curH = Number(u?.happy?.current ?? 0);
     const propInfo = detectPropertyInfo(u, state.propertyData);
     const maxH = propInfo.maxH;
+    const travelSetup = detectTravelSetup(u, propInfo, logs);
 
     const cd = u.cooldowns || {};
     const liveDrugCd = Number(cd.drug || 0);
@@ -1003,7 +1196,44 @@
     const flightsList = [];
     const swissRehabTrips = [];
     const odEvents = [];
-    let bazaarBuy = 0, bazaarSell = 0, tradeIn = 0, tradeOut = 0, totalXanax = 0, totalEcstasy = 0;
+    const tradeRows = [];
+    const itemInventoryQueue = {}; // itemId -> [{ qty, unitCost, totalCost, source }]
+
+    let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0;
+    let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0;
+    let tradeIn = 0, tradeOut = 0;
+    let realizedProfitTotal = 0;
+    let totalXanax = 0, totalEcstasy = 0;
+
+    const pushBuyLot = (itemId, qty, totalCost, source) => {
+      if (!itemId || qty <= 0) return;
+      const key = String(itemId);
+      if (!itemInventoryQueue[key]) itemInventoryQueue[key] = [];
+      const unitCost = totalCost > 0 ? totalCost / qty : 0;
+      itemInventoryQueue[key].push({ qty, unitCost, source });
+    };
+
+    const consumeSellLot = (itemId, soldQty, saleRevenue) => {
+      if (!soldQty || soldQty <= 0) return { costBasis: 0, profit: 0 };
+      const key = itemId ? String(itemId) : null;
+      let remaining = soldQty;
+      let matchedCost = 0;
+
+      if (key && itemInventoryQueue[key]) {
+        while (remaining > 0 && itemInventoryQueue[key].length > 0) {
+          const lot = itemInventoryQueue[key][0];
+          const take = Math.min(remaining, lot.qty);
+          matchedCost += take * lot.unitCost;
+          lot.qty -= take;
+          remaining -= take;
+          if (lot.qty <= 0) itemInventoryQueue[key].shift();
+        }
+      }
+
+      const profit = saleRevenue - matchedCost;
+      realizedProfitTotal += profit;
+      return { costBasis: matchedCost, profit };
+    };
 
     const sortedLogs = logs.slice().sort((a, b) => a.timestamp - b.timestamp);
 
@@ -1032,6 +1262,7 @@
       }
       const t = String(l.title || '').toLowerCase();
       const gymParsed = parseGymLogEntry(l.title, l.rawData || l, l.category);
+      const tradeParsed = extractTradeEvent(l.title, l.rawData || l, l.category);
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -1068,30 +1299,164 @@
         dayMap[dKey].boosters++;
       } else if ((t.includes('attack') || t.includes('war') || t.includes('hit')) && (l.energy > 0 || state.warDateKeys.has(dKey))) {
         dayMap[dKey].warEnergySpent += (l.energy || 25);
-      } else if (t.includes('travel') && (t.includes('initiate') || t.includes('board'))) {
-        const dest = (l.destination || detectCountry(t)).toUpperCase();
-        const fl = { ts: l.timestamp, day: dLabel, dest, spent: 0, qty: 0, item: 'Unknown', rehabbed: false };
-        flightsList.push(fl);
-        if (dest.includes('SWITZERLAND')) {
-          swissRehabTrips.push(fl);
+      }
+
+      if (tradeParsed) {
+        const et = tradeParsed.eventType;
+        const itemLabel = tradeParsed.lineItems.length > 1
+          ? tradeParsed.lineItems.map((li) => `${li.qty}x ${resolveItemName(li.id)}`).join(', ')
+          : resolveItemName(tradeParsed.itemId);
+
+        if (et === 'travel') {
+          const dest = tradeParsed.destination || 'ABROAD';
+          if (t.includes('board') || t.includes('initiate') || t.includes('fly') || t.includes('flight')) {
+            const fl = {
+              ts: l.timestamp,
+              day: dLabel,
+              dest,
+              spent: 0,
+              qty: 0,
+              item: '—',
+              realizedProfit: 0,
+              rehabbed: false
+            };
+            flightsList.push(fl);
+            if (dest.includes('SWITZERLAND')) {
+              swissRehabTrips.push(fl);
+            }
+          }
+          if (t.includes('rehab')) {
+            const lastSwiss = swissRehabTrips[swissRehabTrips.length - 1];
+            if (lastSwiss) lastSwiss.rehabbed = true;
+          }
+        } else if (et === 'abroad_buy') {
+          const cost = tradeParsed.totalMoney;
+          const qty = tradeParsed.qty;
+          const dest = tradeParsed.destination || 'ABROAD';
+          abroadBuyTotal += cost;
+          pushBuyLot(tradeParsed.itemId, qty, cost, dest);
+
+          const lastFlight = flightsList[flightsList.length - 1];
+          if (lastFlight && Math.abs(l.timestamp - lastFlight.ts) < 86400) {
+            lastFlight.spent += cost;
+            lastFlight.qty += qty;
+            lastFlight.item = `${qty}x ${itemLabel}`;
+            if (dest !== 'ABROAD') lastFlight.dest = dest;
+          } else {
+            flightsList.push({
+              ts: l.timestamp,
+              day: dLabel,
+              dest,
+              spent: cost,
+              qty,
+              item: `${qty}x ${itemLabel}`,
+              realizedProfit: 0,
+              rehabbed: dest.includes('SWITZERLAND')
+            });
+          }
+
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: `Foreign (${dest})`,
+            action: 'Buy',
+            item: `${qty}x ${itemLabel}`,
+            amount: -cost,
+            profit: null
+          });
+        } else if (et === 'bazaar_list') {
+          bazaarListCount++;
+          bazaarListQty += tradeParsed.qty;
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Bazaar',
+            action: 'Listed',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: tradeParsed.totalMoney,
+            profit: null
+          });
+        } else if (et === 'bazaar_buy') {
+          bazaarBuy += tradeParsed.totalMoney;
+          pushBuyLot(tradeParsed.itemId, tradeParsed.qty, tradeParsed.totalMoney, 'Bazaar Buy');
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Bazaar',
+            action: 'Buy',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: -tradeParsed.totalMoney,
+            profit: null
+          });
+        } else if (et === 'bazaar_sell') {
+          const rev = tradeParsed.totalMoney;
+          bazaarSell += rev;
+          let lotSummary = { costBasis: 0, profit: 0 };
+          if (tradeParsed.lineItems.length > 0) {
+            for (const li of tradeParsed.lineItems) {
+              const part = consumeSellLot(li.id, li.qty, li.total || (rev / tradeParsed.lineItems.length));
+              lotSummary.costBasis += part.costBasis;
+              lotSummary.profit += part.profit;
+            }
+          } else {
+            lotSummary = consumeSellLot(tradeParsed.itemId, tradeParsed.qty, rev);
+          }
+
+          for (let fi = flightsList.length - 1; fi >= 0; fi--) {
+            if (flightsList[fi].item.toLowerCase().includes(itemLabel.toLowerCase())) {
+              flightsList[fi].realizedProfit += lotSummary.profit;
+              break;
+            }
+          }
+
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Bazaar',
+            action: 'Sold',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: rev,
+            profit: lotSummary.profit
+          });
+        } else if (et === 'market_buy') {
+          marketBuy += tradeParsed.totalMoney;
+          pushBuyLot(tradeParsed.itemId, tradeParsed.qty, tradeParsed.totalMoney, 'Market Buy');
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Item Market',
+            action: 'Buy',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: -tradeParsed.totalMoney,
+            profit: null
+          });
+        } else if (et === 'market_sell') {
+          const rev = tradeParsed.totalMoney;
+          marketSell += rev;
+          const lotSummary = consumeSellLot(tradeParsed.itemId, tradeParsed.qty, rev);
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Item Market',
+            action: 'Sold',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: rev,
+            profit: lotSummary.profit
+          });
+        } else if (et === 'trade') {
+          const isIncoming = t.includes('receive') || t.includes('in') || tradeParsed.totalMoney > 0;
+          if (isIncoming) tradeIn += Math.abs(tradeParsed.totalMoney);
+          else tradeOut += Math.abs(tradeParsed.totalMoney);
+          tradeRows.push({
+            ts: l.timestamp,
+            day: dLabel,
+            channel: 'Player Trade',
+            action: isIncoming ? 'Received' : 'Sent',
+            item: `${tradeParsed.qty}x ${itemLabel}`,
+            amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : -Math.abs(tradeParsed.totalMoney),
+            profit: null
+          });
         }
-      } else if (t.includes('rehab')) {
-        const lastSwiss = swissRehabTrips[swissRehabTrips.length - 1];
-        if (lastSwiss) lastSwiss.rehabbed = true;
-      } else if (t.includes('abroad') && t.includes('buy')) {
-        const lastFlight = flightsList[flightsList.length - 1];
-        if (lastFlight && Math.abs(l.timestamp - lastFlight.ts) < 43200) {
-          lastFlight.spent += l.cost;
-          lastFlight.qty += l.qty;
-          lastFlight.item = l.item ? `Item #${l.item}` : l.title;
-        }
-      } else if (t.includes('bazaar buy') || t.includes('item market buy')) {
-        bazaarBuy += l.cost;
-      } else if (t.includes('bazaar sell') || t.includes('item market sell')) {
-        bazaarSell += (l.money || l.cost);
-      } else if (t.includes('trade')) {
-        if (t.includes('receive') || t.includes('in')) tradeIn += l.money;
-        if (t.includes('send') || t.includes('out')) tradeOut += l.money;
       }
     }
 
@@ -1366,16 +1731,19 @@
       ? `Train ${unlockStat} in ${gymProg.currentGym.name} to push toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} total stats remaining; ${gymProg.pctToNext.toFixed(1)}% complete).`
       : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
 
-    const enrichedFlights = flightsList.slice().reverse().slice(0, 25).map((f) => {
+    const capForCalc = Math.max(1, travelSetup.currentCapacity);
+    const enrichedFlights = flightsList.slice().reverse().slice(0, 30).map((f) => {
       const key = (f.dest || '').toLowerCase();
       const catalog = COUNTRY_CATALOG[key] || [{ name: 'Top Plushie/Flower', buy: 1000, sellEst: 42000 }];
       const bestItem = catalog.reduce((a, b) => ((b.sellEst - b.buy) > (a.sellEst - a.buy) ? b : a));
       const bestUnitProfit = bestItem.sellEst - bestItem.buy;
-      const bestTripProfit = bestUnitProfit * travelCap;
-      const actualEstProfit = f.qty > 0 ? f.qty * 35000 : bestTripProfit * 0.65;
+      const bestTripProfit = bestUnitProfit * capForCalc;
+      const actualEstProfit = f.realizedProfit !== 0
+        ? f.realizedProfit
+        : (f.qty > 0 ? f.qty * 35000 : bestTripProfit * 0.65);
       const isSwiss = key.includes('switzerland');
-      const netCostIfRehab = isSwiss ? (rehabCostEst - bestTripProfit) : 0;
-      const missedProfit = Math.max(0, bestTripProfit - actualEstProfit);
+      const netCostIfRehab = isSwiss ? (rehabCostEst - actualEstProfit) : 0;
+      const missedProfit = Math.max(0, bestTripProfit - Math.max(0, actualEstProfit));
       return { ...f, isSwiss, bestItem: bestItem.name, bestTripProfit, actualEstProfit, netCostIfRehab, missedProfit };
     });
 
@@ -1390,12 +1758,14 @@
     const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
     const avgFlightsDay = flightsList.length / spanDays;
     const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays;
+    const marketNetDay = (marketSell - marketBuy) / spanDays;
     const tradeNetDay = (tradeIn - tradeOut) / spanDays;
+    const realizedProfitDay = realizedProfitTotal / spanDays;
     const rehabDailyCost = (swissRehabTrips.length / spanDays) * rehabCostEst;
 
-    const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + tradeNetDay - (avgXanaxDay * 835000) - rehabDailyCost;
+    const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000) - rehabDailyCost;
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
-    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay, 0) * 1.2 + Math.max(tradeNetDay, 0) - (3 * 835000) - (rehabDailyCost * 0.75);
+    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitDay, 0) * 1.15 + Math.max(tradeNetDay, 0) - (3 * 835000) - (rehabDailyCost * 0.75);
 
     const habitDailyStats = (360 + avgXanaxDay * 250) * estGainPerE;
     const optDailyStats = (360 + 3 * 250) * estGainPerE * 1.1;
@@ -1454,6 +1824,7 @@
       donatorInfo,
       curE, maxE, curH, maxH,
       propertyName: propInfo.propertyName,
+      travelSetup,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats,
       estGainPerE, gainPerESource, totalLoggedGainAll, totalLoggedTrainsAll,
       stackProjection: { energy: stackEnergy, sessionGain: stackProjGain, dailyGain: stackProjPerDay },
@@ -1465,7 +1836,9 @@
       habitDailyStats, optDailyStats,
       enrichedFlights, swissRehabTrips, totalSwissRehabCost, rehabCostEst,
       avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
-      bazaarBuy, bazaarSell, bazaarNetDay, tradeIn, tradeOut, tradeNetDay,
+      abroadBuyTotal, bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty,
+      marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay,
+      tradeRows: tradeRows.slice().reverse(),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
       wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
@@ -1640,7 +2013,7 @@
           <div class="muted" style="margin-top:6px;">
             Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) •
             Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b> •
-            NW Gap: <b class="tag-green">${(targetPt.oNW - targetPt.hNW) >= 0 ? '+' : ''}${fmtMoney(targetPt.oNW - targetPt.hNW)}</b>
+            Realized Trade/Bazaar Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b>
           </div>
         </div>
 
@@ -1679,14 +2052,14 @@
             <h3 style="margin-top:0;">Account & Habit Snapshot</h3>
             <div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})</div>
             <div>• Property & Max Happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div>
-            <div>• Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b> • Swiss Rehab Cost: <b>${fmtMoney(a.totalSwissRehabCost)}</b></div>
+            <div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div>
             <div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div>
           </div>
           <div class="card">
             <h3 style="margin-top:0;">Suggested Habit & Next Gym Focus</h3>
             <div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div>
-            <div>• Next Gym Unlock: <b>${a.unlockSuggestion}</b></div>
-            <div>• Cooldown Status: <b>${a.hasCdNow ? `Drug CD ${fmtCd(a.liveDrugCd)} / Booster CD ${fmtCd(a.liveBoosterCd)}` : 'No active drug/booster cooldown'}</b></div>
+            <div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div>
+            <div>• Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div>
           </div>
         </div>
       `;
@@ -1928,25 +2301,54 @@
         });
       }
     } else if (state.page === 'flights') {
+      const ts = a.travelSetup;
+      const noticeCls = ts.agencyStatus === 'locked'
+        ? 'notice-box locked'
+        : (ts.agencyStatus === 'optimal' ? 'notice-box ok' : 'notice-box');
+
       root.innerHTML = `
+        <div class="${noticeCls}">
+          <div><b>${ts.agencyHeadline}</b></div>
+          <div class="muted" style="margin-top:3px;">${ts.agencyDetail}</div>
+          <div class="muted" style="margin-top:4px;">
+            Gear & Perks Check: Level <b>${ts.level}</b> • PI Airstrip: <b>${ts.hasAirstrip ? 'Yes' : 'No'}</b> • Large Suitcase: <b>${ts.hasLargeSuitcase ? 'Detected / Active (+3)' : 'Recommended (+3)'}</b> • Faction Excursion/Travel Perk: <b>Recommended (up to +10 → 28 total)</b>
+          </div>
+        </div>
+
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Flights / Day</div><div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div><div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day</div></div>
-          <div class="card"><div class="muted">Switzerland Rehab Trips</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${a.swissRehabTrips.length}</div><div class="muted">Est. Rehab Cost: ${fmtMoney(a.totalSwissRehabCost)}</div></div>
-          <div class="card"><div class="muted">Est. Missed Run Profit</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(a.totalMissedFlightProfit)}</div><div class="muted">Based on top item & capacity</div></div>
-          <div class="card"><div class="muted">Est. Rehab Cost / Trip</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.rehabCostEst)}</div><div class="muted">Switzerland rehab baseline</div></div>
+          <div class="card">
+            <div class="muted">Current Flight Inventory</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-blue">${ts.currentCapacity} items</div>
+            <div class="muted">Target setup: ${ts.targetCapacity} items (PI + Suitcase + Faction)</div>
+          </div>
+          <div class="card">
+            <div class="muted">Flights / Day</div>
+            <div style="font-size:17px;font-weight:700;">${a.avgFlightsDay.toFixed(2)}</div>
+            <div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day • Abroad Spend: ${fmtMoney(a.abroadBuyTotal)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Switzerland Rehab Trips</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-amber">${a.swissRehabTrips.length}</div>
+            <div class="muted">Est. Rehab Cost: ${fmtMoney(a.totalSwissRehabCost)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Realized / Missed Profit</div>
+            <div style="font-size:15px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)} <span class="muted">realized</span></div>
+            <div class="muted">Est. Missed Run Profit: ${fmtMoney(a.totalMissedFlightProfit)}</div>
+          </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Recent Foreign Runs & Switzerland Rehab Cost Comparison (TCT)</h3>
+          <h3 style="margin-top:0;">Recent Foreign Runs, Buys & Switzerland Rehab Comparison (TCT)</h3>
           <table>
             <thead>
               <tr>
                 <th>Date (TCT)</th>
                 <th>Destination</th>
-                <th>Best Item</th>
-                <th>Est. Run Profit</th>
+                <th>Items Bought</th>
+                <th>Buy Cost</th>
+                <th>Realized / Est. Profit</th>
                 <th>Rehab / Net Offset</th>
-                <th>Missed Profit</th>
               </tr>
             </thead>
             <tbody>
@@ -1954,12 +2356,12 @@
                 <tr>
                   <td><b>${f.day}</b></td>
                   <td>${f.isSwiss ? `<span class="tag-amber">${f.dest} (Rehab)</span>` : f.dest}</td>
-                  <td>${f.bestItem}</td>
-                  <td class="tag-green">${fmtMoney(f.bestTripProfit)}</td>
-                  <td>${f.isSwiss ? `<span class="tag-red">-${fmtMoney(a.rehabCostEst)}</span> <span class="muted">(Net ${fmtMoney(f.netCostIfRehab)})</span>` : '—'}</td>
-                  <td class="tag-amber">${fmtMoney(f.missedProfit)}</td>
+                  <td>${f.item || f.bestItem}</td>
+                  <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
+                  <td class="${f.actualEstProfit >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(f.actualEstProfit)}</td>
+                  <td>${f.isSwiss ? `<span class="tag-red">-${fmtMoney(a.rehabCostEst)}</span> <span class="muted">(Net ${fmtSignedMoney(-f.netCostIfRehab)})</span>` : '—'}</td>
                 </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No travel logs found yet.</td></tr>`}
+              `).join('') || `<tr><td colspan="6" class="muted">No travel or foreign buy logs found yet.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1967,9 +2369,54 @@
     } else if (state.page === 'trading') {
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Bazaar / Market Sales</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div><div class="muted">Buys: ${fmtMoney(a.bazaarBuy)}</div></div>
-          <div class="card"><div class="muted">Bazaar Net / Day</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.bazaarNetDay)}</div><div class="muted">Over ${a.spanDays.toFixed(1)} synced days</div></div>
-          <div class="card"><div class="muted">Trade Cashflow Net / Day</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.tradeNetDay)}</div><div class="muted">In ${fmtMoney(a.tradeIn)} / Out ${fmtMoney(a.tradeOut)}</div></div>
+          <div class="card">
+            <div class="muted">Bazaar Sales</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div>
+            <div class="muted">Buys: ${fmtMoney(a.bazaarBuy)} • Listed: ${a.bazaarListCount} (${fmtNum(a.bazaarListQty)} items)</div>
+          </div>
+          <div class="card">
+            <div class="muted">Item Market Sales</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div>
+            <div class="muted">Market Buys: ${fmtMoney(a.marketBuy)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Realized Matched Profit</div>
+            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
+            <div class="muted">Avg: ${fmtSignedMoney(a.realizedProfitDay)}/day over ${a.spanDays.toFixed(1)}d</div>
+          </div>
+          <div class="card">
+            <div class="muted">Trade Cashflow Net / Day</div>
+            <div style="font-size:17px;font-weight:700;">${fmtSignedMoney(a.tradeNetDay)}</div>
+            <div class="muted">In ${fmtMoney(a.tradeIn)} / Out ${fmtMoney(a.tradeOut)}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Parsed Bazaar, Item Market, Foreign Buy & Trade Log (TCT)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Date (TCT)</th>
+                <th>Channel</th>
+                <th>Action</th>
+                <th>Item & Qty</th>
+                <th>Value</th>
+                <th>Matched Profit</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${a.tradeRows.slice(0, 80).map((tr) => `
+                <tr>
+                  <td><b>${tr.day}</b></td>
+                  <td>${tr.channel}</td>
+                  <td><b>${tr.action}</b></td>
+                  <td>${tr.item}</td>
+                  <td class="${tr.amount >= 0 ? 'tag-green' : 'tag-amber'}">${tr.amount >= 0 ? fmtMoney(tr.amount) : '-' + fmtMoney(Math.abs(tr.amount))}</td>
+                  <td>${tr.profit !== null ? `<span class="${tr.profit >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(tr.profit)}</span>` : '<span class="muted">—</span>'}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="6" class="muted">No bazaar, market, foreign buy, or trade logs found yet.</td></tr>`}
+            </tbody>
+          </table>
         </div>
       `;
     } else if (state.page === 'networth') {
@@ -1977,8 +2424,8 @@
         <div class="kpi-grid">
           <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)}</div></div>
           <div class="card"><div class="muted">City Bank</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">$2B Cap Compounding</div></div>
-          <div class="card"><div class="muted">Stocks</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curStocks)}</div><div class="muted">Portfolio value</div></div>
-          <div class="card"><div class="muted">Bazaar Value</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curBazaar)}</div><div class="muted">Listed items</div></div>
+          <div class="card"><div class="muted">Realized Trade/Bazaar Profit</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Synced from buy/sell logs</div></div>
+          <div class="card"><div class="muted">Bazaar Value</div><div style="font-size:17px;font-weight:700;">${fmtMoney(a.curBazaar)}</div><div class="muted">Stocks: ${fmtMoney(a.curStocks)}</div></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Projected Networth Milestones</h3>
@@ -2000,7 +2447,7 @@
       root.innerHTML = `
         <div class="card">
           <h3 style="margin-top:0;">Local Cache & Sync Controls</h3>
-          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b> • Property: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b>.</p>
+          <p class="muted">Cached Torn logs: <b>${fmtNum(state.logs.length)}</b> • Tracked War Days (TCT): <b>${state.warDateKeys.size}</b> • Property: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b> • Flight Inventory: <b>${a.travelSetup.currentCapacity}</b>.</p>
           <button id="btnClearDb" class="secondary">Clear Local Cached Logs</button>
         </div>
       `;
@@ -2035,6 +2482,7 @@
   });
 
   (async function init() {
+    loadCachedItems();
     loadConfig();
     state.logs = await getAllLogs();
     renderPage();
