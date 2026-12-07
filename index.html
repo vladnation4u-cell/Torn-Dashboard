@@ -468,7 +468,24 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_LOGS, 'readonly');
       const req = tx.objectStore(STORE_LOGS).getAll();
-      req.onsuccess = () => resolve(req.result || []);
+      req.onsuccess = () => {
+        const rows = (req.result || []).map((r) => {
+          const reParsed = parseGymLogText(r.title, r);
+          if (reParsed) {
+            return {
+              ...r,
+              isGymTrain: true,
+              statGain: reParsed.statGain,
+              statName: reParsed.statName,
+              trainsCount: reParsed.trainsCount,
+              energyUsed: reParsed.energyUsed,
+              happyUsed: reParsed.happyUsed
+            };
+          }
+          return r;
+        });
+        resolve(rows);
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -567,10 +584,10 @@
   function parseGymLogText(title, rawData = {}) {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const extraStrings = collectStringsFromObject(d, []);
-    const combinedText = [String(title || ''), ...extraStrings].join(' | ');
+    const combinedText = [String(title || ''), ...extraStrings].join(' ').replace(/\s+/g, ' ').trim();
 
     const mFull = combinedText.match(
-      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+(.+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
+      /used\s+([\d,]+(?:\.\d+)?)\s+energy\s+and\s+([\d,]+(?:\.\d+)?)\s+happiness\s+training\s+your\s+(strength|defense|speed|dexterity)\s+([\d,]+)\s+times?\s+in\s+([\s\S]+?)\s+increasing\s+it\s+by\s+([\d,]+(?:\.\d+)?)/i
     );
     if (mFull) {
       const statCap = mFull[3].charAt(0).toUpperCase() + mFull[3].slice(1).toLowerCase();
@@ -594,37 +611,11 @@
 
       return {
         matched: true,
-        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 10,
+        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 0,
         happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : 0,
         statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
         trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
         statGain: parseFloat(mIncBy[1].replace(/,/g, ''))
-      };
-    }
-
-    const explicitGain = typeof d.gain === 'number'
-      ? d.gain
-      : (typeof d.stat_gain === 'number' ? d.stat_gain : 0);
-
-    const lowerTitle = String(title || '').toLowerCase();
-    const isGymEntry = Boolean(
-      explicitGain > 0 ||
-      lowerTitle.includes('training your') ||
-      (lowerTitle.includes('gym') && lowerTitle.includes('train'))
-    );
-
-    if (isGymEntry) {
-      const mStat = combinedText.match(/\b(strength|defense|speed|dexterity)\b/i);
-      const mTimes = combinedText.match(/([\d,]+)\s+times?/i);
-      const mEnergy = combinedText.match(/([\d,]+(?:\.\d+)?)\s*energy/i);
-      const mHappy = combinedText.match(/([\d,]+(?:\.\d+)?)\s*happiness/i);
-      return {
-        matched: explicitGain > 0,
-        energyUsed: mEnergy ? parseFloat(mEnergy[1].replace(/,/g, '')) : 10,
-        happyUsed: mHappy ? parseFloat(mHappy[1].replace(/,/g, '')) : 0,
-        statName: mStat ? (mStat[1].charAt(0).toUpperCase() + mStat[1].slice(1).toLowerCase()) : null,
-        trainsCount: mTimes ? (parseInt(mTimes[1].replace(/,/g, ''), 10) || 1) : 1,
-        statGain: explicitGain > 0 ? explicitGain : 0
       };
     }
 
