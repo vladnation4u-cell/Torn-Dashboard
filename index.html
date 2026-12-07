@@ -313,7 +313,7 @@
   <button class="nav-btn" data-page="bazaar">🛒 Bazaar</button>
   <button class="nav-btn" data-page="faction">🏛️ Faction</button>
   <button class="nav-btn" data-page="networth">🏦 Networth & Compounding</button>
-  <button class="nav-btn" data-page="intel">🔌 Intel, Connectors & Data</button>
+  <button class="nav-btn" data-page="data">🗄️ Data</button>
 </aside>
 
 <main>
@@ -475,6 +475,11 @@
     const mm = String(d.getUTCMinutes()).padStart(2, '0');
     const ss = String(d.getUTCSeconds()).padStart(2, '0');
     return `${hh}:${mm}:${ss}`;
+  }
+
+  function fmtDateTimeTCT(ts) {
+    if (!ts) return '—';
+    return `${fmtDateTCT(ts)} ${fmtTimeTCT(ts)}`;
   }
 
   function dateKeyTCT(ts) {
@@ -813,6 +818,9 @@
     bazaarStartStr: '',
     bazaarEndStr: '',
     bazaarActionFilter: 'all',
+    sectionRange: 'last7d',
+    sectionStartStr: '',
+    sectionEndStr: '',
     statFocus: 'auto',
     trajectoryHorizon: '30',
     overviewChartMode: 'networth'
@@ -955,6 +963,9 @@
     if (cfg.bazaarStartStr) state.bazaarStartStr = cfg.bazaarStartStr;
     if (cfg.bazaarEndStr) state.bazaarEndStr = cfg.bazaarEndStr;
     if (cfg.bazaarActionFilter) state.bazaarActionFilter = cfg.bazaarActionFilter;
+    if (cfg.sectionRange) state.sectionRange = cfg.sectionRange;
+    if (cfg.sectionStartStr) state.sectionStartStr = cfg.sectionStartStr;
+    if (cfg.sectionEndStr) state.sectionEndStr = cfg.sectionEndStr;
     if (cfg.statFocus) state.statFocus = cfg.statFocus;
     if (cfg.trajectoryHorizon) state.trajectoryHorizon = String(cfg.trajectoryHorizon);
     if (cfg.overviewChartMode) state.overviewChartMode = cfg.overviewChartMode === 'stats' ? 'stats' : 'networth';
@@ -975,6 +986,9 @@
       bazaarStartStr: state.bazaarStartStr,
       bazaarEndStr: state.bazaarEndStr,
       bazaarActionFilter: state.bazaarActionFilter,
+      sectionRange: state.sectionRange,
+      sectionStartStr: state.sectionStartStr,
+      sectionEndStr: state.sectionEndStr,
       statFocus: state.statFocus,
       trajectoryHorizon: state.trajectoryHorizon,
       overviewChartMode: state.overviewChartMode
@@ -1089,19 +1103,79 @@
     return { keys, windows };
   }
 
-  function computeFactionSummary(userData, factionData, curStats) {
+  function computeFactionSummary(userData, factionData, curStats, logs = []) {
     const perks = Array.isArray(userData?.faction_perks) ? userData.faction_perks.map(String) : [];
     const factionName = userData?.faction?.faction_name || factionData?.name || (userData?.faction?.faction_id ? `Faction #${userData.faction.faction_id}` : 'No Faction');
     const factionId = userData?.faction?.faction_id || factionData?.ID || null;
-
-    const rawBalance =
-      userData?.faction_balance ??
-      userData?.money?.faction ??
-      factionData?.members?.[String(userData?.player_id || '')]?.money ??
-      null;
-    const balance = rawBalance !== null && rawBalance !== undefined ? parseCleanNumber(rawBalance, 0) : null;
-
     const playerId = Number(userData?.player_id || 0);
+    const memberObj = factionData?.members?.[String(playerId)] || null;
+
+    const balanceCandidates = [
+      userData?.faction_balance,
+      userData?.money?.faction,
+      userData?.faction?.balance,
+      factionData?.money,
+      factionData?.balance,
+      factionData?.vault?.money,
+      factionData?.vault?.balance,
+      memberObj?.money,
+      memberObj?.balance,
+      memberObj?.faction_balance
+    ];
+
+    let balance = null;
+    let balanceSource = 'Not available in API';
+    for (const cand of balanceCandidates) {
+      if (cand !== undefined && cand !== null && String(cand).trim() !== '') {
+        const parsed = parseCleanNumber(cand, NaN);
+        if (Number.isFinite(parsed)) {
+          balance = parsed;
+          balanceSource = 'Torn API';
+          break;
+        }
+      }
+    }
+
+    const factionActivityLogs = [];
+    let logLedgerDelta = 0;
+
+    for (const l of (logs || [])) {
+      const titleLower = String(l.title || '').toLowerCase();
+      const catLower = String(l.category || '').toLowerCase();
+      const isFactionLog =
+        catLower.includes('faction') ||
+        titleLower.includes('faction') ||
+        titleLower.includes('vault') ||
+        titleLower.includes('armory') ||
+        titleLower.includes('organized crime') ||
+        titleLower.includes('oc ');
+
+      if (isFactionLog) {
+        const dObj = l.rawData || {};
+        const rawAmt = parseCleanNumber(dObj.money ?? dObj.amount ?? dObj.cash ?? l.money ?? l.cost ?? 0, 0);
+        const signedAmt = titleLower.includes('withdraw') || titleLower.includes('take') || titleLower.includes('deduct')
+          ? -Math.abs(rawAmt)
+          : (titleLower.includes('deposit') || titleLower.includes('give') || titleLower.includes('pay') || titleLower.includes('payout')
+            ? Math.abs(rawAmt)
+            : rawAmt);
+        logLedgerDelta += signedAmt;
+        factionActivityLogs.push({
+          ts: l.timestamp || 0,
+          dKey: dateKeyTCT(l.timestamp),
+          day: fmtDateTCT(l.timestamp),
+          time: fmtTimeTCT(l.timestamp),
+          title: l.title || 'Faction Event',
+          category: l.category || 'Faction',
+          amount: signedAmt
+        });
+      }
+    }
+
+    if (balance === null && factionActivityLogs.length > 0) {
+      balance = logLedgerDelta;
+      balanceSource = 'Synced Faction Logs';
+    }
+
     const crimesRaw = factionData?.crimes || factionData?.organized_crimes || factionData?.oc || {};
     const crimesList = Array.isArray(crimesRaw) ? crimesRaw : Object.values(crimesRaw);
 
@@ -1159,11 +1233,13 @@
       factionId,
       perks,
       balance,
+      balanceSource,
       signedUpOc,
       isSignedUp,
       itemsAvailable,
       ocGreenReady,
-      suggestedOcs
+      suggestedOcs,
+      factionActivityLogs: factionActivityLogs.slice().reverse()
     };
   }
 
@@ -1415,7 +1491,8 @@
 
       state.logs = await getAllLogs();
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
-      statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Earliest: <b>${fmtDateTCT(earliestFinal)}</b> • Day 1: <b>${fmtDateTCT(signupTs)}</b> • War dates tracked: <b>${state.warDateKeys.size}</b>.`;
+      const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
+      statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> • Earliest: <b>${fmtDateTCT(earliestFinal)}</b> • Day 1: <b>${fmtDateTCT(signupTs)}</b>.`;
       renderPage();
     } catch (err) {
       statusEl.innerHTML = `❌ <b>Sync Error:</b> ${err.message}`;
@@ -1489,7 +1566,7 @@
     };
     const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
-    const factionSummary = computeFactionSummary(u, state.factionData, curStats);
+    const factionSummary = computeFactionSummary(u, state.factionData, curStats, logs);
 
     const dayMap = {};
     const abroadBuyEntries = [];
@@ -1497,6 +1574,7 @@
     const odEvents = [];
     const tradeRows = [];
     const bazaarTiles = [];
+    const dataLogRows = [];
     const itemInventoryQueue = {};
 
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0;
@@ -1558,6 +1636,17 @@
       const dKey = dateKeyTCT(l.timestamp);
       const dLabel = fmtDateTCT(l.timestamp);
       const tLabel = fmtTimeTCT(l.timestamp);
+
+      dataLogRows.push({
+        ts: l.timestamp || 0,
+        dKey,
+        day: dLabel,
+        time: tLabel,
+        category: l.category || 'General',
+        title: l.title || 'Log Entry',
+        money: l.money || l.cost || 0
+      });
+
       if (!dayMap[dKey]) {
         dayMap[dKey] = {
           key: dKey,
@@ -1635,7 +1724,7 @@
         }
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++;
-        odEvents.push({ day: dLabel, title: l.title });
+        odEvents.push({ day: dLabel, time: tLabel, dKey, title: l.title });
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId);
         consumeItemLot(uKey, usedAmount, 'consumed', 0);
@@ -1761,6 +1850,7 @@
           pushBuyLot(tradeParsed.itemId, qty, tradeParsed.totalMoney, 'Market Buy');
           tradeRows.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
             time: tLabel,
             channel: 'Item Market',
@@ -1775,6 +1865,7 @@
           const lotSummary = consumeItemLot(tradeParsed.itemId, qty, 'sold', rev);
           tradeRows.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
             time: tLabel,
             channel: 'Item Market',
@@ -1793,6 +1884,7 @@
           }
           tradeRows.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
             time: tLabel,
             channel: 'Item Send',
@@ -1816,6 +1908,7 @@
           else tradeOut += Math.abs(tradeParsed.totalMoney);
           tradeRows.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
             time: tLabel,
             channel: 'Player Trade',
@@ -2170,6 +2263,7 @@
       series.push({
         day: d,
         tctDate: fmtDateTCT(anchorTs + d * 86400),
+        tctTime: fmtTimeTCT(anchorTs + d * 86400),
         tctKey: shiftDateKeyTCT(anchorKey, d),
         hNW,
         oNW,
@@ -2207,8 +2301,17 @@
     const totalLoggedGainAll = chrono.reduce((s, d) => s + d.gymGain, 0);
     const totalLoggedTrainsAll = chrono.reduce((s, d) => s + d.gymTrains, 0);
 
+    const networthBreakdown = [
+      { label: 'Bank', amount: curBank, ts: latestTs },
+      { label: 'Stock Market', amount: Number(nw.stockmarket || 0), ts: latestTs },
+      { label: 'Bazaar', amount: Number(nw.bazaar || 0), ts: latestTs },
+      { label: 'Wallet (On Hand)', amount: Number(u.money_onhand || 0), ts: latestTs },
+      { label: 'Properties', amount: Number(nw.properties || 0), ts: latestTs },
+      { label: 'Items / Inventory', amount: Number(nw.items || 0), ts: latestTs }
+    ];
+
     return {
-      signupTs, earliestTs, spanDays,
+      signupTs, earliestTs, latestTs, spanDays,
       horizonDays,
       donatorInfo,
       curE, maxE, curH, maxH,
@@ -2231,8 +2334,10 @@
       bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay,
       tradeRows: tradeRows.slice().reverse(),
+      dataLogRows: dataLogRows.slice().reverse(),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
       wallet: Number(u.money_onhand || 0),
+      networthBreakdown,
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
   }
@@ -2257,6 +2362,45 @@
       if (endK) out = out.filter((r) => r.dKey <= endK);
     }
     return out;
+  }
+
+  function renderRangeToolbar(prefix, rangeVal, startVal, endVal) {
+    return `
+      <div class="controls-row">
+        <button class="secondary range-btn ${rangeVal === 'last7d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last7d">Last 7d</button>
+        <button class="secondary range-btn ${rangeVal === 'last14d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last14d">Last 14d</button>
+        <button class="secondary range-btn ${rangeVal === 'last30d' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="last30d">Last 30d</button>
+        <button class="secondary range-btn ${rangeVal === 'all' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="all">All Synced</button>
+        <button class="secondary range-btn ${rangeVal === 'custom' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="custom">Date Range</button>
+
+        <span id="${prefix}CustomRangeBox" style="display:${rangeVal === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
+          <input id="${prefix}StartInput" type="text" placeholder="Start (05Dec26)" value="${startVal}" style="width:112px;" />
+          <span class="muted">to</span>
+          <input id="${prefix}EndInput" type="text" placeholder="End (07Dec26)" value="${endVal}" style="width:112px;" />
+          <button id="btnApply_${prefix}" class="secondary">Apply</button>
+        </span>
+      </div>
+    `;
+  }
+
+  function bindRangeToolbar(prefix, onRangeChange, onCustomApply) {
+    document.querySelectorAll(`.range-btn[data-range-prefix="${prefix}"]`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        onRangeChange(btn.dataset.rangeVal);
+        saveConfig();
+        renderPage();
+      });
+    });
+    const applyBtn = document.getElementById(`btnApply_${prefix}`);
+    if (applyBtn) {
+      applyBtn.addEventListener('click', () => {
+        const s = document.getElementById(`${prefix}StartInput`).value.trim();
+        const e = document.getElementById(`${prefix}EndInput`).value.trim();
+        onCustomApply(s, e);
+        saveConfig();
+        renderPage();
+      });
+    }
   }
 
   function filterGymRows(rows) {
@@ -2353,7 +2497,7 @@
         <path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" />
         <path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" />
         <text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text>
-        <text x="${w - pad - 155}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate})</text>
+        <text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime} TCT)</text>
         <text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text>
       </svg>
     `;
@@ -2378,9 +2522,17 @@
       const chartSeries = activeSeries.map((p) => ({
         day: p.day,
         tctDate: p.tctDate,
+        tctTime: p.tctTime,
         hNW: isStatsMode ? p.hS : p.hNW,
         oNW: isStatsMode ? p.oS : p.oNW
       }));
+
+      const rangedMilestones = applyRangeFilter(
+        a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })),
+        state.sectionRange,
+        state.sectionStartStr,
+        state.sectionEndStr
+      );
 
       root.innerHTML = `
         <div class="kpi-grid">
@@ -2425,14 +2577,15 @@
           </div>
           ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
           <div class="muted" style="margin-top:6px;">
+            Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> •
             Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) •
-            Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b> •
-            Realized Trade/Bazaar Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b>
+            Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b>
           </div>
         </div>
 
         <div class="card">
           <h3 style="margin-top:0;">Projected Gym Stats & Networth by Cycle (TCT)</h3>
+          ${renderRangeToolbar('overview', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
           <table>
             <thead>
               <tr>
@@ -2446,7 +2599,7 @@
               </tr>
             </thead>
             <tbody>
-              ${a.cycleMilestones.map((m) => `
+              ${rangedMilestones.map((m) => `
                 <tr>
                   <td><b>Next ${m.day}d</b></td>
                   <td><b>${m.tctDate}</b></td>
@@ -2456,7 +2609,7 @@
                   <td class="tag-amber">${fmtMoney(m.hNW)}</td>
                   <td class="tag-green">${fmtMoney(m.oNW)}</td>
                 </tr>
-              `).join('')}
+              `).join('') || `<tr><td colspan="7" class="muted">No milestones in selected range.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -2492,6 +2645,11 @@
           renderPage();
         });
       });
+      bindRangeToolbar(
+        'overview',
+        (val) => { state.sectionRange = val; },
+        (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; }
+      );
     } else if (state.page === 'gym') {
       const filteredRows = filterGymRows(a.dailyRows);
       const sf = a.steadfast;
@@ -2673,9 +2831,9 @@
           <h3 style="margin-top:0;">Logged Overdoses (ODs)</h3>
           ${a.odEvents.length ? `
             <table>
-              <thead><tr><th>Date (TCT)</th><th>Log Event</th></tr></thead>
+              <thead><tr><th>Date & Time (TCT)</th><th>Log Event</th></tr></thead>
               <tbody>
-                ${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b></td><td>${o.title}</td></tr>`).join('')}
+                ${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b> <span class="muted">${o.time || ''}</span></td><td>${o.title}</td></tr>`).join('')}
               </tbody>
             </table>
           ` : `<div class="muted">No overdose events found in synced logs.</div>`}
@@ -2792,20 +2950,7 @@
 
         <div class="card">
           <h3 style="margin-top:0;">Flight Time Log (TCT)</h3>
-          <div class="controls-row">
-            <button class="secondary range-btn ${state.flightRange === 'last7d' ? 'active' : ''}" data-frange="last7d">Last 7d</button>
-            <button class="secondary range-btn ${state.flightRange === 'last14d' ? 'active' : ''}" data-frange="last14d">Last 14d</button>
-            <button class="secondary range-btn ${state.flightRange === 'last30d' ? 'active' : ''}" data-frange="last30d">Last 30d</button>
-            <button class="secondary range-btn ${state.flightRange === 'all' ? 'active' : ''}" data-frange="all">All Synced</button>
-            <button class="secondary range-btn ${state.flightRange === 'custom' ? 'active' : ''}" data-frange="custom">Date Range</button>
-
-            <span id="flightCustomRangeBox" style="display:${state.flightRange === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-              <input id="flightStartInput" type="text" placeholder="Start (05Dec26)" value="${state.flightStartStr}" style="width:112px;" />
-              <span class="muted">to</span>
-              <input id="flightEndInput" type="text" placeholder="End (07Dec26)" value="${state.flightEndStr}" style="width:112px;" />
-              <button id="btnApplyFlightRange" class="secondary">Apply</button>
-            </span>
-          </div>
+          ${renderRangeToolbar('flight', state.flightRange, state.flightStartStr, state.flightEndStr)}
           <table>
             <thead>
               <tr>
@@ -2834,24 +2979,19 @@
         </div>
       `;
 
-      document.querySelectorAll('.range-btn[data-frange]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.flightRange = btn.dataset.frange;
-          saveConfig();
-          renderPage();
-        });
-      });
-      const btnApplyFlightRange = document.getElementById('btnApplyFlightRange');
-      if (btnApplyFlightRange) {
-        btnApplyFlightRange.addEventListener('click', () => {
-          state.flightStartStr = document.getElementById('flightStartInput').value.trim();
-          state.flightEndStr = document.getElementById('flightEndInput').value.trim();
-          state.flightRange = 'custom';
-          saveConfig();
-          renderPage();
-        });
-      }
+      bindRangeToolbar(
+        'flight',
+        (val) => { state.flightRange = val; },
+        (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; }
+      );
     } else if (state.page === 'trading') {
+      const filteredTrades = applyRangeFilter(
+        a.tradeRows,
+        state.sectionRange,
+        state.sectionStartStr,
+        state.sectionEndStr
+      );
+
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card">
@@ -2880,6 +3020,7 @@
 
         <div class="card">
           <h3 style="margin-top:0;">Recent Player Trades, Item Market & Sends (TCT)</h3>
+          ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
           <table>
             <thead>
               <tr>
@@ -2892,7 +3033,7 @@
               </tr>
             </thead>
             <tbody>
-              ${a.tradeRows.slice(0, 60).map((tr) => `
+              ${filteredTrades.slice(0, 60).map((tr) => `
                 <tr>
                   <td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td>
                   <td>${tr.channel}</td>
@@ -2901,11 +3042,17 @@
                   <td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td>
                   <td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td>
                 </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs found yet.</td></tr>`}
+              `).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs match this filter.</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
+
+      bindRangeToolbar(
+        'trading',
+        (val) => { state.sectionRange = val; },
+        (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; }
+      );
     } else if (state.page === 'bazaar') {
       const rangedTiles = applyRangeFilter(
         a.bazaarTiles,
@@ -3015,17 +3162,24 @@
       }
     } else if (state.page === 'faction') {
       const fs = a.factionSummary;
+      const filteredFactionLogs = applyRangeFilter(
+        fs.factionActivityLogs,
+        state.sectionRange,
+        state.sectionStartStr,
+        state.sectionEndStr
+      );
+
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card">
             <div class="muted">Faction</div>
             <div style="font-size:16px;font-weight:700;" class="tag-blue">${fs.factionName}</div>
-            <div class="muted">${fs.factionId ? `ID #${fs.factionId}` : 'Not in a faction'}</div>
+            <div class="muted">${fs.factionId ? `ID #${fs.factionId}` : 'Not in a faction'} • Checked ${fmtTimeTCT(a.latestTs)} TCT</div>
           </div>
           <div class="card">
             <div class="muted">Faction Balance</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-green">${fs.balance !== null ? fmtMoney(fs.balance) : '—'}</div>
-            <div class="muted">Member / vault balance</div>
+            <div style="font-size:17px;font-weight:700;" class="${fs.balance !== null ? 'tag-green' : 'muted'}">${fs.balance !== null ? fmtMoney(fs.balance) : '—'}</div>
+            <div class="muted">${fs.balanceSource}</div>
           </div>
           <div class="card">
             <div class="muted">Organized Crime (OC)</div>
@@ -3037,6 +3191,31 @@
             <div style="font-size:17px;font-weight:700;" class="tag-purple">${fs.perks.length}</div>
             <div class="muted">Active faction perk lines</div>
           </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Faction Activity & Balance Log (TCT)</h3>
+          ${renderRangeToolbar('faction', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
+          <table>
+            <thead>
+              <tr>
+                <th>Date & Time (TCT)</th>
+                <th>Category</th>
+                <th>Event</th>
+                <th>Cash Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredFactionLogs.slice(0, 50).map((fl) => `
+                <tr>
+                  <td><b>${fl.day}</b> <span class="muted">${fl.time}</span></td>
+                  <td>${fl.category}</td>
+                  <td>${fl.title}</td>
+                  <td class="${fl.amount > 0 ? 'tag-green' : (fl.amount < 0 ? 'tag-red' : 'muted')}">${fl.amount !== 0 ? fmtSignedMoney(fl.amount) : '—'}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="4" class="muted">No faction balance or OC logs in selected TCT range.</td></tr>`}
+            </tbody>
+          </table>
         </div>
 
         <div class="card">
@@ -3061,13 +3240,26 @@
           ${fs.perks.length ? `<ul style="margin:0; padding-left:18px;">${fs.perks.map((p) => `<li style="margin-bottom:4px;">${p}</li>`).join('')}</ul>` : `<div class="muted">No faction perks found.</div>`}
         </div>
       `;
+
+      bindRangeToolbar(
+        'faction',
+        (val) => { state.sectionRange = val; },
+        (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; }
+      );
     } else if (state.page === 'networth') {
+      const rangedSeries = applyRangeFilter(
+        activeSeries.map((p) => ({ ...p, dKey: p.tctKey })),
+        state.sectionRange,
+        state.sectionStartStr,
+        state.sectionEndStr
+      );
+
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card">
             <div class="muted">Total Networth</div>
             <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curNW)}</div>
-            <div class="muted">Wallet: ${fmtMoney(a.wallet)}</div>
+            <div class="muted">Wallet: ${fmtMoney(a.wallet)} • ${fmtDateTimeTCT(a.latestTs)} TCT</div>
           </div>
           <div class="card">
             <div class="muted">Bank Balance</div>
@@ -3094,25 +3286,97 @@
             Suggested Habit Daily Net: <b>${fmtSignedMoney(a.optDailyCash)}</b>/day → <b>${fmtMoney(targetPt.oNW)}</b>
           </div>
         </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Projected Networth Schedule (TCT)</h3>
+          ${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
+          <table>
+            <thead>
+              <tr>
+                <th>Date & Time (TCT)</th>
+                <th>Day</th>
+                <th>Current Habit NW</th>
+                <th>Suggested Habit NW</th>
+                <th>Difference</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rangedSeries.slice(0, 60).map((p) => `
+                <tr>
+                  <td><b>${p.tctDate}</b> <span class="muted">${p.tctTime}</span></td>
+                  <td>Day ${p.day}</td>
+                  <td class="tag-amber">${fmtMoney(p.hNW)}</td>
+                  <td class="tag-green">${fmtMoney(p.oNW)}</td>
+                  <td class="tag-blue">${fmtSignedMoney(p.oNW - p.hNW)}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="5" class="muted">No projection rows in selected TCT range.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       `;
-    } else if (state.page === 'intel') {
+
+      bindRangeToolbar(
+        'networth',
+        (val) => { state.sectionRange = val; },
+        (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; }
+      );
+    } else if (state.page === 'data') {
+      const filteredLogs = applyRangeFilter(
+        a.dataLogRows,
+        state.sectionRange,
+        state.sectionStartStr,
+        state.sectionEndStr
+      );
+
       root.innerHTML = `
         <div class="card">
-          <h3 style="margin-top:0;">Local Database & Sync Diagnostics</h3>
+          <h3 style="margin-top:0;">Local Database & Sync Status (TCT)</h3>
           <div>• Stored Logs: <b>${fmtNum(state.logs.length)}</b></div>
-          <div>• Earliest Log (TCT): <b>${fmtDateTCT(a.earliestTs)}</b> • Signup (TCT): <b>${fmtDateTCT(a.signupTs)}</b></div>
+          <div>• Latest Log (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b></div>
+          <div>• Earliest Log (TCT): <b>${fmtDateTimeTCT(a.earliestTs)}</b> • Signup (TCT): <b>${fmtDateTCT(a.signupTs)}</b></div>
           <div>• War Date Keys Tracked: <b>${state.warDateKeys.size}</b></div>
           <div class="controls-row" style="margin-top:12px; margin-bottom:0;">
             <button id="btnClearLogs" class="secondary">Clear Local Log Cache</button>
           </div>
         </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Synced Log Entries (TCT)</h3>
+          ${renderRangeToolbar('data', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
+          <table>
+            <thead>
+              <tr>
+                <th>Date & Time (TCT)</th>
+                <th>Category</th>
+                <th>Title</th>
+                <th>Money</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredLogs.slice(0, 80).map((row) => `
+                <tr>
+                  <td><b>${row.day}</b> <span class="muted">${row.time}</span></td>
+                  <td>${row.category}</td>
+                  <td>${row.title}</td>
+                  <td class="${row.money ? 'tag-green' : 'muted'}">${row.money ? fmtMoney(row.money) : '—'}</td>
+                </tr>
+              `).join('') || `<tr><td colspan="4" class="muted">No synced logs match this filter.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       `;
+
       document.getElementById('btnClearLogs').addEventListener('click', async () => {
         await clearAllLogs();
         state.logs = [];
         document.getElementById('syncStatus').innerHTML = '🗑️ Cleared local log cache. Run <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b> to reload.';
         renderPage();
       });
+      bindRangeToolbar(
+        'data',
+        (val) => { state.sectionRange = val; },
+        (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; }
+      );
     }
   }
 
