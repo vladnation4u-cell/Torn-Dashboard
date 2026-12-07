@@ -133,7 +133,8 @@
   }
   button.preset-btn.active,
   button.cycle-btn.active,
-  button.chart-mode-btn.active {
+  button.chart-mode-btn.active,
+  button.range-btn.active {
     background: var(--accent-soft);
     border-color: rgba(248, 113, 113, 0.5);
     color: #fca5a5;
@@ -213,6 +214,41 @@
     border-radius: 8px;
     padding: 12px;
   }
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+    gap: 12px;
+  }
+  .bazaar-tile {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .bazaar-tile-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .bazaar-tile-item {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .bazaar-tile-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+  }
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -273,7 +309,8 @@
   <button class="nav-btn active" data-page="overview">📈 Overview & Trajectory</button>
   <button class="nav-btn" data-page="gym">🏋️ Gym (Current vs Suggested)</button>
   <button class="nav-btn" data-page="flights">✈️ Flights (Current vs Suggested)</button>
-  <button class="nav-btn" data-page="trading">🛒 Trading & Bazaar</button>
+  <button class="nav-btn" data-page="trading">🤝 Trading</button>
+  <button class="nav-btn" data-page="bazaar">🛒 Bazaar</button>
   <button class="nav-btn" data-page="faction">🏛️ Faction</button>
   <button class="nav-btn" data-page="networth">🏦 Networth & Compounding</button>
   <button class="nav-btn" data-page="intel">🔌 Intel, Connectors & Data</button>
@@ -401,6 +438,19 @@
     return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
   };
 
+  function fmtDurationSec(sec) {
+    const s = Number(sec || 0);
+    if (!Number.isFinite(s) || s <= 0) return '';
+    const mins = Math.floor(s / 60);
+    const rem = Math.floor(s % 60);
+    if (mins >= 60) {
+      const hrs = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${hrs}h ${m}m`;
+    }
+    return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
+  }
+
   function fmtDateTCT(ts) {
     if (!ts) return '—';
     const d = new Date(Number(ts) * 1000);
@@ -408,6 +458,15 @@
     const mon = MONTHS[d.getUTCMonth()];
     const yy = String(d.getUTCFullYear()).slice(-2);
     return `${dd}${mon}${yy}`;
+  }
+
+  function fmtTimeTCT(ts) {
+    if (!ts) return '—';
+    const d = new Date(Number(ts) * 1000);
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    const ss = String(d.getUTCSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
   }
 
   function dateKeyTCT(ts) {
@@ -739,6 +798,13 @@
     gymPreset: 'last7d',
     gymStartStr: '',
     gymEndStr: '',
+    flightRange: 'last7d',
+    flightStartStr: '',
+    flightEndStr: '',
+    bazaarRange: 'last7d',
+    bazaarStartStr: '',
+    bazaarEndStr: '',
+    bazaarActionFilter: 'all',
     statFocus: 'auto',
     trajectoryHorizon: '30',
     overviewChartMode: 'networth'
@@ -874,6 +940,13 @@
     if (cfg.gymPreset) state.gymPreset = cfg.gymPreset;
     if (cfg.gymStartStr) state.gymStartStr = cfg.gymStartStr;
     if (cfg.gymEndStr) state.gymEndStr = cfg.gymEndStr;
+    if (cfg.flightRange) state.flightRange = cfg.flightRange;
+    if (cfg.flightStartStr) state.flightStartStr = cfg.flightStartStr;
+    if (cfg.flightEndStr) state.flightEndStr = cfg.flightEndStr;
+    if (cfg.bazaarRange) state.bazaarRange = cfg.bazaarRange;
+    if (cfg.bazaarStartStr) state.bazaarStartStr = cfg.bazaarStartStr;
+    if (cfg.bazaarEndStr) state.bazaarEndStr = cfg.bazaarEndStr;
+    if (cfg.bazaarActionFilter) state.bazaarActionFilter = cfg.bazaarActionFilter;
     if (cfg.statFocus) state.statFocus = cfg.statFocus;
     if (cfg.trajectoryHorizon) state.trajectoryHorizon = String(cfg.trajectoryHorizon);
     if (cfg.overviewChartMode) state.overviewChartMode = cfg.overviewChartMode === 'stats' ? 'stats' : 'networth';
@@ -887,6 +960,13 @@
       gymPreset: state.gymPreset,
       gymStartStr: state.gymStartStr,
       gymEndStr: state.gymEndStr,
+      flightRange: state.flightRange,
+      flightStartStr: state.flightStartStr,
+      flightEndStr: state.flightEndStr,
+      bazaarRange: state.bazaarRange,
+      bazaarStartStr: state.bazaarStartStr,
+      bazaarEndStr: state.bazaarEndStr,
+      bazaarActionFilter: state.bazaarActionFilter,
       statFocus: state.statFocus,
       trajectoryHorizon: state.trajectoryHorizon,
       overviewChartMode: state.overviewChartMode
@@ -1393,11 +1473,14 @@
 
     const dayMap = {};
     const abroadBuyEntries = [];
+    const flightTimeLogEntries = [];
     const odEvents = [];
     const tradeRows = [];
+    const bazaarTiles = [];
     const itemInventoryQueue = {};
 
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0;
+    let bazaarSoldProfitTotal = 0;
     let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0;
     let tradeIn = 0, tradeOut = 0;
     let realizedProfitTotal = 0;
@@ -1454,6 +1537,7 @@
     for (const l of sortedLogs) {
       const dKey = dateKeyTCT(l.timestamp);
       const dLabel = fmtDateTCT(l.timestamp);
+      const tLabel = fmtTimeTCT(l.timestamp);
       if (!dayMap[dKey]) {
         dayMap[dKey] = {
           key: dKey,
@@ -1480,17 +1564,31 @@
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
       if (tradeParsed?.eventType === 'travel') {
+        const arrDest = extractDestinationFromTextOrData(l.title, dObj, false);
+        const depOrigin = extractDestinationFromTextOrData(l.title, dObj, true);
         if (t.includes('arrive')) {
-          const arrDest = extractDestinationFromTextOrData(l.title, dObj, false);
           if (arrDest) currentLocation = arrDest;
         } else if (t.includes('depart')) {
-          const depDest = extractDestinationFromTextOrData(l.title, dObj, false);
-          const depOrigin = extractDestinationFromTextOrData(l.title, dObj, true);
-          if (depDest) currentLocation = depDest;
+          if (arrDest) currentLocation = arrDest;
           else if (depOrigin && depOrigin !== 'TORN') currentLocation = depOrigin;
         } else if (tradeParsed.destination) {
           currentLocation = tradeParsed.destination;
         }
+
+        const routeLabel = (depOrigin && arrDest)
+          ? `${depOrigin} → ${arrDest}`
+          : (arrDest || depOrigin || l.title);
+        const durLabel = fmtDurationSec(dObj.duration);
+        const methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
+
+        flightTimeLogEntries.push({
+          ts: l.timestamp,
+          dKey,
+          day: dLabel,
+          time: tLabel,
+          eventLabel: l.title || 'Travel',
+          routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` • ${methodLabel}` : ''})` : routeLabel
+        });
       }
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item;
@@ -1562,7 +1660,9 @@
 
           const buyEntry = {
             ts: l.timestamp,
+            dKey,
             day: dLabel,
+            time: tLabel,
             dest: destLabel,
             itemId: tradeParsed.itemId,
             itemName: itemLabel,
@@ -1577,36 +1677,37 @@
             buyEntry.lotRef = q[q.length - 1];
           }
 
-          tradeRows.push({
+          flightTimeLogEntries.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
-            channel: `Foreign (${destLabel})`,
-            action: 'Buy',
-            item: `${qty}x ${itemLabel}`,
-            amount: -cost,
-            profit: null
+            time: tLabel,
+            eventLabel: 'Item abroad buy',
+            routeOrDetail: `${destLabel} • ${qty}x ${itemLabel}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}`
           });
         } else if (et === 'bazaar_list') {
           bazaarListCount++;
           bazaarListQty += tradeParsed.qty;
-          tradeRows.push({
+          bazaarTiles.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
-            channel: 'Bazaar',
+            time: tLabel,
             action: 'Listed',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: tradeParsed.totalMoney,
             profit: null
           });
         } else if (et === 'bazaar_buy') {
           bazaarBuy += tradeParsed.totalMoney;
           pushBuyLot(tradeParsed.itemId, tradeParsed.qty, tradeParsed.totalMoney, 'Bazaar Buy');
-          tradeRows.push({
+          bazaarTiles.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
-            channel: 'Bazaar',
+            time: tLabel,
             action: 'Buy',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: -tradeParsed.totalMoney,
             profit: null
           });
@@ -1623,13 +1724,15 @@
           } else {
             lotSummary = consumeItemLot(tradeParsed.itemId, tradeParsed.qty, 'sold', rev);
           }
+          bazaarSoldProfitTotal += lotSummary.profit;
 
-          tradeRows.push({
+          bazaarTiles.push({
             ts: l.timestamp,
+            dKey,
             day: dLabel,
-            channel: 'Bazaar',
+            time: tLabel,
             action: 'Sold',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: rev,
             profit: lotSummary.profit
           });
@@ -1639,9 +1742,10 @@
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
+            time: tLabel,
             channel: 'Item Market',
             action: 'Buy',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: -tradeParsed.totalMoney,
             profit: null
           });
@@ -1652,9 +1756,10 @@
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
+            time: tLabel,
             channel: 'Item Market',
             action: 'Sold',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: rev,
             profit: lotSummary.profit
           });
@@ -1669,9 +1774,10 @@
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
+            time: tLabel,
             channel: 'Item Send',
             action: 'Sent',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: 0,
             profit: null
           });
@@ -1691,9 +1797,10 @@
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
+            time: tLabel,
             channel: 'Player Trade',
             action: isIncoming ? 'Received' : 'Sent',
-            item: `${tradeParsed.qty}x ${itemLabel}`,
+            item: `${qty}x ${itemLabel}`,
             amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : -Math.abs(tradeParsed.totalMoney),
             profit: null
           });
@@ -1737,7 +1844,9 @@
       }
 
       return {
+        dKey: b.dKey,
         day: b.day,
+        time: b.time,
         dest: b.dest,
         item: `${qty}x ${b.itemName}`,
         spent: b.spent,
@@ -2025,7 +2134,7 @@
 
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000) - rehabDailyCost;
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
-    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitDay, 0) * 1.15 + Math.max(tradeNetDay, 0) - (3 * 835000) - (rehabDailyCost * 0.75);
+    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitTotal, 0) * 1.15 + Math.max(tradeNetDay, 0) - (3 * 835000) - (rehabDailyCost * 0.75);
 
     const habitDailyStats = (360 + avgXanaxDay * 250) * estGainPerE;
     const optDailyStats = (360 + 3 * 250) * estGainPerE * 1.1;
@@ -2096,14 +2205,38 @@
       odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow,
       habitDailyStats, optDailyStats,
       flightRows,
+      flightTimeLogEntries: flightTimeLogEntries.slice().reverse(),
       avgFlightsDay, optFlightsDay,
-      abroadBuyTotal, bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty,
+      abroadBuyTotal, bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal,
+      bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay,
       tradeRows: tradeRows.slice().reverse(),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0),
       wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
+  }
+
+  function applyRangeFilter(rows, rangePreset, startStr, endStr) {
+    let out = rows.slice();
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    if (rangePreset === 'last7d') {
+      const cutKey = dateKeyTCT(nowSec - 7 * 86400);
+      out = out.filter((r) => r.dKey >= cutKey);
+    } else if (rangePreset === 'last14d') {
+      const cutKey = dateKeyTCT(nowSec - 14 * 86400);
+      out = out.filter((r) => r.dKey >= cutKey);
+    } else if (rangePreset === 'last30d') {
+      const cutKey = dateKeyTCT(nowSec - 30 * 86400);
+      out = out.filter((r) => r.dKey >= cutKey);
+    } else if (rangePreset === 'custom') {
+      const startK = parseFlexibleDateToKey(startStr);
+      const endK = parseFlexibleDateToKey(endStr);
+      if (startK) out = out.filter((r) => r.dKey >= startK);
+      if (endK) out = out.filter((r) => r.dKey <= endK);
+    }
+    return out;
   }
 
   function filterGymRows(rows) {
@@ -2566,6 +2699,12 @@
       const noticeCls = ts.agencyStatus === 'locked'
         ? 'notice-box locked'
         : (ts.agencyStatus === 'optimal' ? 'notice-box ok' : 'notice-box');
+      const filteredFlightTimeLogs = applyRangeFilter(
+        a.flightTimeLogEntries,
+        state.flightRange,
+        state.flightStartStr,
+        state.flightEndStr
+      );
 
       root.innerHTML = `
         <div class="${noticeCls}">
@@ -2604,7 +2743,7 @@
           <table>
             <thead>
               <tr>
-                <th>Date (TCT)</th>
+                <th>Date & Time (TCT)</th>
                 <th>Destination</th>
                 <th>Items Bought</th>
                 <th>Buy Cost</th>
@@ -2619,7 +2758,7 @@
                   : (f.statusKind === 'depleted' ? 'tag-purple' : 'tag-blue'));
                 return `
                   <tr>
-                    <td><b>${f.day}</b></td>
+                    <td><b>${f.day}</b> <span class="muted">${f.time}</span></td>
                     <td>${f.dest}</td>
                     <td>${f.item}</td>
                     <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
@@ -2630,24 +2769,75 @@
             </tbody>
           </table>
         </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Flight Time Log (TCT)</h3>
+          <div class="controls-row">
+            <button class="secondary range-btn ${state.flightRange === 'last7d' ? 'active' : ''}" data-frange="last7d">Last 7d</button>
+            <button class="secondary range-btn ${state.flightRange === 'last14d' ? 'active' : ''}" data-frange="last14d">Last 14d</button>
+            <button class="secondary range-btn ${state.flightRange === 'last30d' ? 'active' : ''}" data-frange="last30d">Last 30d</button>
+            <button class="secondary range-btn ${state.flightRange === 'all' ? 'active' : ''}" data-frange="all">All Synced</button>
+            <button class="secondary range-btn ${state.flightRange === 'custom' ? 'active' : ''}" data-frange="custom">Date Range</button>
+
+            <span id="flightCustomRangeBox" style="display:${state.flightRange === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
+              <input id="flightStartInput" type="text" placeholder="Start (05Dec26)" value="${state.flightStartStr}" style="width:112px;" />
+              <span class="muted">to</span>
+              <input id="flightEndInput" type="text" placeholder="End (07Dec26)" value="${state.flightEndStr}" style="width:112px;" />
+              <button id="btnApplyFlightRange" class="secondary">Apply</button>
+            </span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Time (TCT)</th>
+                <th>Date (TCT)</th>
+                <th>Event</th>
+                <th>Destination / Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredFlightTimeLogs.slice(0, 80).map((ft) => {
+                const evCls = ft.eventLabel.toLowerCase().includes('arrive')
+                  ? 'tag-green'
+                  : (ft.eventLabel.toLowerCase().includes('depart') ? 'tag-amber' : 'tag-blue');
+                return `
+                  <tr>
+                    <td><b>${ft.time}</b></td>
+                    <td><b>${ft.day}</b></td>
+                    <td class="${evCls}">${ft.eventLabel}</td>
+                    <td>${ft.routeOrDetail}</td>
+                  </tr>
+                `;
+              }).join('') || `<tr><td colspan="4" class="muted">No flight time logs match this filter.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       `;
+
+      document.querySelectorAll('.range-btn[data-frange]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.flightRange = btn.dataset.frange;
+          saveConfig();
+          renderPage();
+        });
+      });
+      const btnApplyFlightRange = document.getElementById('btnApplyFlightRange');
+      if (btnApplyFlightRange) {
+        btnApplyFlightRange.addEventListener('click', () => {
+          state.flightStartStr = document.getElementById('flightStartInput').value.trim();
+          state.flightEndStr = document.getElementById('flightEndInput').value.trim();
+          state.flightRange = 'custom';
+          saveConfig();
+          renderPage();
+        });
+      }
     } else if (state.page === 'trading') {
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card">
-            <div class="muted">Bazaar Sales</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div>
-            <div class="muted">Buys: ${fmtMoney(a.bazaarBuy)} • Listed: ${a.bazaarListCount} (${fmtNum(a.bazaarListQty)} items)</div>
-          </div>
-          <div class="card">
             <div class="muted">Item Market Sales</div>
             <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.marketSell)}</div>
             <div class="muted">Market Buys: ${fmtMoney(a.marketBuy)}</div>
-          </div>
-          <div class="card">
-            <div class="muted">Realized Trade / Bazaar Profit</div>
-            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
-            <div class="muted">Avg/day: ${fmtSignedMoney(a.realizedProfitDay)}</div>
           </div>
           <div class="card">
             <div class="muted">Player Trades (In / Out)</div>
@@ -2656,14 +2846,24 @@
             </div>
             <div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div>
           </div>
+          <div class="card">
+            <div class="muted">Realized Trade / Market Profit</div>
+            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
+            <div class="muted">Avg/day: ${fmtSignedMoney(a.realizedProfitDay)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bazaar Tab</div>
+            <div style="font-size:15px;font-weight:700;" class="tag-purple">Moved to Bazaar</div>
+            <div class="muted">Sales: ${fmtMoney(a.bazaarSell)} • Listed: ${a.bazaarListCount}</div>
+          </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Recent Trading, Bazaar & Send Activity (TCT)</h3>
+          <h3 style="margin-top:0;">Recent Player Trades, Item Market & Sends (TCT)</h3>
           <table>
             <thead>
               <tr>
-                <th>Date (TCT)</th>
+                <th>Date & Time (TCT)</th>
                 <th>Channel</th>
                 <th>Action</th>
                 <th>Item</th>
@@ -2672,20 +2872,127 @@
               </tr>
             </thead>
             <tbody>
-              ${a.tradeRows.slice(0, 50).map((tr) => `
+              ${a.tradeRows.slice(0, 60).map((tr) => `
                 <tr>
-                  <td><b>${tr.day}</b></td>
+                  <td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td>
                   <td>${tr.channel}</td>
                   <td>${tr.action}</td>
                   <td>${tr.item}</td>
                   <td class="${tr.amount > 0 ? 'tag-green' : (tr.amount < 0 ? 'tag-red' : 'muted')}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td>
                   <td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td>
                 </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No trade, bazaar, or send logs found yet.</td></tr>`}
+              `).join('') || `<tr><td colspan="6" class="muted">No player trade, item market, or send logs found yet.</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
+    } else if (state.page === 'bazaar') {
+      const rangedTiles = applyRangeFilter(
+        a.bazaarTiles,
+        state.bazaarRange,
+        state.bazaarStartStr,
+        state.bazaarEndStr
+      );
+      const visibleTiles = state.bazaarActionFilter === 'all'
+        ? rangedTiles
+        : rangedTiles.filter((t) => t.action.toLowerCase() === state.bazaarActionFilter.toLowerCase());
+
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="muted">Bazaar Sales</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div>
+            <div class="muted">Buys: ${fmtMoney(a.bazaarBuy)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bazaar Listings</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.bazaarListCount)}</div>
+            <div class="muted">Total items listed: ${fmtNum(a.bazaarListQty)}</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bazaar Matched Profit</div>
+            <div style="font-size:17px;font-weight:700;" class="${a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div>
+            <div class="muted">From paired buy lots</div>
+          </div>
+          <div class="card">
+            <div class="muted">Bazaar Events Shown</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtNum(visibleTiles.length)}</div>
+            <div class="muted">In selected TCT window</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Bazaar Tile Log (TCT)</h3>
+          <div class="controls-row">
+            <label class="muted">Action:
+              <select id="bazaarActionSelect">
+                <option value="all" ${state.bazaarActionFilter === 'all' ? 'selected' : ''}>All Actions</option>
+                <option value="Sold" ${state.bazaarActionFilter === 'Sold' ? 'selected' : ''}>Sold</option>
+                <option value="Buy" ${state.bazaarActionFilter === 'Buy' ? 'selected' : ''}>Buy</option>
+                <option value="Listed" ${state.bazaarActionFilter === 'Listed' ? 'selected' : ''}>Listed</option>
+              </select>
+            </label>
+
+            <button class="secondary range-btn ${state.bazaarRange === 'last7d' ? 'active' : ''}" data-brange="last7d">Last 7d</button>
+            <button class="secondary range-btn ${state.bazaarRange === 'last14d' ? 'active' : ''}" data-brange="last14d">Last 14d</button>
+            <button class="secondary range-btn ${state.bazaarRange === 'last30d' ? 'active' : ''}" data-brange="last30d">Last 30d</button>
+            <button class="secondary range-btn ${state.bazaarRange === 'all' ? 'active' : ''}" data-brange="all">All Synced</button>
+            <button class="secondary range-btn ${state.bazaarRange === 'custom' ? 'active' : ''}" data-brange="custom">Date Range</button>
+
+            <span id="bazaarCustomRangeBox" style="display:${state.bazaarRange === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
+              <input id="bazaarStartInput" type="text" placeholder="Start (05Dec26)" value="${state.bazaarStartStr}" style="width:112px;" />
+              <span class="muted">to</span>
+              <input id="bazaarEndInput" type="text" placeholder="End (07Dec26)" value="${state.bazaarEndStr}" style="width:112px;" />
+              <button id="btnApplyBazaarRange" class="secondary">Apply</button>
+            </span>
+          </div>
+
+          <div class="tile-grid">
+            ${visibleTiles.slice(0, 60).map((t) => {
+              const actCls = t.action === 'Sold'
+                ? 'tag-green'
+                : (t.action === 'Buy' ? 'tag-red' : 'tag-blue');
+              const amtCls = t.amount > 0 ? 'tag-green' : (t.amount < 0 ? 'tag-red' : 'muted');
+              return `
+                <div class="bazaar-tile">
+                  <div class="bazaar-tile-head">
+                    <span class="${actCls}"><b>${t.action}</b></span>
+                    <span class="muted"><b>${t.day}</b> • ${t.time}</span>
+                  </div>
+                  <div class="bazaar-tile-item">${t.item}</div>
+                  <div class="bazaar-tile-meta">
+                    <span class="${amtCls}">${t.amount !== 0 ? fmtSignedMoney(t.amount) : 'Listed'}</span>
+                    <span class="${t.profit === null ? 'muted' : (t.profit >= 0 ? 'tag-green' : 'tag-red')}">${t.profit === null ? '—' : `Profit ${fmtSignedMoney(t.profit)}`}</span>
+                  </div>
+                </div>
+              `;
+            }).join('') || `<div class="muted">No Bazaar tiles match this filter.</div>`}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('bazaarActionSelect').addEventListener('change', (e) => {
+        state.bazaarActionFilter = e.target.value;
+        saveConfig();
+        renderPage();
+      });
+      document.querySelectorAll('.range-btn[data-brange]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.bazaarRange = btn.dataset.brange;
+          saveConfig();
+          renderPage();
+        });
+      });
+      const btnApplyBazaarRange = document.getElementById('btnApplyBazaarRange');
+      if (btnApplyBazaarRange) {
+        btnApplyBazaarRange.addEventListener('click', () => {
+          state.bazaarStartStr = document.getElementById('bazaarStartInput').value.trim();
+          state.bazaarEndStr = document.getElementById('bazaarEndInput').value.trim();
+          state.bazaarRange = 'custom';
+          saveConfig();
+          renderPage();
+        });
+      }
     } else if (state.page === 'faction') {
       const fs = a.factionSummary;
       root.innerHTML = `
