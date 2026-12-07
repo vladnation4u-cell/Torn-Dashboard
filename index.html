@@ -574,7 +574,8 @@
           continue;
         }
         if (ignoreErrors) return null;
-        throw new Error(`Torn API (${data.error.code}): ${data.error.error}`);
+        const cleanUrl = String(url).replace(/key=[^&]+/, 'key=REDACTED');
+        throw new Error(`Torn API (${data.error.code}): ${data.error.error} [${cleanUrl}]`);
       }
       return data;
     }
@@ -805,8 +806,28 @@
     stopBtn.style.display = 'inline-block';
     try {
       statusEl.innerHTML = '⏳ Fetching profile, stats, cooldowns, networth, property, faction & item catalog...';
-      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,battlestats,cooldowns,money,perks&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
-      if (!userData) return;
+      // Fetch core v1 user selections first (avoiding selections deprecated to API v2 like perks)
+      let userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,battlestats,cooldowns,money&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      if (!userData || userData.error) {
+        // Fallback one-by-one if any selection in the list triggered code 23
+        userData = {};
+        for (const sel of ['profile', 'battlestats', 'cooldowns', 'money']) {
+          const part = await fetchTornWithWait(`https://api.torn.com/user/?selections=${sel}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+          if (part && typeof part === 'object' && !part.error) Object.assign(userData, part);
+        }
+      }
+      // Try fetching perks via API v2 if available
+      const perksV2 = await fetchTornWithWait(`https://api.torn.com/v2/user/perks?key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
+      if (perksV2 && !perksV2.error) {
+        const list = Array.isArray(perksV2.perks) ? perksV2.perks : (Array.isArray(perksV2.faction_perks) ? perksV2.faction_perks : []);
+        const extractedNames = list.map((p) => typeof p === 'string' ? p : (p?.description || p?.effect || p?.name || '')).filter(Boolean);
+        if (extractedNames.length) userData.faction_perks = extractedNames;
+      }
+      if (!userData || (!userData.name && !userData.player_id && Object.keys(userData).length === 0)) {
+        // Final diagnostic call so user sees exact error if API key itself is invalid
+        await fetchTornWithWait(`https://api.torn.com/user/?selections=profile&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, false);
+        return;
+      }
       state.user = userData;
 
       let propData = await fetchTornWithWait(`https://api.torn.com/v2/user/properties?key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
@@ -1188,7 +1209,8 @@
   document.getElementById('btnFullSync').onclick = () => runSync(true);
   document.getElementById('btnStopSync').onclick = () => { state.stopRequested = true; };
   ['buildType', 'horizon', 'travelCap', 'bankApr'].forEach((id) => {
-    document.getElementById(id).onchange = () => { saveConfig(); renderPage(); };
+    const el = document.getElementById(id);
+    if (el) el.onchange = () => { saveConfig(); renderPage(); };
   });
 
   (async () => {
