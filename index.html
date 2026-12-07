@@ -306,21 +306,6 @@
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
 
-  const DESTINATION_MAP = {
-    1: 'MEXICO',
-    2: 'CAYMAN ISLANDS',
-    3: 'CANADA',
-    4: 'HAWAII',
-    5: 'UNITED KINGDOM',
-    6: 'ARGENTINA',
-    7: 'SWITZERLAND',
-    8: 'JAPAN',
-    9: 'CHINA',
-    10: 'UAE',
-    11: 'SOUTH AFRICA',
-    12: 'TORN'
-  };
-
   const GYM_TIERS = [
     { name: 'Premier Fitness', energyPerTrain: 5, reqStats: 0 },
     { name: 'Average Joes', energyPerTrain: 5, reqStats: 200 },
@@ -347,62 +332,21 @@
     { name: 'Isabel’s', energyPerTrain: 10, reqStats: 100000000 }
   ];
 
-  const COUNTRY_CATALOG = {
-    mexico: [
-      { name: 'Jaguar Plushie', buy: 10000, sellEst: 18500 },
-      { name: 'Dahlia', buy: 300, sellEst: 3200 },
-      { name: 'Sombrero', buy: 3000, sellEst: 4100 }
-    ],
-    'cayman islands': [
-      { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
-      { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
-    ],
-    cayman: [
-      { name: 'Stingray Plushie', buy: 400, sellEst: 11200 },
-      { name: 'Banana Orchid', buy: 4000, sellEst: 11500 }
-    ],
-    canada: [
-      { name: 'Wolverine Plushie', buy: 30, sellEst: 10200 },
-      { name: 'Crocus', buy: 600, sellEst: 10400 }
-    ],
-    hawaii: [
-      { name: 'Orchid', buy: 700, sellEst: 24500 }
-    ],
-    'united kingdom': [
-      { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
-      { name: 'Red Fox Plushie', buy: 1000, sellEst: 41000 },
-      { name: 'Heather', buy: 5000, sellEst: 42500 }
-    ],
-    uk: [
-      { name: 'Nessie Plushie', buy: 200, sellEst: 41500 },
-      { name: 'Red Fox Plushie', buy: 1000, sellEst: 41000 },
-      { name: 'Heather', buy: 5000, sellEst: 42500 }
-    ],
-    argentina: [
-      { name: 'Monkey Plushie', buy: 400, sellEst: 46500 },
-      { name: 'Ceibo Flower', buy: 500, sellEst: 46000 }
-    ],
-    switzerland: [
-      { name: 'Chamois Plushie', buy: 400, sellEst: 42000 },
-      { name: 'Edelweiss', buy: 900, sellEst: 41500 }
-    ],
-    japan: [
-      { name: 'Cherry Blossom', buy: 500, sellEst: 57500 }
-    ],
-    china: [
-      { name: 'Panda Plushie', buy: 400, sellEst: 67500 },
-      { name: 'Peony', buy: 5000, sellEst: 69000 }
-    ],
-    uae: [
-      { name: 'Camel Plushie', buy: 14000, sellEst: 92000 },
-      { name: 'Tribulus Omanense', buy: 6000, sellEst: 91000 }
-    ],
-    'south africa': [
-      { name: 'Lion Plushie', buy: 400, sellEst: 84500 },
-      { name: 'African Violet', buy: 2000, sellEst: 83000 },
-      { name: 'Xanax', buy: 750000, sellEst: 835000 }
-    ]
-  };
+  const KNOWN_COUNTRIES = [
+    'mexico',
+    'cayman islands',
+    'cayman',
+    'canada',
+    'hawaii',
+    'united kingdom',
+    'argentina',
+    'switzerland',
+    'japan',
+    'china',
+    'uae',
+    'south africa',
+    'torn'
+  ];
 
   const OC_TEMPLATES = [
     { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
@@ -566,10 +510,9 @@
   }
 
   function extractDestinationFromTextOrData(title, d) {
-    const rawDest = d.destination ?? d.country ?? d.to ?? d.area;
-    if (typeof rawDest === 'number' || (typeof rawDest === 'string' && /^\d+$/.test(rawDest.trim()))) {
-      const numId = parseInt(String(rawDest).trim(), 10);
-      if (DESTINATION_MAP[numId]) return DESTINATION_MAP[numId];
+    const rawDest = d.destination ?? d.country ?? d.to;
+    if (typeof rawDest === 'string' && rawDest.trim() && !/^\d+$/.test(rawDest.trim())) {
+      return rawDest.trim().toUpperCase();
     }
 
     const candidates = [
@@ -578,13 +521,11 @@
     ].filter((v) => v !== undefined && v !== null).map((v) => String(v).toLowerCase());
 
     for (const c of candidates) {
-      for (const country of Object.keys(COUNTRY_CATALOG)) {
+      for (const country of KNOWN_COUNTRIES) {
         if (c.includes(country)) return country.toUpperCase();
       }
-      if (c.includes('torn')) return 'TORN';
-      if (c.includes('united kingdom') || /\buk\b/.test(c)) return 'UNITED KINGDOM';
-      if (c.includes('uae') || c.includes('dubai')) return 'UAE';
-      if (c.includes('south africa')) return 'SOUTH AFRICA';
+      if (/\buk\b/.test(c)) return 'UNITED KINGDOM';
+      if (/\buae\b/.test(c) || c.includes('dubai')) return 'UAE';
     }
     return '';
   }
@@ -745,7 +686,7 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            destination: tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r) || r.destination || ''
+            destination: tradeParsed?.destination || extractDestinationFromTextOrData(r.title, r.rawData || r) || ''
           };
         });
         resolve(rows);
@@ -1320,8 +1261,9 @@
     const factionSummary = computeFactionSummary(u, state.factionData, curStats);
 
     const dayMap = {};
-    const flightsList = [];
-    const swissRehabTrips = [];
+    const abroadBuyEntries = [];
+    const soldQtyByItem = {};
+    const consumedItemIds = new Set();
     const odEvents = [];
     const tradeRows = [];
     const itemInventoryQueue = {};
@@ -1343,6 +1285,9 @@
     const consumeSellLot = (itemId, soldQty, saleRevenue) => {
       if (!soldQty || soldQty <= 0) return { costBasis: 0, profit: 0 };
       const key = itemId ? String(itemId) : null;
+      if (key) {
+        soldQtyByItem[key] = (soldQtyByItem[key] || 0) + soldQty;
+      }
       let remaining = soldQty;
       let matchedCost = 0;
 
@@ -1391,6 +1336,11 @@
       const gymParsed = parseGymLogEntry(l.title, l.rawData || l, l.category);
       const tradeParsed = extractTradeEvent(l.title, l.rawData || l, l.category);
 
+      const usedItemId = l.rawData?.item ?? l.rawData?.item_id ?? l.item;
+      if (t.includes('use') && usedItemId) {
+        consumedItemIds.add(String(usedItemId));
+      }
+
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
         const trains = Math.max(1, Number(gymParsed.trainsCount) || 1);
@@ -1413,9 +1363,11 @@
         dayMap[dKey].xanax++;
         dayMap[dKey].xanaxEnergy += 250;
         totalXanax++;
+        consumedItemIds.add('206');
       } else if (t.includes('use') && t.includes('ecstasy')) {
         dayMap[dKey].ecstasy++;
         totalEcstasy++;
+        consumedItemIds.add('197');
       } else if (t.includes('use') && (t.includes('edvd') || t.includes('dvd'))) {
         dayMap[dKey].edvd++;
         dayMap[dKey].boosters++;
@@ -1434,63 +1386,27 @@
           ? tradeParsed.lineItems.map((li) => `${li.qty}x ${resolveItemName(li.id)}`).join(', ')
           : resolveItemName(tradeParsed.itemId);
 
-        if (et === 'travel') {
-          const dest = tradeParsed.destination || 'ABROAD';
-          if (t.includes('travel start') || t.includes('board') || t.includes('initiate') || t.includes('fly') || t.includes('flight')) {
-            const fl = {
-              ts: l.timestamp,
-              day: dLabel,
-              dest,
-              spent: 0,
-              qty: 0,
-              item: '—',
-              realizedProfit: 0,
-              rehabbed: false
-            };
-            flightsList.push(fl);
-            if (dest.includes('SWITZERLAND')) {
-              swissRehabTrips.push(fl);
-            }
-          } else if (t.includes('travel arrive') || t.includes('arrived')) {
-            const lastFlight = flightsList[flightsList.length - 1];
-            if (lastFlight && lastFlight.dest === 'ABROAD' && dest !== 'ABROAD') {
-              lastFlight.dest = dest;
-            }
-          }
-          if (t.includes('rehab')) {
-            const lastSwiss = swissRehabTrips[swissRehabTrips.length - 1];
-            if (lastSwiss) lastSwiss.rehabbed = true;
-          }
-        } else if (et === 'abroad_buy') {
+        if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const qty = tradeParsed.qty;
-          const dest = tradeParsed.destination || 'ABROAD';
+          const destLabel = tradeParsed.destination || 'Abroad';
           abroadBuyTotal += cost;
-          pushBuyLot(tradeParsed.itemId, qty, cost, dest);
+          pushBuyLot(tradeParsed.itemId, qty, cost, destLabel);
 
-          const lastFlight = flightsList[flightsList.length - 1];
-          if (lastFlight && Math.abs(l.timestamp - lastFlight.ts) < 86400) {
-            lastFlight.spent += cost;
-            lastFlight.qty += qty;
-            lastFlight.item = `${qty}x ${itemLabel}`;
-            if (dest !== 'ABROAD') lastFlight.dest = dest;
-          } else {
-            flightsList.push({
-              ts: l.timestamp,
-              day: dLabel,
-              dest,
-              spent: cost,
-              qty,
-              item: `${qty}x ${itemLabel}`,
-              realizedProfit: 0,
-              rehabbed: dest.includes('SWITZERLAND')
-            });
-          }
+          abroadBuyEntries.push({
+            ts: l.timestamp,
+            day: dLabel,
+            dest: destLabel,
+            itemId: tradeParsed.itemId,
+            itemName: itemLabel,
+            qty,
+            spent: cost
+          });
 
           tradeRows.push({
             ts: l.timestamp,
             day: dLabel,
-            channel: `Foreign (${dest})`,
+            channel: `Foreign (${destLabel})`,
             action: 'Buy',
             item: `${qty}x ${itemLabel}`,
             amount: -cost,
@@ -1532,13 +1448,6 @@
             }
           } else {
             lotSummary = consumeSellLot(tradeParsed.itemId, tradeParsed.qty, rev);
-          }
-
-          for (let fi = flightsList.length - 1; fi >= 0; fi--) {
-            if (flightsList[fi].item.toLowerCase().includes(itemLabel.toLowerCase())) {
-              flightsList[fi].realizedProfit += lotSummary.profit;
-              break;
-            }
           }
 
           tradeRows.push({
@@ -1591,6 +1500,31 @@
         }
       }
     }
+
+    const remainingSoldByItem = { ...soldQtyByItem };
+    const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
+      const idKey = b.itemId ? String(b.itemId) : null;
+      const lowerName = String(b.itemName || '').toLowerCase();
+      const isConsumed = (idKey && consumedItemIds.has(idKey)) ||
+        (lowerName.includes('ecstasy') && totalEcstasy > 0) ||
+        (lowerName.includes('xanax') && totalXanax > 0);
+
+      let soldStatus = 'No';
+      if (isConsumed) {
+        soldStatus = 'Consumed';
+      } else if (idKey && (remainingSoldByItem[idKey] || 0) > 0) {
+        soldStatus = 'Yes';
+        remainingSoldByItem[idKey] = Math.max(0, remainingSoldByItem[idKey] - b.qty);
+      }
+
+      return {
+        day: b.day,
+        dest: b.dest,
+        item: `${b.qty}x ${b.itemName}`,
+        spent: b.spent,
+        soldStatus
+      };
+    });
 
     const gymProg = getGymProgression(curStats);
 
@@ -1855,24 +1789,6 @@
       ? `Train ${unlockStat} in ${gymProg.currentGym.name} to push toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} total stats remaining; ${gymProg.pctToNext.toFixed(1)}% complete).`
       : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
 
-    const capForCalc = Math.max(1, travelSetup.currentCapacity);
-    const enrichedFlights = flightsList.slice().reverse().slice(0, 30).map((f) => {
-      const key = (f.dest || '').toLowerCase();
-      const catalog = COUNTRY_CATALOG[key] || [{ name: 'Top Plushie/Flower', buy: 1000, sellEst: 42000 }];
-      const bestItem = catalog.reduce((a, b) => ((b.sellEst - b.buy) > (a.sellEst - a.buy) ? b : a));
-      const bestUnitProfit = bestItem.sellEst - bestItem.buy;
-      const bestTripProfit = bestUnitProfit * capForCalc;
-      const actualEstProfit = f.realizedProfit !== 0
-        ? f.realizedProfit
-        : (f.qty > 0 ? f.qty * 35000 : bestTripProfit * 0.65);
-      const isSwiss = key.includes('switzerland');
-      const netCostIfRehab = isSwiss ? (rehabCostEst - actualEstProfit) : 0;
-      const missedProfit = Math.max(0, bestTripProfit - Math.max(0, actualEstProfit));
-      return { ...f, isSwiss, bestItem: bestItem.name, bestTripProfit, actualEstProfit, netCostIfRehab, missedProfit };
-    });
-
-    const totalMissedFlightProfit = enrichedFlights.reduce((s, f) => s + f.missedProfit, 0);
-    const totalSwissRehabCost = swissRehabTrips.length * rehabCostEst;
     const odRatePct = totalXanax > 0 ? (odEvents.length / totalXanax) * 100 : 0;
 
     const nw = u.networth || {};
@@ -1880,12 +1796,12 @@
     const curBank = Number(nw.bank || 0);
 
     const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
-    const avgFlightsDay = flightsList.length / spanDays;
+    const avgFlightsDay = abroadBuyEntries.length / spanDays;
     const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays;
     const marketNetDay = (marketSell - marketBuy) / spanDays;
     const tradeNetDay = (tradeIn - tradeOut) / spanDays;
     const realizedProfitDay = realizedProfitTotal / spanDays;
-    const rehabDailyCost = (swissRehabTrips.length / spanDays) * rehabCostEst;
+    const rehabDailyCost = (0 / spanDays) * rehabCostEst;
 
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000) - rehabDailyCost;
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
@@ -1959,8 +1875,8 @@
       avgXanaxDay, totalXanax, totalEcstasy,
       odEvents, odRatePct, liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow,
       habitDailyStats, optDailyStats,
-      enrichedFlights, swissRehabTrips, totalSwissRehabCost, rehabCostEst,
-      avgFlightsDay, optFlightsDay, totalMissedFlightProfit,
+      flightRows,
+      avgFlightsDay, optFlightsDay,
       abroadBuyTotal, bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty,
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay,
       tradeRows: tradeRows.slice().reverse(),
@@ -2452,19 +2368,19 @@
             <div class="muted">Suggested: ${a.optFlightsDay.toFixed(2)}/day • Abroad Spend: ${fmtMoney(a.abroadBuyTotal)}</div>
           </div>
           <div class="card">
-            <div class="muted">Switzerland Rehab Trips</div>
-            <div style="font-size:17px;font-weight:700;" class="tag-amber">${a.swissRehabTrips.length}</div>
-            <div class="muted">Est. Rehab Cost: ${fmtMoney(a.totalSwissRehabCost)}</div>
+            <div class="muted">Realized Matched Profit</div>
+            <div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div>
+            <div class="muted">Paired buy-to-sale profit</div>
           </div>
           <div class="card">
-            <div class="muted">Realized / Missed Profit</div>
-            <div style="font-size:15px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)} <span class="muted">realized</span></div>
-            <div class="muted">Est. Missed Run Profit: ${fmtMoney(a.totalMissedFlightProfit)}</div>
+            <div class="muted">Abroad Buy Spend</div>
+            <div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div>
+            <div class="muted">Across ${fmtNum(a.flightRows.length)} recent foreign buys</div>
           </div>
         </div>
 
         <div class="card">
-          <h3 style="margin-top:0;">Recent Foreign Runs, Buys & Switzerland Rehab Comparison (TCT)</h3>
+          <h3 style="margin-top:0;">Recent Foreign Buys (TCT)</h3>
           <table>
             <thead>
               <tr>
@@ -2472,21 +2388,24 @@
                 <th>Destination</th>
                 <th>Items Bought</th>
                 <th>Buy Cost</th>
-                <th>Realized / Est. Profit</th>
-                <th>Rehab / Net Offset</th>
+                <th>Sold</th>
               </tr>
             </thead>
             <tbody>
-              ${a.enrichedFlights.map((f) => `
-                <tr>
-                  <td><b>${f.day}</b></td>
-                  <td>${f.isSwiss ? `<span class="tag-amber">${f.dest} (Rehab)</span>` : f.dest}</td>
-                  <td>${f.item || f.bestItem}</td>
-                  <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
-                  <td class="${f.actualEstProfit >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(f.actualEstProfit)}</td>
-                  <td>${f.isSwiss ? `<span class="tag-red">-${fmtMoney(a.rehabCostEst)}</span> <span class="muted">(Net ${fmtSignedMoney(-f.netCostIfRehab)})</span>` : '—'}</td>
-                </tr>
-              `).join('') || `<tr><td colspan="6" class="muted">No travel or foreign buy logs found yet.</td></tr>`}
+              ${a.flightRows.map((f) => {
+                const soldCls = f.soldStatus === 'Yes'
+                  ? 'tag-green'
+                  : (f.soldStatus === 'Consumed' ? 'tag-purple' : 'tag-amber');
+                return `
+                  <tr>
+                    <td><b>${f.day}</b></td>
+                    <td>${f.dest}</td>
+                    <td>${f.item}</td>
+                    <td>${f.spent > 0 ? fmtMoney(f.spent) : '—'}</td>
+                    <td class="${soldCls}"><b>${f.soldStatus}</b></td>
+                  </tr>
+                `;
+              }).join('') || `<tr><td colspan="5" class="muted">No foreign buy logs found yet.</td></tr>`}
             </tbody>
           </table>
         </div>
