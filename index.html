@@ -1060,7 +1060,7 @@
     });
 
     return {
-      earliestTs, latestTs, spanDays, horizonDays, donatorInfo, curE, maxE, curH, maxH, propertyName: propInfo.propertyName, travelSetup, factionSummary,
+      earliestTs, latestTs, spanDays, horizonDays, donatorInfo, curE, maxE, curH, maxH, propertyName: propInfo.propertyName, propInfo, travelSetup, factionSummary,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats, estGainPerE, gainPerESource,
       totalLoggedGainAll: chrono.reduce((s, d) => s + d.gymGain, 0), totalLoggedTrainsAll: chrono.reduce((s, d) => s + d.gymTrains, 0),
       stackProjection: { energy: stackEnergy, sessionGain: stackEnergy * estGainPerE * sfMult * 1.12, dailyGain: (stackEnergy / 2) * estGainPerE * sfMult * 1.12 },
@@ -1143,12 +1143,16 @@
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
+      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:14px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
       return;
     }
     const don = formatDonatorDisplay(a.donatorInfo);
     const pi = a.propInfo || detectPropertyInfo(state.user, state.propertyData, state.logs);
     const ov = pi.propOverride || loadPropertyOverride();
+
+    const drugCls = getCooldownClass(a.liveDrugCd, 43200);
+    const boostCls = getCooldownClass(a.liveBoosterCd, 86400);
+    const medCls = getCooldownClass(a.liveMedicalCd, 36000);
 
     let propMain = 'Owned';
     let propCls = 'tag-green';
@@ -1165,10 +1169,10 @@
       : `<div class="muted" style="font-size:11px;margin-top:2px;">${pi.isRented ? 'Active lease' : 'No pending upkeep'}</div>`;
 
     el.innerHTML = `
-      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div><div class="muted">${don.sub}</div></div>
-      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted">Max Happy from API</div></div>
-      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div><div class="muted">Live bars from API</div></div>
-      <div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div><div class="muted">${a.gymProg.currentGym.name} • Med: ${fmtCd(a.liveMedicalCd)}</div></div>
+      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
+      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:13px;font-weight:700;margin-top:2px;" class="${drugCls}">Drug: ${fmtCd(a.liveDrugCd)}</div><div style="font-size:13px;font-weight:700;" class="${boostCls}">Booster: ${fmtCd(a.liveBoosterCd)}</div><div style="font-size:13px;font-weight:700;" class="${medCls}">Medical: ${fmtCd(a.liveMedicalCd)}</div></div>
       <div class="live-pill">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span class="muted">Property</span>
