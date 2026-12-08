@@ -1051,22 +1051,53 @@
   }
 
   function formatDonatorDisplay(d) {
-    if (!d.isDonator) return { main: 'No', sub: '100E Standard Cap', cls: 'muted' };
-    return { main: `Yes (${d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active'})`, sub: `${d.labelType} • 150E Cap`, cls: 'tag-green' };
+    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', cls: 'muted' };
+    return { main: `Yes (${d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active'}) • 150E Cap`, sub: `${d.labelType} • 150E Cap`, cls: 'tag-green' };
+  }
+
+  function getCooldownClass(sec, capSec) {
+    const s = Math.max(0, Number(sec) || 0);
+    if (s <= 0) return 'tag-green';
+    return (s / Math.max(1, capSec)) <= 0.5 ? 'tag-amber' : 'tag-red';
   }
 
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
+      el.innerHTML = `
+        <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:14px;font-weight:700;">—</div></div>
+        <div class="live-pill"><div class="muted">Property &amp; Max Happy</div><div style="font-size:14px;font-weight:700;">—</div></div>
+        <div class="live-pill"><div class="muted">Current Energy &amp; Happy</div><div style="font-size:14px;font-weight:700;">—</div></div>
+        <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:13px;font-weight:700;">—</div></div>
+        <div class="live-pill"><div class="muted">Property</div><div style="font-size:14px;font-weight:700;">—</div></div>`;
       return;
     }
     const don = formatDonatorDisplay(a.donatorInfo);
+    const drugCls = getCooldownClass(a.liveDrugCd, 8 * 3600);
+    const boostCls = getCooldownClass(a.liveBoosterCd, 24 * 3600);
+    const medCls = getCooldownClass(a.liveMedicalCd, a.medCdCapSec || (6 * 3600));
+    const pi = a.propInfo || {};
+    let propMain = '', propSub = '', propCls = 'tag-green';
+    if (pi.isRented) {
+      propMain = pi.daysLeft !== null ? `${pi.daysLeft}d left (Rented)` : 'Rented';
+      propCls = (pi.daysLeft !== null && pi.daysLeft <= 3) ? 'tag-red' : 'tag-blue';
+      if (pi.hasUnpaidUpkeep) {
+        propSub = pi.upkeepOwed > 0 ? `⚠️ Upkeep unpaid (${fmtMoney(pi.upkeepOwed)})` : '⚠️ Upkeep unpaid';
+      }
+    } else {
+      propMain = 'Owned';
+      if (pi.hasUnpaidUpkeep) {
+        propMain = '⚠️ Upkeep unpaid';
+        propCls = 'tag-amber';
+        if (pi.upkeepOwed > 0) propSub = `Due: ${fmtMoney(pi.upkeepOwed)}`;
+      }
+    }
     el.innerHTML = `
-      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div><div class="muted">${don.sub}</div></div>
-      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted">Max Happy from API</div></div>
-      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div><div class="muted">Live bars from API</div></div>
-      <div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div><div class="muted">${a.gymProg.currentGym.name} • Med: ${fmtCd(a.liveMedicalCd)}</div></div>`;
+      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:14px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
+      <div class="live-pill"><div class="muted">Property &amp; Max Happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="muted">Current Energy &amp; Happy</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:12.5px;font-weight:700;line-height:1.35;"><div class="${drugCls}">Drug - ${fmtCd(a.liveDrugCd)}</div><div class="${boostCls}">Booster - ${fmtCd(a.liveBoosterCd)}</div><div class="${medCls}">Medical - ${fmtCd(a.liveMedicalCd)}</div></div></div>
+      <div class="live-pill"><div class="muted">Property</div><div style="font-size:14px;font-weight:700;" class="${propCls}">${propMain}</div>${propSub ? `<div class="tag-amber" style="font-size:12px;font-weight:600;">${propSub}</div>` : ''}</div>`;
   }
 
   function renderChartSvg(series, formatter = fmtMoney) {
