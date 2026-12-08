@@ -878,6 +878,11 @@
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
       const isItemUseLog = t.startsWith('item use') || t.startsWith('drug use') || (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
+      const isWarHitLog = !gymParsed && !isItemUseLog && (
+        /\b(?:attack|war|hit|hospitalize|hospitalised|hospitalized|mug|leave|assault)\b/.test(t) ||
+        String(l.category || '').toLowerCase().includes('attack') ||
+        String(l.category || '').toLowerCase().includes('war')
+      );
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -895,8 +900,8 @@
         else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('feathery') || usedName.includes('can')) { dayMap[dKey].boosters += usedAmount; }
-      } else if ((t.includes('attack') || t.includes('war') || t.includes('hit')) && (l.energy > 0 || state.warDateKeys.has(dKey))) {
-        dayMap[dKey].warEnergySpent += (l.energy || 25);
+      } else if (isWarHitLog && (l.energy > 0 || dObj.energy > 0 || state.warDateKeys.has(dKey))) {
+        dayMap[dKey].warEnergySpent += parseCleanNumber(l.energy ?? dObj.energy ?? 25, 25);
       }
 
       if (tradeParsed) {
@@ -969,18 +974,47 @@
       const d = chrono[i];
       if (d.gymTrains > 0 && d.gymGain >= spikeThreshold && d.edvd >= 5 && d.ecstasy >= 1 && (d.gymEnergy + d.xanaxEnergy) >= 900) {
         tagByKey[d.key].isHappyJumpBurst = true;
-        for (let j = i - 1; j >= 0; j--) { const prev = chrono[j]; if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0 || prev.edvd > 0 || prev.ecstasy > 0)) tagByKey[prev.key].isHappyJumpStack = true; else break; }
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = chrono[j];
+          if (tagByKey[prev.key].isWarStack) break;
+          if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0)) tagByKey[prev.key].isXanStack = true;
+          else break;
+        }
       }
     }
     for (const d of chrono) if (!tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isHappyJumpStack && d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) tagByKey[d.key].isCandyJumpBurst = true;
     for (let i = 0; i < chrono.length; i++) {
-      const d = chrono[i], isWarReleaseDay = d.gymTrains === 0 && (d.warEnergySpent > 0 || (d.xanax === 0 && d.xanaxEnergy === 0 && tagByKey[d.key].isApiWarDay));
-      if (tagByKey[d.key].isApiWarDay || isWarReleaseDay) {
-        if (d.gymTrains === 0) tagByKey[d.key].isWarStack = true;
-        for (let j = i - 1; j >= 0; j--) { const prev = chrono[j]; if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0) && !tagByKey[prev.key].isHappyJumpStack) tagByKey[prev.key].isWarStack = true; else break; }
+      const d = chrono[i];
+      const hasWarActivity = tagByKey[d.key].isApiWarDay || d.warEnergySpent > 0;
+      if (hasWarActivity) {
+        if (d.gymTrains === 0 && !tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isCandyJumpBurst) {
+          tagByKey[d.key].isWarStack = true;
+        }
+        let foundPreWarXan = false;
+        for (let j = i - 1; j >= 0; j--) {
+          const prev = chrono[j];
+          if (tagByKey[prev.key].isHappyJumpBurst || tagByKey[prev.key].isXanStack) break;
+          if (prev.xanax > 0 || prev.xanaxEnergy > 0) {
+            tagByKey[prev.key].isWarStack = true;
+            tagByKey[prev.key].isXanStack = false;
+            foundPreWarXan = true;
+          } else if (foundPreWarXan && prev.gymTrains === 0) {
+            tagByKey[prev.key].isWarStack = true;
+          } else if (foundPreWarXan) {
+            break;
+          }
+        }
       }
     }
-    for (const d of chrono) { const flags = tagByKey[d.key]; if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && !flags.isCandyJumpBurst && d.xanax > 0) flags.isXanStack = true; }
+    for (let i = 0; i < chrono.length; i++) {
+      const d = chrono[i], flags = tagByKey[d.key];
+      if (!flags.isWarStack && !flags.isHappyJumpBurst && !flags.isCandyJumpBurst && d.xanax > 0 && d.gymTrains === 0) {
+        const nextRow = chrono[i + 1];
+        if (!nextRow || (!tagByKey[nextRow.key]?.isWarStack && !state.warDateKeys.has(nextRow.key) && (nextRow.warEnergySpent || 0) === 0)) {
+          flags.isXanStack = true;
+        }
+      }
+    }
 
     const dailyRows = chrono.slice().reverse().map((d) => {
       const flags = tagByKey[d.key], totalEnergyTracked = d.gymEnergy + d.xanaxEnergy, usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
@@ -1045,7 +1079,15 @@
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000);
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
     const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitTotal, 0) * 1.15 + Math.max(tradeNetDay, 0) - (3 * 835000);
-    const habitDailyStats = (360 + avgXanaxDay * 250) * estGainPerE, optDailyStats = (360 + 3 * 250) * estGainPerE * 1.1;
+
+    const naturalRegenDaily = maxE >= 150 ? 600 : 420;
+    const realisticXanPerDay = 2.4;
+    const odSurvivalFactor = Math.max(0.85, 1 - (odRatePct / 100));
+    const effectiveXanEnergyDay = realisticXanPerDay * 250 * odSurvivalFactor;
+    const hasLoggedJumpActivity = dailyRows.some((d) => d.isHappyJumpBurst || d.isCandyJumpBurst || d.edvd > 0 || d.ecstasy > 0);
+    const periodicJumpAvgFactor = hasLoggedJumpActivity ? 1.06 : 1.0;
+    const habitDailyStats = (360 + avgXanaxDay * 250) * estGainPerE;
+    const optDailyStats = (naturalRegenDaily + effectiveXanEnergyDay) * estGainPerE * periodicJumpAvgFactor;
 
     const dailyRate = (bankApr / 100) / 365, anchorTs = latestTs || Math.floor(Date.now() / 1000), anchorKey = dateKeyTCT(anchorTs), series = [];
     let hNW = curNW, hBank = curBank, hS = curStats, oNW = curNW, oBank = curBank, oS = curStats;
