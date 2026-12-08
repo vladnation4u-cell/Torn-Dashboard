@@ -1549,4 +1549,66 @@
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Flight &amp; Travel Log Timestamps (TCT)</h3>
-          <table><thead><tr><th>Date &amp; Time (TCT)
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Event</th><th>Route / Details</th></tr></thead><tbody>
+          ${rangedFlightTimeLogs.slice(0, 40).map((fl) => `<tr><td><b>${fl.day}</b> <span class="muted">${fl.time}</span></td><td><b>${fl.eventLabel}</b></td><td>${fl.routeOrDetail}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">No travel timestamps in selected range.</td></tr>`}
+          </tbody></table>
+        </div>`;
+      bindRangeToolbar('flights', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
+    } else if (a.devEnabled && state.page === 'trading') {
+      // =====================================================================
+      // UNDER-DEVELOPMENT VIEW: Trading & Item Market
+      // =====================================================================
+      const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Market Buy / Sell</div><div style="font-size:15px;font-weight:700;"><span class="tag-red">-${fmtMoney(a.marketBuy)}</span> / <span class="tag-green">+${fmtMoney(a.marketSell)}</span></div><div class="muted">Net: ${fmtSignedMoney(a.marketSell - a.marketBuy)}</div></div>
+          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">-${fmtMoney(a.tradeOut)}</span></div><div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div></div>
+          <div class="card"><div class="muted">Realized Profit (FIFO)</div><div style="font-size:16px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">~${fmtSignedMoney(a.realizedProfitDay)}/day</div></div>
+          <div class="card"><div class="muted">Abroad Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">Across ${a.flightRows.length} batches</div></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Trading &amp; Market Log (TCT)</h3>
+          ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
+          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No trading logs in selected range.</td></tr>`}
+          </tbody></table>
+        </div>`;
+      bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
+    } else if (a.devEnabled && state.page === 'faction') {
+      // =====================================================================
+      // UNDER-DEVELOPMENT VIEW: Faction & Organized Crimes
+      // =====================================================================
+      const f = a.factionSummary, rangedFactionLogs = applyRangeFilter(f.factionActivityLogs, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Faction</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${f.factionName}</div><div class="muted">${f.factionId ? `ID #${f.factionId}` : 'Not in a faction'}</div></div>
+          <div class="card"><div class="muted">Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div><div class="muted">${f.balanceSource}</div></div>
+          <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.ocGreenReady ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : (f.isSignedUp ? 'Ready to Join / Eligible' : 'Not Signed Up')}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : 'Check OC slots & required items'}</div></div>
+          <div class="card"><div class="muted">Gym Steadfast Perks</div><div style="font-size:14px;font-weight:700;" class="tag-purple">STR +${a.steadfast.Strength}% • DEF +${a.steadfast.Defense}%</div><div class="muted">SPD +${a.steadfast.Speed}% • DEX +${a.steadfast.Dexterity}%</div></div>
+        </div>
+        <div class="card"><h3 style="margin-top:0;">Suggested Organized Crimes (OCs)</h3><table><thead><tr><th>Crime / Role</th><th>Match Score</th><th>Required Items</th></tr></thead><tbody>${f.suggestedOcs.map((oc) => `<tr><td><b>${oc.name}</b> <span class="muted">(${oc.role})</span></td><td class="tag-green"><b>${oc.score}%</b></td><td>${oc.reqItems.join(', ')}</td></tr>`).join('')}</tbody></table></div>
+        <div class="card"><h3 style="margin-top:0;">Faction Activity &amp; Vault / Armory Logs (TCT)</h3>${renderRangeToolbar('faction', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Date &amp; Time (TCT)</th><th>Category</th><th>Event</th><th>Amount</th></tr></thead><tbody>${rangedFactionLogs.slice(0, 40).map((fl) => `<tr><td><b>${fl.day}</b> <span class="muted">${fl.time}</span></td><td>${fl.category}</td><td>${fl.title}</td><td class="${fl.amount > 0 ? 'tag-green' : (fl.amount < 0 ? 'tag-red' : 'muted')}">${fl.amount !== 0 ? fmtSignedMoney(fl.amount) : '—'}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">No faction logs in selected range.</td></tr>`}</tbody></table></div>
+        <div class="card"><h3 style="margin-top:0;">Active Faction Perks (${f.perks.length})</h3>${f.perks.length ? f.perks.map((p) => `<div>• ${p}</div>`).join('') : `<div class="muted">No faction perks found.</div>`}</div>`;
+      bindRangeToolbar('faction', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
+    }
+  }
+
+  document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => {
+    const targetPage = btn.dataset.page;
+    if (!isPageAccessible(targetPage, state.user)) return;
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active'); state.page = targetPage; saveConfig(); renderPage();
+  }));
+  document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
+  document.getElementById('btnFullSync').addEventListener('click', () => runSync(true));
+  document.getElementById('btnStopSync').addEventListener('click', () => { state.stopRequested = true; document.getElementById('syncStatus').innerHTML = '⏹ <b>Stopping sync...</b>'; });
+
+  (async function init() {
+    loadCachedItems(); loadConfig(); syncNavVisibility(null);
+    try { state.logs = await getAllLogs(); if (state.logs.length) document.getElementById('syncStatus').innerHTML = `📂 Loaded <b>${fmtNum(state.logs.length)}</b> cached logs (TCT). Click <b>Sync Latest</b> to update.`; } catch {}
+    renderPage();
+  })();
+})();
+</script>
+</body>
+</html>
