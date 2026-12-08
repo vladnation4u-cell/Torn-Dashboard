@@ -201,6 +201,23 @@
     };
   }
 
+  function parseOutgoingWarHit(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const tLow = String(title || '').toLowerCase().trim();
+    const cLow = String(category || '').toLowerCase().trim();
+    const isIncoming = tLow.includes('receive') || tLow.includes('defend');
+    if (isIncoming) return null;
+    const isAttackCategory = cLow === 'attacking' || cLow === 'war';
+    const isAttackTitle = tLow.startsWith('attack ') || tLow.includes('war hit') || tLow.includes('ranked war');
+    if (!isAttackCategory && !isAttackTitle) return null;
+    const energyUsed = parseCleanNumber(d.energy_used ?? d.energy ?? 25, 25);
+    return {
+      isWarHit: true,
+      energyUsed: energyUsed > 0 ? energyUsed : 25,
+      defender: d.defender ?? d.target ?? null
+    };
+  }
+
   function normalizeCountryName(raw) {
     if (!raw) return '';
     const cleaned = String(raw).replace(/^(?:from|to|in|at)\s+/i, '').replace(/[.!?;,]+$/g, '').trim();
@@ -406,6 +423,7 @@
     const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
     const category = String(raw?.category || '');
     const gymParsed = parseGymLogEntry(title, d, category);
+    const warParsed = parseOutgoingWarHit(title, d, category);
     const tradeParsed = extractTradeEvent(title, d, category);
     return {
       id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
@@ -417,11 +435,12 @@
       eventType: tradeParsed?.eventType || null,
       statGain: gymParsed ? gymParsed.statGain : 0,
       trainsCount: gymParsed ? gymParsed.trainsCount : 0,
-      energyUsed: gymParsed ? gymParsed.energyUsed : 0,
+      energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : 0),
       happyUsed: gymParsed ? gymParsed.happyUsed : 0,
       statName: gymParsed ? gymParsed.statName : null,
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
+      isWarHit: Boolean(warParsed),
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
       rawData: d
     };
@@ -435,15 +454,17 @@
       req.onsuccess = () => {
         resolve((req.result || []).map((r) => {
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
+          const warParsed = parseOutgoingWarHit(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
           const resolvedDest = resolveLogDestination(r.title, r.rawData || r, r, r.destination || '');
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
+            isWarHit: Boolean(warParsed),
             statGain: gymParsed ? gymParsed.statGain : (r.statGain || 0),
             statName: gymParsed ? (gymParsed.statName || r.statName || null) : (r.statName || null),
             trainsCount: gymParsed ? gymParsed.trainsCount : (r.trainsCount || 0),
-            energyUsed: gymParsed ? gymParsed.energyUsed : (r.energyUsed || 0),
+            energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : (r.energyUsed || 0)),
             happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
             newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
             eventType: tradeParsed?.eventType || r.eventType || null,
@@ -864,9 +885,10 @@
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
       const dKey = dateKeyTCT(l.timestamp), dLabel = fmtDateTCT(l.timestamp), tLabel = fmtTimeTCT(l.timestamp);
-      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, boosters: 0, ods: 0, warEnergySpent: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
+      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
       const t = String(l.title || '').toLowerCase(), dObj = l.rawData || {};
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
+      const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
 
       if (tradeParsed?.eventType === 'travel') {
@@ -878,11 +900,6 @@
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
       const isItemUseLog = t.startsWith('item use') || t.startsWith('drug use') || (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
-      const isWarHitLog = !gymParsed && !isItemUseLog && (
-        /\b(?:attack|war|hit|hospitalize|hospitalised|hospitalized|mug|leave|assault)\b/.test(t) ||
-        String(l.category || '').toLowerCase().includes('attack') ||
-        String(l.category || '').toLowerCase().includes('war')
-      );
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -900,8 +917,11 @@
         else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('feathery') || usedName.includes('can')) { dayMap[dKey].boosters += usedAmount; }
-      } else if (isWarHitLog && (l.energy > 0 || dObj.energy > 0 || state.warDateKeys.has(dKey))) {
-        dayMap[dKey].warEnergySpent += parseCleanNumber(l.energy ?? dObj.energy ?? 25, 25);
+      } else if (warParsed) {
+        dayMap[dKey].warHitCount++;
+        dayMap[dKey].warEnergySpent += warParsed.energyUsed;
+      } else if (t.includes('war') && state.warDateKeys.has(dKey)) {
+        dayMap[dKey].warEnergySpent += 25;
       }
 
       if (tradeParsed) {
@@ -974,47 +994,25 @@
       const d = chrono[i];
       if (d.gymTrains > 0 && d.gymGain >= spikeThreshold && d.edvd >= 5 && d.ecstasy >= 1 && (d.gymEnergy + d.xanaxEnergy) >= 900) {
         tagByKey[d.key].isHappyJumpBurst = true;
-        for (let j = i - 1; j >= 0; j--) {
-          const prev = chrono[j];
-          if (tagByKey[prev.key].isWarStack) break;
-          if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0)) tagByKey[prev.key].isXanStack = true;
-          else break;
-        }
+        for (let j = i - 1; j >= 0; j--) { const prev = chrono[j]; if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0 || prev.edvd > 0 || prev.ecstasy > 0)) tagByKey[prev.key].isHappyJumpStack = true; else break; }
       }
     }
     for (const d of chrono) if (!tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isHappyJumpStack && d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) tagByKey[d.key].isCandyJumpBurst = true;
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
-      const hasWarActivity = tagByKey[d.key].isApiWarDay || d.warEnergySpent > 0;
+      const hasWarActivity = d.warEnergySpent > 0 || d.warHitCount >= 3 || tagByKey[d.key].isApiWarDay;
       if (hasWarActivity) {
-        if (d.gymTrains === 0 && !tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isCandyJumpBurst) {
-          tagByKey[d.key].isWarStack = true;
-        }
-        let foundPreWarXan = false;
         for (let j = i - 1; j >= 0; j--) {
           const prev = chrono[j];
-          if (tagByKey[prev.key].isHappyJumpBurst || tagByKey[prev.key].isXanStack) break;
-          if (prev.xanax > 0 || prev.xanaxEnergy > 0) {
+          if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0) && !tagByKey[prev.key].isHappyJumpStack) {
             tagByKey[prev.key].isWarStack = true;
-            tagByKey[prev.key].isXanStack = false;
-            foundPreWarXan = true;
-          } else if (foundPreWarXan && prev.gymTrains === 0) {
-            tagByKey[prev.key].isWarStack = true;
-          } else if (foundPreWarXan) {
+          } else if (prev.gymTrains > 0 || prev.candy > 0 || prev.edvd > 0) {
             break;
           }
         }
       }
     }
-    for (let i = 0; i < chrono.length; i++) {
-      const d = chrono[i], flags = tagByKey[d.key];
-      if (!flags.isWarStack && !flags.isHappyJumpBurst && !flags.isCandyJumpBurst && d.xanax > 0 && d.gymTrains === 0) {
-        const nextRow = chrono[i + 1];
-        if (!nextRow || (!tagByKey[nextRow.key]?.isWarStack && !state.warDateKeys.has(nextRow.key) && (nextRow.warEnergySpent || 0) === 0)) {
-          flags.isXanStack = true;
-        }
-      }
-    }
+    for (const d of chrono) { const flags = tagByKey[d.key]; if (d.gymTrains === 0 && !flags.isWarStack && !flags.isHappyJumpStack && !flags.isCandyJumpBurst && d.xanax > 0) flags.isXanStack = true; }
 
     const dailyRows = chrono.slice().reverse().map((d) => {
       const flags = tagByKey[d.key], totalEnergyTracked = d.gymEnergy + d.xanaxEnergy, usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
@@ -1072,22 +1070,18 @@
     const unlockSuggestion = gymProg.nextGym ? `Train ${activeTrainStat} in ${gymProg.currentGym.name} toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} stats left; ${gymProg.pctToNext.toFixed(1)}% done).` : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
 
     const odRatePct = totalXanax > 0 ? (odEvents.length / totalXanax) * 100 : 0;
+    const odSurvivalFactor = Math.max(0.75, 1 - (odRatePct / 100) * 0.5);
+    const naturalRegenDaily = maxE >= 150 ? 600 : 420;
+    const suggestedXanDay = 2.4 * odSurvivalFactor;
     const nw = u.networth || {}, curNW = Number(nw.total || 0), curBank = Number(nw.bank || 0);
     const avgXanaxDay = dailyRows.length ? dailyRows.reduce((s, d) => s + d.xanax, 0) / dailyRows.length : 1;
     const avgFlightsDay = abroadBuyEntries.length / spanDays;
     const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays, marketNetDay = (marketSell - marketBuy) / spanDays, tradeNetDay = (tradeIn - tradeOut) / spanDays, realizedProfitDay = realizedProfitTotal / spanDays;
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000);
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
-    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitTotal, 0) * 1.15 + Math.max(tradeNetDay, 0) - (3 * 835000);
-
-    const naturalRegenDaily = maxE >= 150 ? 600 : 420;
-    const realisticXanPerDay = 2.4;
-    const odSurvivalFactor = Math.max(0.85, 1 - (odRatePct / 100));
-    const effectiveXanEnergyDay = realisticXanPerDay * 250 * odSurvivalFactor;
-    const hasLoggedJumpActivity = dailyRows.some((d) => d.isHappyJumpBurst || d.isCandyJumpBurst || d.edvd > 0 || d.ecstasy > 0);
-    const periodicJumpAvgFactor = hasLoggedJumpActivity ? 1.06 : 1.0;
-    const habitDailyStats = (360 + avgXanaxDay * 250) * estGainPerE;
-    const optDailyStats = (naturalRegenDaily + effectiveXanEnergyDay) * estGainPerE * periodicJumpAvgFactor;
+    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitTotal, 0) * 1.15 + Math.max(tradeNetDay, 0) - (suggestedXanDay * 835000);
+    const habitDailyStats = (naturalRegenDaily + avgXanaxDay * 250) * estGainPerE;
+    const optDailyStats = (naturalRegenDaily + suggestedXanDay * 250) * estGainPerE;
 
     const dailyRate = (bankApr / 100) / 365, anchorTs = latestTs || Math.floor(Date.now() / 1000), anchorKey = dateKeyTCT(anchorTs), series = [];
     let hNW = curNW, hBank = curBank, hS = curStats, oNW = curNW, oBank = curBank, oS = curStats;
@@ -1176,25 +1170,15 @@
     return { main: `Yes (${d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active'}) • 150E Cap`, sub: `${d.labelType} • 150E Cap`, cls: 'tag-green' };
   }
 
-  function getCooldownClass(sec, capSec) {
-    const s = Math.max(0, Number(sec) || 0);
-    if (s <= 0) return 'tag-green';
-    return (s / Math.max(1, capSec)) <= 0.5 ? 'tag-amber' : 'tag-red';
-  }
-
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:14px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
+      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
       return;
     }
     const don = formatDonatorDisplay(a.donatorInfo);
     const pi = a.propInfo || detectPropertyInfo(state.user, state.propertyData, state.logs);
     const ov = pi.propOverride || loadPropertyOverride();
-
-    const drugCls = getCooldownClass(a.liveDrugCd, 43200);
-    const boostCls = getCooldownClass(a.liveBoosterCd, 86400);
-    const medCls = getCooldownClass(a.liveMedicalCd, 36000);
 
     let propMain = 'Owned';
     let propCls = 'tag-green';
@@ -1211,10 +1195,10 @@
       : `<div class="muted" style="font-size:11px;margin-top:2px;">${pi.isRented ? 'Active lease' : 'No pending upkeep'}</div>`;
 
     el.innerHTML = `
-      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
-      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
-      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
-      <div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:13px;font-weight:700;margin-top:2px;" class="${drugCls}">Drug: ${fmtCd(a.liveDrugCd)}</div><div style="font-size:13px;font-weight:700;" class="${boostCls}">Booster: ${fmtCd(a.liveBoosterCd)}</div><div style="font-size:13px;font-weight:700;" class="${medCls}">Medical: ${fmtCd(a.liveMedicalCd)}</div></div>
+      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div><div class="muted">${don.sub}</div></div>
+      <div class="live-pill"><div class="muted">Property & Max H</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted">Max Happy from API</div></div>
+      <div class="live-pill"><div class="muted">Current E & H</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div><div class="muted">Live bars from API</div></div>
+      <div class="live-pill"><div class="muted">Cooldowns & Gym</div><div style="font-size:13px;font-weight:700;" class="${a.hasCdNow ? 'tag-amber' : 'tag-green'}">Drug: ${fmtCd(a.liveDrugCd)} • Boost: ${fmtCd(a.liveBoosterCd)}</div><div class="muted">${a.gymProg.currentGym.name} • Med: ${fmtCd(a.liveMedicalCd)}</div></div>
       <div class="live-pill">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
           <span class="muted">Property</span>
