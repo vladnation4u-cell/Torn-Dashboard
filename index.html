@@ -64,12 +64,12 @@
     <div class="sync-controls">
       <input id="apiKey" type="password" placeholder="Torn API Key" style="width:210px;" />
       <button id="btnQuickSync">Sync Latest</button>
-      <button id="btnFullSync" class="secondary">Full Sync (to Day 1)</button>
+      <button id="btnFullSync" class="secondary">Full Sync</button>
       <button id="btnStopSync" class="danger" style="display:none;">Stop</button>
     </div>
   </div>
 
-  <div id="syncStatus">Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b>.</div>
+  <div id="syncStatus">Enter your Torn API key and click <b>Sync Latest</b> or <b>Full Sync</b>.</div>
   <div id="liveTopStrip" class="live-strip"></div>
 
   <div class="nav">
@@ -1222,7 +1222,7 @@
 
   function renderPage() {
     const root = document.getElementById('pageRoot');
-    if (!state.user) { renderLiveTopStrip(null); root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync (to Day 1)</b>.</div>`; return; }
+    if (!state.user) { renderLiveTopStrip(null); root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync</b>.</div>`; return; }
     const a = computeAnalytics();
     renderLiveTopStrip(a);
     const activeSeries = a.series.slice(0, a.horizonDays + 1), targetPt = activeSeries[activeSeries.length - 1], don = formatDonatorDisplay(a.donatorInfo);
