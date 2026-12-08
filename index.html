@@ -993,8 +993,17 @@
     for (const d of chrono) tagByKey[d.key] = { isApiWarDay: state.warDateKeys.has(d.key), isWarStack: false, isHappyJumpStack: false, isHappyJumpBurst: false, isCandyJumpBurst: false, isXanStack: false, isNaturalERegen: false };
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
-      if (d.gymTrains > 0 && d.gymGain >= spikeThreshold && d.edvd >= 5 && d.ecstasy >= 1 && (d.gymEnergy + d.xanaxEnergy) >= 900) {
-        tagByKey[d.key].isHappyJumpBurst = true;
+      if (d.gymTrains > 0) {
+        const prev = i > 0 ? chrono[i - 1] : null;
+        const priorXan = prev && prev.gymTrains === 0 ? prev.xanax : 0;
+        const priorXanE = prev && prev.gymTrains === 0 ? prev.xanaxEnergy : 0;
+        const combinedEnergy = d.gymEnergy + d.xanaxEnergy + priorXanE;
+        const combinedXan = d.xanax + priorXan;
+        const hasFullEdvdJump = d.edvd >= 5 && d.ecstasy >= 1;
+        const hasEcstasyJumpWithStackOrEnergy = d.ecstasy >= 1 && (combinedEnergy >= 900 || d.gymEnergy >= 900 || combinedXan >= 3 || d.gymGain >= spikeThreshold);
+        if (hasFullEdvdJump || hasEcstasyJumpWithStackOrEnergy) {
+          tagByKey[d.key].isHappyJumpBurst = true;
+        }
       }
     }
     for (const d of chrono) if (!tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isHappyJumpStack && d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) tagByKey[d.key].isCandyJumpBurst = true;
@@ -1004,10 +1013,11 @@
       if (hasWarActivity) {
         for (let j = i - 1; j >= 0; j--) {
           const prev = chrono[j];
-          if (prev.gymTrains === 0 && (prev.xanax > 0 || prev.xanaxEnergy > 0) && !tagByKey[prev.key].isHappyJumpStack) {
-            tagByKey[prev.key].isWarStack = true;
-          } else if (prev.gymTrains > 0 || prev.candy > 0 || prev.edvd > 0) {
+          if (tagByKey[prev.key].isHappyJumpBurst || tagByKey[prev.key].isHappyJumpStack || tagByKey[prev.key].isCandyJumpBurst) {
             break;
+          }
+          if ((prev.xanax > 0 || prev.xanaxEnergy > 0) && !tagByKey[prev.key].isHappyJumpStack) {
+            tagByKey[prev.key].isWarStack = true;
           }
         }
       }
@@ -1029,7 +1039,7 @@
       let bucket = 'on_target', statusType = 'matched', statusText = 'On target for suggestions';
       if (flags.isHappyJumpBurst) {
         statusType = 'hj';
-        statusText = `On target — Happy Jump (${d.edvd} eDVD, ${d.ecstasy} Ecstasy, ${fmtNum(totalEnergyTracked)}E tracked)`;
+        statusText = `On target — Happy Jump (${d.edvd > 0 ? `${d.edvd} eDVD, ` : ''}${d.ecstasy} Ecstasy, ${fmtNum(totalEnergyTracked)}E tracked)`;
       } else if (flags.isWarStack) {
         statusType = 'war';
         statusText = `On target — War stack (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
@@ -1211,18 +1221,14 @@
     const ov = pi.propOverride || loadPropertyOverride();
 
     let propMain = 'Owned';
-    let propCls = 'tag-green';
-    if (pi.isRented) {
-      propMain = pi.daysLeft !== null ? `${pi.daysLeft}d left (Leased)` : 'Leased';
-      propCls = (pi.daysLeft !== null && pi.daysLeft <= 3) ? 'tag-red' : 'tag-blue';
-    } else if (pi.hasUnpaidUpkeep) {
-      propMain = 'Owned • Upkeep Due';
-      propCls = 'tag-amber';
-    }
+    let propSub = pi.hasUnpaidUpkeep ? `Upkeep pending${pi.upkeepOwed > 0 ? ` (${fmtMoney(pi.upkeepOwed)})` : ''}` : 'Owned property';
+    let propCls = pi.hasUnpaidUpkeep ? 'tag-amber' : 'tag-green';
 
-    const upkeepLine = pi.hasUnpaidUpkeep
-      ? `<div class="tag-amber" style="font-size:12px;font-weight:600;margin-top:2px;">⚠️ Upkeep pending${pi.upkeepOwed > 0 ? ` (${fmtMoney(pi.upkeepOwed)})` : ''}</div>`
-      : `<div class="muted" style="font-size:11px;margin-top:2px;">${pi.isRented ? 'Active lease' : 'No pending upkeep'}</div>`;
+    if (pi.isRented) {
+      propMain = pi.daysLeft !== null ? `${pi.daysLeft}D` : 'Leased';
+      propSub = pi.hasUnpaidUpkeep ? `Rented • Upkeep pending${pi.upkeepOwed > 0 ? ` (${fmtMoney(pi.upkeepOwed)})` : ''}` : 'Rented';
+      propCls = (pi.daysLeft !== null && pi.daysLeft <= 3) ? 'tag-red' : 'tag-blue';
+    }
 
     const drugCls = a.liveDrugCd > 0 ? 'tag-amber' : 'tag-green';
     const boostCls = a.liveBoosterCd > 0 ? 'tag-purple' : 'tag-green';
@@ -1243,8 +1249,8 @@
           <span class="muted">Private island</span>
           <button id="btnTogglePropEdit" class="secondary" style="padding:2px 6px;font-size:11px;">Edit</button>
         </div>
-        <div style="font-size:14px;font-weight:700;margin-top:2px;" class="${propCls}">${propMain}</div>
-        ${upkeepLine}
+        <div style="font-size:15px;font-weight:700;margin-top:2px;" class="${propCls}">${propMain}</div>
+        <div class="${pi.hasUnpaidUpkeep ? 'tag-amber' : 'muted'}" style="font-size:12px;margin-top:2px;">${propSub}</div>
         <div id="propEditPanel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
           <div style="display:flex;flex-direction:column;gap:6px;">
             <select id="propModeSelect" style="padding:4px 6px;font-size:12px;">
@@ -1252,7 +1258,7 @@
               <option value="leased" ${ov.mode === 'leased' ? 'selected' : ''}>Leased / Rented</option>
               <option value="owned" ${ov.mode === 'owned' ? 'selected' : ''}>Owned</option>
             </select>
-            <input id="propLeaseDaysInput" type="text" placeholder="Days left (e.g. 2)" value="${ov.leaseDaysLeft}" style="padding:4px 6px;font-size:12px;" />
+            <input id="propLeaseDaysInput" type="text" placeholder="Days left (e.g. 32)" value="${ov.leaseDaysLeft}" style="padding:4px 6px;font-size:12px;" />
             <input id="propUpkeepInput" type="text" placeholder="Upkeep due (e.g. 352500)" value="${ov.upkeepDue}" style="padding:4px 6px;font-size:12px;" />
             <button id="btnSavePropOverride" style="padding:4px 8px;font-size:12px;">Save</button>
           </div>
