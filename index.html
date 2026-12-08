@@ -371,7 +371,7 @@
   }
 
   let state = {
-    page: 'overview', stopRequested: false, user: null, travelData: null, factionData: null, propertyData: null,
+    page: 'overview', stopRequested: false, user: null, travelData: null, factionData: null,
     itemsCatalog: {}, warDateKeys: new Set(), warWindows: [], logs: [], buildType: 'baldr',
     gymFilter: 'everyday', gymPreset: 'last7d', gymStartStr: '', gymEndStr: '',
     flightRange: 'last7d', flightStartStr: '', flightEndStr: '',
@@ -545,19 +545,10 @@
   }
 
   async function fetchUserSnapshot(apiKey) {
-    const data = await tornFetch(`https://api.torn.com/user/?selections=basic,profile,bars,cooldowns,gym,networth,travel,money,properties,faction&key=${encodeURIComponent(apiKey)}`);
+    const data = await tornFetch(`https://api.torn.com/user/?selections=basic,profile,bars,cooldowns,gym,networth,travel,money,faction&key=${encodeURIComponent(apiKey)}`);
     state.user = data;
     state.travelData = data.travel || null;
     state.factionData = data.faction || null;
-    const propsObj = data.properties || {};
-    const propList = Object.values(propsObj).filter((p) => p && typeof p === 'object');
-    state.propertyData = propList.find((p) => String(p.property || '').toLowerCase().includes('private island')) || propList[0] || null;
-    const apiDays = Number(state.propertyData?.rental_period_remain ?? state.propertyData?.days_left ?? state.propertyData?.days ?? NaN);
-    const cfg = loadConfig();
-    if (Number.isFinite(apiDays) && apiDays >= 0) {
-      cfg.rentDaysLeft = Math.round(apiDays);
-      saveConfig(cfg);
-    }
     if (data.faction && data.faction.faction_id) {
       try {
         const fData = await tornFetch(`https://api.torn.com/faction/${encodeURIComponent(data.faction.faction_id)}/?selections=basic,wars,rankedwars&key=${encodeURIComponent(apiKey)}`);
@@ -597,7 +588,7 @@
     document.getElementById('btnStopSync').style.display = 'inline-block';
 
     try {
-      setStatus('Fetching live profile, stats, property, travel &amp; faction war schedule...');
+      setStatus('Fetching live profile, stats, travel &amp; faction war schedule...');
       await fetchItemsCatalogIfNeeded(apiKey);
       await fetchUserSnapshot(apiKey);
       renderLiveStrip();
