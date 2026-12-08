@@ -10,8 +10,27 @@
       --text: #f4f4f6; --muted: #9e9ea8; --accent: #38bdf8; --green: #34d399;
       --amber: #fbbf24; --red: #f87171; --purple: #a78bfa;
     }
+    body.owner-dark-bg {
+      --bg: #050507;
+      --panel: #0b0b0f;
+      --panel-2: #111117;
+      --border: #211f2b;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; transition: background 0.2s ease; }
+    body.owner-dark-bg {
+      background: radial-gradient(circle at top, #130b16 0%, var(--bg) 58%);
+    }
+    body.owner-dark-bg #pageRoot,
+    body.owner-dark-bg #pageRoot .card,
+    body.owner-dark-bg #pageRoot .proj-box,
+    body.owner-dark-bg #pageRoot .bazaar-tile {
+      background-color: var(--panel);
+    }
+    body.owner-dark-bg #pageRoot .proj-box,
+    body.owner-dark-bg #pageRoot .bazaar-tile {
+      background-color: var(--panel-2);
+    }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
     .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
     .brand h1 { margin: 0; font-size: 18px; }
@@ -113,6 +132,8 @@
 
   function syncNavVisibility(userData = null) {
     const devOn = isDevLayerEnabled(userData);
+    document.body.classList.toggle('owner-dark-bg', devOn);
+    document.body.dataset.viewPage = state.page;
     document.querySelectorAll('.nav-btn[data-dev-page]').forEach((btn) => {
       btn.style.display = devOn ? 'inline-block' : 'none';
     });
@@ -124,6 +145,7 @@
     }
     if (!isPageAccessible(state.page, userData)) {
       state.page = 'overview';
+      document.body.dataset.viewPage = state.page;
     }
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.page === state.page);
