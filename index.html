@@ -666,9 +666,13 @@
 
   async function runSync(fullMode) {
     const cfg = saveConfig();
-    if (!cfg.apiKey) return alert('Please enter your Torn API key.');
+    const statusEl = document.getElementById('syncStatus');
+    if (!cfg.apiKey) {
+      if (statusEl) statusEl.innerHTML = '⚠️ <b>API key required:</b> Please enter your Torn API key and try again.';
+      return;
+    }
     state.stopRequested = false;
-    const statusEl = document.getElementById('syncStatus'), stopBtn = document.getElementById('btnStopSync');
+    const stopBtn = document.getElementById('btnStopSync');
     stopBtn.style.display = 'inline-block';
     try {
       statusEl.innerHTML = '⏳ Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...';
@@ -921,7 +925,7 @@
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
       const ehParts = []; if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`); if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
-      return { ...d, ...flags, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None', ehLabel: ehParts.join(' • '), statBreakdownLabel: statParts.join(' • '), bucket, statusType, statusText, stackState };
+      return { ...d, ...flags, stackState, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None', ehLabel: ehParts.join(' • '), statBreakdownLabel: statParts.join(' • '), bucket, statusType, statusText };
     });
 
     const lastDayRow = dailyRows[0] || null, lastDayStackState = lastDayRow ? lastDayRow.stackState : 'none';
