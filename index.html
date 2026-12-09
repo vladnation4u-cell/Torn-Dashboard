@@ -169,6 +169,19 @@
     if (key === '366') return 'Erotic DVD';
     return `Item #${key}`;
   }
+  function resolveItemMarketValue(itemId) {
+    if (!itemId) return 0;
+    const key = String(itemId);
+    const info = state.itemsCatalog[key];
+    if (info) {
+      const v = parseCleanNumber(info.market_value ?? info.sell_price ?? info.buy_price ?? 0, 0);
+      if (v > 0) return v;
+    }
+    if (key === '197') return 45000;
+    if (key === '206') return 835000;
+    if (key === '366') return 4500000;
+    return 0;
+  }
   function matchItemIdByName(nameStr) {
     const low = String(nameStr || '').trim().toLowerCase();
     if (!low) return null;
@@ -180,6 +193,65 @@
       if (info && String(info.name || '').toLowerCase() === low) return String(id);
     }
     return null;
+  }
+
+  function extractCounterpartyName(title, rawData = {}) {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const selfId = Number(state.user?.player_id || 0);
+    const selfName = String(state.user?.name || '').trim().toLowerCase();
+
+    const formatCandidate = (val, idHint = null) => {
+      if (val === null || val === undefined) return '';
+      if (typeof val === 'object') {
+        const n = val.name || val.username || val.player_name || val.user_name || '';
+        const i = val.id || val.user_id || val.player_id || idHint || null;
+        if (n && (!selfName || String(n).trim().toLowerCase() !== selfName)) {
+          return i && Number(i) !== selfId ? `${n} [${i}]` : String(n);
+        }
+        if (i && Number(i) !== selfId && !/^\d+$/.test(String(n))) return `Player [${i}]`;
+        return '';
+      }
+      const s = String(val).trim();
+      if (!s) return '';
+      if (/^\d+$/.test(s)) {
+        return Number(s) !== selfId ? `Player [${s}]` : '';
+      }
+      if (selfName && s.toLowerCase() === selfName) return '';
+      return idHint && Number(idHint) !== selfId && !s.includes('[') ? `${s} [${idHint}]` : s;
+    };
+
+    const objKeys = ['trader', 'partner', 'other_user', 'user', 'player', 'recipient', 'sender', 'buyer', 'seller', 'target'];
+    for (const k of objKeys) {
+      if (d[k] !== undefined) {
+        const idHint = d[`${k}_id`] ?? d.user_id ?? d.trader_id ?? null;
+        const formatted = formatCandidate(d[k], idHint);
+        if (formatted) return formatted;
+      }
+    }
+    for (const k of ['trader_name', 'partner_name', 'user_name', 'player_name', 'recipient_name', 'sender_name']) {
+      if (d[k]) {
+        const formatted = formatCandidate(d[k], d.trader_id ?? d.partner_id ?? d.user_id ?? null);
+        if (formatted) return formatted;
+      }
+    }
+    for (const k of ['trader_id', 'partner_id', 'other_user_id', 'user_id', 'recipient_id', 'sender_id']) {
+      const idVal = parseCleanInt(d[k], 0);
+      if (idVal > 0 && idVal !== selfId) return `Player [${idVal}]`;
+    }
+
+    const tStr = String(title || '');
+    const bracketMatch = tStr.match(/(?:with|to|from)\s+([A-Za-z0-9_-]{2,25})\s*\[(\d+)\]/i) || tStr.match(/([A-Za-z0-9_-]{2,25})\s*\[(\d+)\]/);
+    if (bracketMatch) {
+      const nm = bracketMatch[1], id = Number(bracketMatch[2]);
+      if (id !== selfId && (!selfName || nm.toLowerCase() !== selfName)) return `${nm} [${id}]`;
+    }
+    const namePhrase = tStr.match(/\b(?:trade\s+with|with|to|from)\s+([A-Za-z0-9_-]{2,25})(?=\s|$|[.,!?;:])/i);
+    if (namePhrase) {
+      const nm = namePhrase[1];
+      const stopWords = new Set(['trade', 'the', 'a', 'an', 'your', 'their', 'item', 'items', 'money', 'cash', 'torn', 'bazaar', 'market']);
+      if (!stopWords.has(nm.toLowerCase()) && (!selfName || nm.toLowerCase() !== selfName)) return nm;
+    }
+    return 'Unknown Player';
   }
 
   function parseGymLogEntry(title, rawData = {}, category = '') {
@@ -344,7 +416,7 @@
     const isBazaarBuy = !isBazaarList && !isBazaarSell && (cat === 'bazaars' || cat === 'bazaar' || t.startsWith('bazaar ')) && t.includes('buy');
     const isMarketSell = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('sell') || t.includes('sold'));
     const isMarketBuy = (t.includes('item market') || t.includes('market') || cat === 'item market' || cat === 'market') && (t.includes('buy') || t.includes('bought'));
-    const isItemSend = cat === 'item sending' || t === 'item send' || t.includes('item send') || (t.includes('send') && !t.includes('money'));
+    const isItemSend = cat === 'item sending' || t === 'item send' || t.includes('item send') || (t.includes('send') && !t.includes('money') && !t.includes('trade'));
     const isTrade = cat === 'trade' || cat === 'trades' || t.includes('trade');
 
     const lineItems = [];
@@ -369,6 +441,23 @@
     const unitCost = parseCleanNumber(d.cost_each ?? d.price ?? 0, 0);
     const totalMoney = parseCleanNumber(d.cost_total ?? d.money ?? d.total ?? d.cost ?? (unitCost > 0 ? unitCost * qty : 0), 0);
     const destination = resolveLogDestination(title, d, null, '');
+    const counterparty = (isTrade || isItemSend) ? extractCounterpartyName(title, d) : '';
+
+    let tradeDirection = null;
+    if (isTrade) {
+      if (t.includes('receive') || t.includes('incoming') || t.includes('accepted from') || t.includes('added to trade by') || t.includes('from ')) {
+        tradeDirection = 'received';
+      } else if (t.includes('add') || t.includes('put') || t.includes('send') || t.includes('sent') || t.includes('offer') || t.includes('give') || t.includes('to ')) {
+        tradeDirection = 'sent';
+      } else if (t.includes('accept') || t.includes('complete') || t.includes('finish')) {
+        tradeDirection = 'complete';
+      } else {
+        tradeDirection = 'sent';
+      }
+    }
+
+    const hasExplicitItem = Boolean(primaryItemId || lineItems.length > 0 || d.item !== undefined || d.item_id !== undefined || /\d+x\s+[A-Za-z]/.test(String(title || '')) || t.includes('item'));
+    const hasExplicitMoney = totalMoney > 0 || t.includes('money') || t.includes('cash') || d.money !== undefined;
 
     let eventType = null;
     if (isAbroadBuy) eventType = 'abroad_buy';
@@ -382,7 +471,19 @@
     else if (isTravelStatus) eventType = 'travel';
     if (!eventType) return null;
 
-    return { eventType, itemId: primaryItemId ? String(primaryItemId) : null, lineItems, qty, unitCost, totalMoney, destination };
+    return {
+      eventType,
+      itemId: primaryItemId ? String(primaryItemId) : null,
+      lineItems,
+      qty,
+      unitCost,
+      totalMoney,
+      destination,
+      counterparty,
+      tradeDirection,
+      hasExplicitItem,
+      hasExplicitMoney
+    };
   }
 
   let state = {
@@ -436,6 +537,7 @@
       lineItems: tradeParsed?.lineItems || [],
       qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
       eventType: tradeParsed?.eventType || null,
+      counterparty: tradeParsed?.counterparty || '',
       statGain: gymParsed ? gymParsed.statGain : 0,
       trainsCount: gymParsed ? gymParsed.trainsCount : 0,
       energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : 0),
@@ -471,6 +573,7 @@
             happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
             newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
             eventType: tradeParsed?.eventType || r.eventType || null,
+            counterparty: tradeParsed?.counterparty || r.counterparty || '',
             item: tradeParsed?.itemId || r.item || null,
             lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
             qty: tradeParsed?.qty || r.qty || 1,
@@ -835,6 +938,12 @@
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
+  function formatGroupedItemsList(itemsMap) {
+    const entries = Object.values(itemsMap || {});
+    if (!entries.length) return '—';
+    return entries.map((e) => `${e.qty}x ${e.name}`).join(', ');
+  }
+
   function computeAnalytics() {
     const u = state.user || {}, logs = state.logs || [];
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
@@ -858,7 +967,7 @@
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const factionSummary = computeFactionSummary(u, state.factionData, curStats, logs);
 
-    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], bazaarTiles = [], itemInventoryQueue = {};
+    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], playerTradeRawEvents = [], bazaarTiles = [], itemInventoryQueue = {};
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0, bazaarSoldProfitTotal = 0;
     let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0, tradeIn = 0, tradeOut = 0, realizedProfitTotal = 0, totalXanax = 0, totalEcstasy = 0;
 
@@ -977,15 +1086,118 @@
           tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Market', action: 'Sold', item: `${qty}x ${itemLabel}`, amount: rev, profit: lotSummary.profit });
         } else if (et === 'item_send') {
           if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}`, amount: 0, profit: null });
+          const targetLabel = tradeParsed.counterparty && tradeParsed.counterparty !== 'Unknown Player' ? ` → ${tradeParsed.counterparty}` : '';
+          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}${targetLabel}`, amount: 0, profit: null });
         } else if (et === 'trade') {
-          const isIncoming = t.includes('receive') || t.includes('in') || tradeParsed.totalMoney > 0;
-          if (!isIncoming) { if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0); }
-          if (isIncoming) tradeIn += Math.abs(tradeParsed.totalMoney); else tradeOut += Math.abs(tradeParsed.totalMoney);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: `${qty}x ${itemLabel}`, amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : -Math.abs(tradeParsed.totalMoney), profit: null });
+          const dir = tradeParsed.tradeDirection || 'sent';
+          const isIncoming = dir === 'received';
+          if (dir === 'sent' && tradeParsed.hasExplicitItem) {
+            if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0);
+            else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0);
+          }
+          if (dir === 'received' && tradeParsed.totalMoney > 0) tradeIn += Math.abs(tradeParsed.totalMoney);
+          else if (dir === 'sent' && tradeParsed.totalMoney > 0) tradeOut += Math.abs(tradeParsed.totalMoney);
+          playerTradeRawEvents.push({
+            ts: evTs,
+            dKey,
+            day: dLabel,
+            time: tLabel,
+            player: tradeParsed.counterparty || 'Unknown Player',
+            dir,
+            itemId: tradeParsed.itemId,
+            lineItems: tradeParsed.lineItems,
+            qty,
+            totalMoney: Math.abs(tradeParsed.totalMoney),
+            hasExplicitItem: tradeParsed.hasExplicitItem,
+            hasExplicitMoney: tradeParsed.hasExplicitMoney,
+            title: l.title || ''
+          });
         }
       }
     }
+
+    const groupedPlayerTrades = [];
+    const TRADE_SESSION_WINDOW_SEC = 600;
+    for (const ev of playerTradeRawEvents) {
+      let targetGroup = null;
+      for (let i = groupedPlayerTrades.length - 1; i >= 0; i--) {
+        const g = groupedPlayerTrades[i];
+        if ((ev.ts - g.lastTs) > TRADE_SESSION_WINDOW_SEC) break;
+        const samePlayer = g.player === ev.player || g.player === 'Unknown Player' || ev.player === 'Unknown Player';
+        if (samePlayer) {
+          targetGroup = g;
+          break;
+        }
+      }
+      if (!targetGroup) {
+        targetGroup = {
+          ts: ev.ts,
+          lastTs: ev.ts,
+          dKey: ev.dKey,
+          day: ev.day,
+          time: ev.time,
+          player: ev.player,
+          sentItemsMap: {},
+          receivedItemsMap: {},
+          moneySent: 0,
+          moneyReceived: 0,
+          eventCount: 0,
+          estimatedItemValue: 0
+        };
+        groupedPlayerTrades.push(targetGroup);
+      }
+      targetGroup.lastTs = Math.max(targetGroup.lastTs, ev.ts);
+      if (targetGroup.player === 'Unknown Player' && ev.player !== 'Unknown Player') {
+        targetGroup.player = ev.player;
+      }
+      targetGroup.eventCount++;
+
+      const addItemToBucket = (bucketMap, itemId, itemQty, explicitCost = 0) => {
+        const key = itemId ? String(itemId) : 'unknown';
+        const nm = resolveItemName(itemId);
+        if (!bucketMap[key]) bucketMap[key] = { id: key, name: nm, qty: 0 };
+        bucketMap[key].qty += Math.max(1, itemQty);
+        const unitVal = explicitCost > 0 ? (explicitCost / Math.max(1, itemQty)) : resolveItemMarketValue(itemId);
+        targetGroup.estimatedItemValue += unitVal * Math.max(1, itemQty);
+      };
+
+      if (ev.dir === 'sent') {
+        if (ev.totalMoney > 0) targetGroup.moneySent += ev.totalMoney;
+        if (ev.hasExplicitItem) {
+          if (ev.lineItems && ev.lineItems.length > 0) {
+            for (const li of ev.lineItems) addItemToBucket(targetGroup.sentItemsMap, li.id, li.qty, li.total);
+          } else if (ev.itemId) {
+            addItemToBucket(targetGroup.sentItemsMap, ev.itemId, ev.qty, 0);
+          }
+        }
+      } else if (ev.dir === 'received') {
+        if (ev.totalMoney > 0) targetGroup.moneyReceived += ev.totalMoney;
+        if (ev.hasExplicitItem) {
+          if (ev.lineItems && ev.lineItems.length > 0) {
+            for (const li of ev.lineItems) addItemToBucket(targetGroup.receivedItemsMap, li.id, li.qty, li.total);
+          } else if (ev.itemId) {
+            addItemToBucket(targetGroup.receivedItemsMap, ev.itemId, ev.qty, 0);
+          }
+        }
+      }
+    }
+
+    const traderTotalsMap = {};
+    for (const gt of groupedPlayerTrades) {
+      gt.sentItemsLabel = formatGroupedItemsList(gt.sentItemsMap);
+      gt.receivedItemsLabel = formatGroupedItemsList(gt.receivedItemsMap);
+      gt.totalTradeValue = gt.moneySent + gt.moneyReceived + gt.estimatedItemValue;
+      const pName = gt.player || 'Unknown Player';
+      if (!traderTotalsMap[pName]) traderTotalsMap[pName] = { player: pName, totalValue: 0, moneySent: 0, moneyReceived: 0, tradeCount: 0 };
+      traderTotalsMap[pName].totalValue += gt.totalTradeValue;
+      traderTotalsMap[pName].moneySent += gt.moneySent;
+      traderTotalsMap[pName].moneyReceived += gt.moneyReceived;
+      traderTotalsMap[pName].tradeCount += 1;
+    }
+
+    const sortedTraders = Object.values(traderTotalsMap).sort((a, b) => b.totalValue - a.totalValue);
+    const namedTraders = sortedTraders.filter((t) => t.player !== 'Unknown Player');
+    const topTrader = namedTraders[0] || sortedTraders[0] || null;
 
     const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
       const qty = Math.max(1, Number(b.qty || 1)), lot = b.lotRef;
@@ -1203,6 +1415,7 @@
       flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), avgFlightsDay, optFlightsDay, abroadBuyTotal,
       bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
+      groupedPlayerTrades: groupedPlayerTrades.slice().reverse(), topTrader,
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
@@ -1362,12 +1575,14 @@
       const isStatsMode = state.overviewChartMode === 'stats';
       const chartSeries = activeSeries.map((p) => ({ day: p.day, tctDate: p.tctDate, tctTime: p.tctTime, hNW: isStatsMode ? p.hS : p.hNW, oNW: isStatsMode ? p.oS : p.oNW }));
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const tt = a.topTrader;
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.curStats)}</div><div class="muted">${a.gymProg.currentGym.name} (${a.gymProg.pctToNext.toFixed(1)}% to next)</div></div>
           <div class="card"><div class="muted">Current Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Suggested Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
+          <div class="card"><div class="muted">Top Trader</div><div style="font-size:16px;font-weight:700;" class="tag-purple">${tt ? tt.player : '—'}</div><div class="muted">${tt ? `${fmtMoney(tt.totalValue)} • ${tt.tradeCount} trade${tt.tradeCount === 1 ? '' : 's'}` : 'No player trades logged'}</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -1509,19 +1724,26 @@
         </div>`;
       bindRangeToolbar('flights', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
     } else if (state.page === 'trading') {
-      const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const rangedGroupedTrades = applyRangeFilter(a.groupedPlayerTrades, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const rangedOtherTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Market Buy / Sell</div><div style="font-size:15px;font-weight:700;"><span class="tag-red">-${fmtMoney(a.marketBuy)}</span> / <span class="tag-green">+${fmtMoney(a.marketSell)}</span></div><div class="muted">Net: ${fmtSignedMoney(a.marketSell - a.marketBuy)}</div></div>
-          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">-${fmtMoney(a.tradeOut)}</span></div><div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div></div>
+          <div class="card"><div class="muted">Player Trades (Received / Sent)</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">-${fmtMoney(a.tradeOut)}</span></div><div class="muted">${a.groupedPlayerTrades.length} grouped trade sessions</div></div>
           <div class="card"><div class="muted">Realized Profit (FIFO)</div><div style="font-size:16px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">~${fmtSignedMoney(a.realizedProfitDay)}/day</div></div>
           <div class="card"><div class="muted">Abroad Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">Across ${a.flightRows.length} batches</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Trading &amp; Market Log (TCT)</h3>
+          <h3 style="margin-top:0;">Grouped Player Trades (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Player</th><th>Sent Items</th><th>Money Sent</th><th>Received Items</th><th>Money Received</th></tr></thead><tbody>
+          ${rangedGroupedTrades.slice(0, 60).map((gt) => `<tr><td><b>${gt.day}</b> <span class="muted">${gt.time}</span></td><td><b>${gt.player}</b></td><td class="${gt.sentItemsLabel !== '—' ? 'tag-amber' : 'muted'}">${gt.sentItemsLabel}</td><td class="${gt.moneySent > 0 ? 'tag-red' : 'muted'}">${gt.moneySent > 0 ? `-${fmtMoney(gt.moneySent)}` : '—'}</td><td class="${gt.receivedItemsLabel !== '—' ? 'tag-blue' : 'muted'}">${gt.receivedItemsLabel}</td><td class="${gt.moneyReceived > 0 ? 'tag-green' : 'muted'}">${gt.moneyReceived > 0 ? `+${fmtMoney(gt.moneyReceived)}` : '—'}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No grouped player trades in selected range.</td></tr>`}
+          </tbody></table>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Item Market &amp; Item Send Log (TCT)</h3>
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
-          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No trading logs in selected range.</td></tr>`}
+          ${rangedOtherTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No market or item send logs in selected range.</td></tr>`}
           </tbody></table>
         </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
