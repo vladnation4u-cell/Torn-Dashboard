@@ -60,7 +60,7 @@
   <div class="topbar">
     <div class="brand">
       <h1>Torn City Companion</h1>
-      <p>TCT logs, gym progression, travel logistics, trading, bazaar, faction &amp; networth</p>
+      <p>TCT logs, gym progression, travel logistics, trading, bazaar, crimes, faction &amp; networth</p>
     </div>
     <div class="sync-controls">
       <input id="apiKey" type="password" placeholder="Torn API Key" style="width:210px;" />
@@ -79,6 +79,7 @@
     <button class="secondary nav-btn" data-page="flights">Flights</button>
     <button class="secondary nav-btn" data-page="trading">Trading</button>
     <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
+    <button class="secondary nav-btn" data-page="crimes">Crimes</button>
     <button class="secondary nav-btn" data-page="faction">Faction</button>
     <button class="secondary nav-btn" data-page="networth">Networth</button>
   </div>
@@ -193,6 +194,106 @@
       if (info && String(info.name || '').toLowerCase() === low) return String(id);
     }
     return null;
+  }
+
+  function parseCrimeLogEntry(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const text = String(title || d.text || d.message || '').trim();
+    const tLow = text.toLowerCase();
+    const cLow = String(category || '').toLowerCase();
+
+    // Exclude non-crime logs like medical kits, gym trains, travel, or faction OCs
+    const isNonCrime = (
+      tLow.includes('first aid kit') ||
+      tLow.includes('recovering') ||
+      tLow.includes('hospital time') ||
+      tLow.startsWith('gym train') ||
+      cLow === 'gym' ||
+      cLow === 'travel' ||
+      cLow === 'faction' ||
+      tLow.includes('organized crime')
+    );
+    if (isNonCrime) return null;
+
+    const nerveMatch = text.match(/used\s+(\d+)\s+nerve/i);
+    const hasCrimeKeyword = cLow.includes('crime') || /\bcrime\b/.test(tLow) || tLow.includes('searching the cemetery') || tLow.includes('search ');
+    if (!nerveMatch && !hasCrimeKeyword) return null;
+
+    const nerveUsed = nerveMatch ? parseCleanInt(nerveMatch[1], 0) : parseCleanInt(d.nerve ?? d.nerve_used ?? 0, 0);
+    const isFailed = tLow.includes('failed') || tLow.includes('unsuccessful') || tLow.includes('busted');
+    const isSuccess = !isFailed && (tLow.includes('successfully') || tLow.includes('gaining') || tLow.includes('stole') || tLow.includes('found') || cLow.includes('crime'));
+    const outcome = isFailed ? 'Failed' : (isSuccess ? 'Success' : 'Attempted');
+
+    let actionName = 'Crime';
+    const actionMatch = text.match(/(?:failed|successfully)\s+([a-z0-9\s'-]+?)(?=\s+gaining\b|$)/i);
+    if (actionMatch && actionMatch[1]) {
+      const rawAct = actionMatch[1].trim();
+      actionName = rawAct.charAt(0).toUpperCase() + rawAct.slice(1);
+    } else if (d.crime_name || d.crime || d.action) {
+      actionName = String(d.crime_name || d.crime || d.action);
+    } else if (title) {
+      actionName = text;
+    }
+
+    let cash = 0;
+    const gainingSectionMatch = text.match(/gaining\s+(.+)$/i);
+    const gainTail = gainingSectionMatch ? gainingSectionMatch[1] : text;
+    const cashMatch = gainTail.match(/\$([\d,]+(?:\.\d+)?)/);
+    if (cashMatch) {
+      cash = parseCleanNumber(cashMatch[1], 0);
+    } else if (d.money !== undefined || d.cash !== undefined || d.payout !== undefined) {
+      cash = parseCleanNumber(d.money ?? d.cash ?? d.payout ?? 0, 0);
+    }
+    if (isFailed && cash > 0) cash = -Math.abs(cash);
+
+    const parsedItems = [];
+    let itemValueTotal = 0;
+    const itemRegex = /(\d+)x\s+([A-Za-z0-9\s'&().-]+?)(?=(?:,\s*\d+x\s+)|$)/gi;
+    let m;
+    while ((m = itemRegex.exec(gainTail)) !== null) {
+      const qty = Math.max(1, parseCleanInt(m[1], 1));
+      const rawItemName = m[2].trim();
+      const matchedId = matchItemIdByName(rawItemName);
+      const unitVal = matchedId ? resolveItemMarketValue(matchedId) : 0;
+      const lineVal = unitVal * qty;
+      itemValueTotal += lineVal;
+      parsedItems.push({ id: matchedId, name: rawItemName, qty, unitVal, lineVal });
+    }
+
+    if (!parsedItems.length && (d.item || d.item_id || Array.isArray(d.items))) {
+      if (Array.isArray(d.items)) {
+        for (const it of d.items) {
+          const id = it?.id ?? it?.item ?? it?.item_id ?? null;
+          const qty = Math.max(1, parseCleanInt(it?.qty ?? it?.quantity ?? 1, 1));
+          const nm = id ? resolveItemName(id) : String(it?.name || 'Item');
+          const uVal = id ? resolveItemMarketValue(id) : 0;
+          itemValueTotal += uVal * qty;
+          parsedItems.push({ id, name: nm, qty, unitVal: uVal, lineVal: uVal * qty });
+        }
+      } else {
+        const id = String(d.item ?? d.item_id);
+        const qty = Math.max(1, parseCleanInt(d.quantity ?? d.qty ?? 1, 1));
+        const nm = resolveItemName(id);
+        const uVal = resolveItemMarketValue(id);
+        itemValueTotal += uVal * qty;
+        parsedItems.push({ id, name: nm, qty, unitVal: uVal, lineVal: uVal * qty });
+      }
+    }
+
+    const itemsSummary = parsedItems.length ? parsedItems.map((pi) => `${pi.qty}x ${pi.name}`).join(', ') : '—';
+    const totalValue = cash + itemValueTotal;
+
+    return {
+      isCrime: true,
+      actionName,
+      outcome,
+      nerveUsed,
+      cash,
+      items: parsedItems,
+      itemsSummary,
+      itemValueTotal,
+      totalValue
+    };
   }
 
   function extractCounterpartyName(title, rawData = {}) {
@@ -492,6 +593,7 @@
     gymFilter: 'everyday', gymPreset: 'last7d', gymStartStr: '', gymEndStr: '',
     flightRange: 'last7d', flightStartStr: '', flightEndStr: '',
     bazaarRange: 'last7d', bazaarStartStr: '', bazaarEndStr: '', bazaarActionFilter: 'all',
+    crimesRange: 'last7d', crimesStartStr: '', crimesEndStr: '',
     sectionRange: 'last7d', sectionStartStr: '', sectionEndStr: '',
     statFocus: 'auto', trajectoryHorizon: '30', overviewChartMode: 'networth'
   };
@@ -529,14 +631,15 @@
     const gymParsed = parseGymLogEntry(title, d, category);
     const warParsed = parseOutgoingWarHit(title, d, category);
     const tradeParsed = extractTradeEvent(title, d, category);
+    const crimeParsed = parseCrimeLogEntry(title, d, category);
     return {
       id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
       cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
-      money: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
+      money: tradeParsed ? tradeParsed.totalMoney : (crimeParsed ? crimeParsed.cash : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0)),
       item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
       lineItems: tradeParsed?.lineItems || [],
       qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
-      eventType: tradeParsed?.eventType || null,
+      eventType: tradeParsed?.eventType || (crimeParsed ? 'crime' : null),
       counterparty: tradeParsed?.counterparty || '',
       statGain: gymParsed ? gymParsed.statGain : 0,
       trainsCount: gymParsed ? gymParsed.trainsCount : 0,
@@ -546,6 +649,7 @@
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
       isWarHit: Boolean(warParsed),
+      isCrime: Boolean(crimeParsed),
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
       rawData: d
     };
@@ -561,24 +665,26 @@
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           const warParsed = parseOutgoingWarHit(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
+          const crimeParsed = parseCrimeLogEntry(r.title, r.rawData || r, r.category);
           const resolvedDest = resolveLogDestination(r.title, r.rawData || r, r, r.destination || '');
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
             isWarHit: Boolean(warParsed),
+            isCrime: Boolean(crimeParsed),
             statGain: gymParsed ? gymParsed.statGain : (r.statGain || 0),
             statName: gymParsed ? (gymParsed.statName || r.statName || null) : (r.statName || null),
             trainsCount: gymParsed ? gymParsed.trainsCount : (r.trainsCount || 0),
             energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : (r.energyUsed || 0)),
             happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
             newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
-            eventType: tradeParsed?.eventType || r.eventType || null,
+            eventType: tradeParsed?.eventType || (crimeParsed ? 'crime' : (r.eventType || null)),
             counterparty: tradeParsed?.counterparty || r.counterparty || '',
             item: tradeParsed?.itemId || r.item || null,
             lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
-            money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
+            money: tradeParsed ? tradeParsed.totalMoney : (crimeParsed ? crimeParsed.cash : (r.money || 0)),
             destination: resolvedDest
           };
         }));
@@ -595,7 +701,7 @@
     let cfg = {};
     try { cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch {}
     document.getElementById('apiKey').value = cfg.apiKey || '';
-    for (const k of ['buildType','gymFilter','gymPreset','gymStartStr','gymEndStr','flightRange','flightStartStr','flightEndStr','bazaarRange','bazaarStartStr','bazaarEndStr','bazaarActionFilter','sectionRange','sectionStartStr','sectionEndStr','statFocus','trajectoryHorizon','overviewChartMode']) {
+    for (const k of ['buildType','gymFilter','gymPreset','gymStartStr','gymEndStr','flightRange','flightStartStr','flightEndStr','bazaarRange','bazaarStartStr','bazaarEndStr','bazaarActionFilter','crimesRange','crimesStartStr','crimesEndStr','sectionRange','sectionStartStr','sectionEndStr','statFocus','trajectoryHorizon','overviewChartMode']) {
       if (cfg[k] !== undefined) state[k] = String(cfg[k]);
     }
     state.buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
@@ -609,8 +715,9 @@
       gymStartStr: state.gymStartStr, gymEndStr: state.gymEndStr,
       flightRange: state.flightRange, flightStartStr: state.flightStartStr, flightEndStr: state.flightEndStr,
       bazaarRange: state.bazaarRange, bazaarStartStr: state.bazaarStartStr, bazaarEndStr: state.bazaarEndStr,
-      bazaarActionFilter: state.bazaarActionFilter, sectionRange: state.sectionRange,
-      sectionStartStr: state.sectionStartStr, sectionEndStr: state.sectionEndStr,
+      bazaarActionFilter: state.bazaarActionFilter,
+      crimesRange: state.crimesRange, crimesStartStr: state.crimesStartStr, crimesEndStr: state.crimesEndStr,
+      sectionRange: state.sectionRange, sectionStartStr: state.sectionStartStr, sectionEndStr: state.sectionEndStr,
       statFocus: state.statFocus, trajectoryHorizon: state.trajectoryHorizon, overviewChartMode: state.overviewChartMode
     };
     localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
@@ -882,7 +989,7 @@
     stopBtn.style.display = 'inline-block';
     try {
       statusEl.innerHTML = '⏳ Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...';
-      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,travel,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
+      const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,travel,bars,battlestats,gym,cooldowns,networth,money,perks,properties,crimes&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
       state.travelData = (userData?.travel && typeof userData.travel === 'object') ? userData.travel : null;
@@ -944,6 +1051,19 @@
     return entries.map((e) => `${e.qty}x ${e.name}`).join(', ');
   }
 
+  function computeCrimeLevel(u, crimeEntries) {
+    const directLevel = parseCleanInt(
+      u?.criminalrecord?.crime_level ?? u?.crimes?.level ?? u?.crime_level ?? u?.crime_skill ?? 0,
+      0
+    );
+    if (directLevel > 0) return { level: directLevel, source: 'Torn API' };
+
+    const successCount = crimeEntries.filter((c) => c.outcome === 'Success').length;
+    const totalNerve = crimeEntries.reduce((s, c) => s + (c.nerveUsed || 0), 0);
+    const derivedLevel = Math.max(1, Math.min(100, 1 + Math.floor((successCount * 2 + totalNerve * 0.5) / 10)));
+    return { level: derivedLevel, source: 'Est. from Logs' };
+  }
+
   function computeAnalytics() {
     const u = state.user || {}, logs = state.logs || [];
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
@@ -967,9 +1087,10 @@
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const factionSummary = computeFactionSummary(u, state.factionData, curStats, logs);
 
-    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], playerTradeRawEvents = [], bazaarTiles = [], itemInventoryQueue = {};
+    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], playerTradeRawEvents = [], bazaarTiles = [], crimeEntries = [], itemInventoryQueue = {};
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0, bazaarSoldProfitTotal = 0;
     let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0, tradeIn = 0, tradeOut = 0, realizedProfitTotal = 0, totalXanax = 0, totalEcstasy = 0;
+    let crimeCashTotal = 0, crimeItemValueTotal = 0, crimeItemsQtyTotal = 0, crimeSuccessCount = 0, crimeFailCount = 0, crimeNerveTotal = 0;
 
     const pushBuyLot = (itemId, qty, totalCost, source, abroadEntryRef = null) => {
       if (!itemId || qty <= 0) return;
@@ -1002,6 +1123,33 @@
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
       const tradeParsed = extractTradeEvent(l.title, dObj, l.category);
+      const crimeParsed = parseCrimeLogEntry(l.title, dObj, l.category);
+
+      if (crimeParsed) {
+        crimeEntries.push({
+          ts: evTs,
+          dKey,
+          day: dLabel,
+          time: tLabel,
+          actionName: crimeParsed.actionName,
+          outcome: crimeParsed.outcome,
+          nerveUsed: crimeParsed.nerveUsed,
+          itemsSummary: crimeParsed.itemsSummary,
+          cash: crimeParsed.cash,
+          itemValueTotal: crimeParsed.itemValueTotal,
+          totalValue: crimeParsed.totalValue,
+          rawTitle: l.title
+        });
+        crimeCashTotal += crimeParsed.cash;
+        crimeItemValueTotal += crimeParsed.itemValueTotal;
+        crimeNerveTotal += crimeParsed.nerveUsed;
+        if (crimeParsed.outcome === 'Success') crimeSuccessCount++;
+        else if (crimeParsed.outcome === 'Failed') crimeFailCount++;
+        for (const pi of crimeParsed.items) {
+          crimeItemsQtyTotal += pi.qty;
+          if (pi.id) pushBuyLot(pi.id, pi.qty, pi.lineVal, `Crime: ${crimeParsed.actionName}`);
+        }
+      }
 
       if (tradeParsed?.eventType === 'travel') {
         const arrDest = extractDestinationFromTextOrData(l.title, dObj, false, l), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true, l);
@@ -1090,7 +1238,6 @@
           tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}${targetLabel}`, amount: 0, profit: null });
         } else if (et === 'trade') {
           const dir = tradeParsed.tradeDirection || 'sent';
-          const isIncoming = dir === 'received';
           if (dir === 'sent' && tradeParsed.hasExplicitItem) {
             if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0);
             else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0);
@@ -1198,6 +1345,22 @@
     const sortedTraders = Object.values(traderTotalsMap).sort((a, b) => b.totalValue - a.totalValue);
     const namedTraders = sortedTraders.filter((t) => t.player !== 'Unknown Player');
     const topTrader = namedTraders[0] || sortedTraders[0] || null;
+
+    const crimeLevelInfo = computeCrimeLevel(u, crimeEntries);
+    const crimeTotalValue = crimeCashTotal + crimeItemValueTotal;
+    const crimeSummary = {
+      level: crimeLevelInfo.level,
+      levelSource: crimeLevelInfo.source,
+      totalCount: crimeEntries.length,
+      successCount: crimeSuccessCount,
+      failCount: crimeFailCount,
+      nerveTotal: crimeNerveTotal,
+      cashTotal: crimeCashTotal,
+      itemValueTotal: crimeItemValueTotal,
+      itemsQtyTotal: crimeItemsQtyTotal,
+      totalValue: crimeTotalValue,
+      rows: crimeEntries.slice().reverse()
+    };
 
     const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => {
       const qty = Math.max(1, Number(b.qty || 1)), lot = b.lotRef;
@@ -1404,7 +1567,7 @@
     });
 
     return {
-      earliestTs, latestTs, spanDays, horizonDays, donatorInfo, curE, maxE, curH, maxH, propertyName: propInfo.propertyName, propInfo, travelSetup, factionSummary,
+      earliestTs, latestTs, spanDays, horizonDays, donatorInfo, curE, maxE, curH, maxH, propertyName: propInfo.propertyName, propInfo, travelSetup, factionSummary, crimeSummary,
       dailyRows, targets, steadfast, statAdvice, gymProg, unlockSuggestion, curStats, estGainPerE, gainPerESource,
       totalLoggedGainAll: chrono.reduce((s, d) => s + d.gymGain, 0), totalLoggedTrainsAll: chrono.reduce((s, d) => s + d.gymTrains, 0),
       stackProjection: { energy: stackEnergy, sessionGain: stackEnergy * estGainPerE * sfMult * 1.12, dailyGain: (stackEnergy / 2) * estGainPerE * sfMult * 1.12 },
@@ -1576,6 +1739,7 @@
       const chartSeries = activeSeries.map((p) => ({ day: p.day, tctDate: p.tctDate, tctTime: p.tctTime, hNW: isStatsMode ? p.hS : p.hNW, oNW: isStatsMode ? p.oS : p.oNW }));
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       const tt = a.topTrader;
+      const cs = a.crimeSummary;
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.curStats)}</div><div class="muted">${a.gymProg.currentGym.name} (${a.gymProg.pctToNext.toFixed(1)}% to next)</div></div>
@@ -1583,6 +1747,7 @@
           <div class="card"><div class="muted">Suggested Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
           <div class="card"><div class="muted">Top Trader</div><div style="font-size:16px;font-weight:700;" class="tag-purple">${tt ? tt.player : '—'}</div><div class="muted">${tt ? `${fmtMoney(tt.totalValue)} • ${tt.tradeCount} trade${tt.tradeCount === 1 ? '' : 's'}` : 'No player trades logged'}</div></div>
+          <div class="card"><div class="muted">Crimes</div><div style="font-size:16px;font-weight:700;" class="tag-amber">Level ${fmtNum(cs.level)} <span class="muted">(${cs.levelSource})</span></div><div class="muted">${fmtMoney(cs.totalValue)} (Cash + Items) • ${fmtNum(cs.totalCount)} logged</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -1773,6 +1938,27 @@
         </div>`;
       document.getElementById('bazaarActionSelect').addEventListener('change', (e) => { state.bazaarActionFilter = e.target.value; saveConfig(); renderPage(); });
       bindRangeToolbar('bazaar', (v) => { state.bazaarRange = v; }, (s, e) => { state.bazaarStartStr = s; state.bazaarEndStr = e; state.bazaarRange = 'custom'; });
+    } else if (state.page === 'crimes') {
+      const cs = a.crimeSummary;
+      const rangedCrimes = applyRangeFilter(cs.rows, state.crimesRange, state.crimesStartStr, state.crimesEndStr);
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Crime Level</div><div style="font-size:17px;font-weight:700;" class="tag-amber">Level ${fmtNum(cs.level)}</div><div class="muted">${cs.levelSource} • ${fmtNum(cs.nerveTotal)} Nerve spent</div></div>
+          <div class="card"><div class="muted">Crime Cash</div><div style="font-size:17px;font-weight:700;" class="${cs.cashTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(cs.cashTotal)}</div><div class="muted">${fmtNum(cs.successCount)} Success • ${fmtNum(cs.failCount)} Failed</div></div>
+          <div class="card"><div class="muted">Items &amp; Est. Item Value</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(cs.itemValueTotal)}</div><div class="muted">${fmtNum(cs.itemsQtyTotal)} items found</div></div>
+          <div class="card"><div class="muted">Total Value (Cash + Items)</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(cs.totalValue)}</div><div class="muted">Across ${fmtNum(cs.totalCount)} logged crimes</div></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Crimes Log — Money &amp; Items (TCT)</h3>
+          ${renderRangeToolbar('crimes', state.crimesRange, state.crimesStartStr, state.crimesEndStr)}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Crime</th><th>Outcome</th><th>Nerve</th><th>Items</th><th>Cash</th><th>Value (Cash + Items)</th></tr></thead><tbody>
+          ${rangedCrimes.slice(0, 80).map((cr) => {
+            const outCls = cr.outcome === 'Success' ? 'tag-green' : (cr.outcome === 'Failed' ? 'tag-red' : 'muted');
+            return `<tr><td><b>${cr.day}</b> <span class="muted">${cr.time}</span></td><td><b>${cr.actionName}</b></td><td class="${outCls}"><b>${cr.outcome}</b></td><td>${cr.nerveUsed > 0 ? `${cr.nerveUsed} nerve` : '—'}</td><td class="${cr.itemsSummary !== '—' ? 'tag-blue' : 'muted'}">${cr.itemsSummary}</td><td class="${cr.cash > 0 ? 'tag-green' : (cr.cash < 0 ? 'tag-red' : 'muted')}">${cr.cash !== 0 ? fmtSignedMoney(cr.cash) : '—'}</td><td class="tag-purple"><b>${fmtMoney(cr.totalValue)}</b></td></tr>`;
+          }).join('') || `<tr><td colspan="7" class="muted">No crime logs found in selected range.</td></tr>`}
+          </tbody></table>
+        </div>`;
+      bindRangeToolbar('crimes', (v) => { state.crimesRange = v; }, (s, e) => { state.crimesStartStr = s; state.crimesEndStr = e; state.crimesRange = 'custom'; });
     } else if (state.page === 'faction') {
       const f = a.factionSummary, rangedFactionLogs = applyRangeFilter(f.factionActivityLogs, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
