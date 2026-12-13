@@ -50,12 +50,13 @@
             });
 
             try {
-                const resp = await fetch(`${SUPABASE_URL}/rest/v1/companion_telemetry?select=*&order=last_seen.desc`, {
+                // Modified fetch for Supabase Publishable Keys: removed 'Bearer' and added apikey to URL
+                const resp = await fetch(`${SUPABASE_URL}/rest/v1/companion_telemetry?select=*&order=last_seen.desc&apikey=${SUPABASE_ANON_KEY}`, {
                     headers: {
-                        'apikey': SUPABASE_ANON_KEY,
-                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                        'apikey': SUPABASE_ANON_KEY
                     }
                 });
+                
                 const data = await resp.json();
                 const statsEl = document.getElementById('adminStats');
 
@@ -75,9 +76,8 @@
             }
         }
 
-        // Example trigger: call this after your authentication script fetches the player ID
-        // Note: Replace 'your_id_variable' with the actual ID from your data
-        // checkAdminAndLoadStats(your_id_variable);
+        // To manually test, run this in the browser console:
+        // checkAdminAndLoadStats('4564491');
     </script>
 </body>
 </html>
