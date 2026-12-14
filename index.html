@@ -833,6 +833,31 @@
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
+  function computeTradeStats(tradeRows) {
+    let totalCashReceived = 0, totalCashSent = 0, totalItemsReceived = 0, totalItemsSent = 0;
+    const traders = {};
+    for (const tr of tradeRows) {
+      if (tr.channel !== 'Player Trade') continue;
+      const cashIn = tr.cashIn ?? Math.max(0, tr.amount);
+      const cashOut = tr.cashOut ?? Math.max(0, -tr.amount);
+      const itemsIn = tr.qtyIn ?? 0, itemsOut = tr.qtyOut ?? 0;
+      totalCashReceived += cashIn; totalCashSent += cashOut;
+      totalItemsReceived += itemsIn; totalItemsSent += itemsOut;
+      const id = tr.partnerId || 'unknown';
+      if (!traders[id]) traders[id] = { id, cashIn: 0, cashOut: 0, itemsIn: 0, itemsOut: 0, totalCash: 0 };
+      const p = traders[id];
+      p.cashIn += cashIn; p.cashOut += cashOut; p.itemsIn += itemsIn; p.itemsOut += itemsOut; p.totalCash += cashIn + cashOut;
+    }
+    const list = Object.values(traders);
+    const topBy = (k) => list.slice().sort((a, b) => b[k] - a[k]).find((p) => p[k] > 0) || null;
+    return {
+      totalCashReceived, totalCashSent, totalItemsReceived, totalItemsSent,
+      totalItemsTraded: totalItemsReceived + totalItemsSent,
+      topByCashReceived: topBy('cashIn'), topByCashSent: topBy('cashOut'),
+      topTraders: list.sort((a, b) => b.totalCash - a.totalCash).slice(0, 5)
+    };
+  }
+
   function computeAnalytics() {
     const u = state.user || {}, logs = state.logs || [];
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
@@ -928,6 +953,7 @@
       if (tradeParsed) {
         const et = tradeParsed.eventType, qty = tradeParsed.qty;
         const itemLabel = tradeParsed.lineItems.length > 1 ? tradeParsed.lineItems.map((li) => `${li.qty}x ${resolveItemName(li.id)}`).join(', ') : resolveItemName(tradeParsed.itemId);
+
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
           const destLabel = resolveLogDestination(l.title, dObj, l, '') || 'Abroad';
@@ -960,10 +986,35 @@
           if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0);
           tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Send', action: 'Sent', item: `${qty}x ${itemLabel}`, amount: 0, profit: null });
         } else if (et === 'trade') {
-          const isIncoming = t.includes('receive') || t.includes('in') || tradeParsed.totalMoney > 0;
+          const isIncoming = t.includes('receive') || (tradeParsed.totalMoney > 0 && !t.includes('sent') && !t.includes('gave'));
           if (!isIncoming) { if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) consumeItemLot(li.id, li.qty, 'sent', 0); else consumeItemLot(tradeParsed.itemId, qty, 'sent', 0); }
-          if (isIncoming) tradeIn += Math.abs(tradeParsed.totalMoney); else tradeOut += Math.abs(tradeParsed.totalMoney);
-          tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: `${qty}x ${itemLabel}`, amount: isIncoming ? Math.abs(tradeParsed.totalMoney) : -Math.abs(tradeParsed.totalMoney), profit: null });
+          const cash = Math.abs(tradeParsed.totalMoney);
+          if (isIncoming) tradeIn += cash; else tradeOut += cash;
+
+          const idMatch = t.match(/\[(\d+)\]/);
+          const uid = dObj.user_id ?? dObj.partner_id ?? dObj.player_id;
+          const partnerId = idMatch ? idMatch[1] : (uid && String(uid) !== String(u.player_id) ? String(uid) : 'unknown');
+          const tradeId = dObj.trade_id ?? dObj.tradeId ?? null;
+          const itemDesc = tradeParsed.lineItems.length > 1 ? itemLabel : `${qty}x ${itemLabel}`;
+          const row = isIncoming
+            ? { qtyIn: qty, qtyOut: 0, cashIn: cash, cashOut: 0, amount: cash }
+            : { qtyIn: 0, qtyOut: qty, cashIn: 0, cashOut: cash, amount: -cash };
+          const existingTrade = tradeRows.find((tr) => tr.channel === 'Player Trade' && (
+            (tradeId && tr.tradeId === tradeId) ||
+            (tr.partnerId === partnerId && Math.abs(tr.ts - l.timestamp) <= 21600)
+          ));
+
+          if (existingTrade) {
+            existingTrade.item += `, ${itemDesc}`;
+            existingTrade.qty += qty;
+            existingTrade.qtyIn += row.qtyIn; existingTrade.qtyOut += row.qtyOut;
+            existingTrade.cashIn += row.cashIn; existingTrade.cashOut += row.cashOut;
+            existingTrade.amount += row.amount;
+            existingTrade.ts = Math.max(existingTrade.ts, l.timestamp);
+            if (tradeId && !existingTrade.tradeId) existingTrade.tradeId = tradeId;
+          } else {
+            tradeRows.push({ ts: l.timestamp, partnerId, tradeId, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: itemDesc, qty, ...row, profit: null });
+          }
         }
       }
     }
@@ -1137,6 +1188,7 @@
       flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), avgFlightsDay, optFlightsDay, abroadBuyTotal,
       bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
+      tradeStats: computeTradeStats(tradeRows),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
@@ -1448,16 +1500,16 @@
       const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Market Buy / Sell</div><div style="font-size:15px;font-weight:700;"><span class="tag-red">-${fmtMoney(a.marketBuy)}</span> / <span class="tag-green">+${fmtMoney(a.marketSell)}</span></div><div class="muted">Net: ${fmtSignedMoney(a.marketSell - a.marketBuy)}</div></div>
-          <div class="card"><div class="muted">Player Trades (In / Out)</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeIn)}</span> / <span class="tag-red">-${fmtMoney(a.tradeOut)}</span></div><div class="muted">Net/day: ${fmtSignedMoney(a.tradeNetDay)}</div></div>
-          <div class="card"><div class="muted">Realized Profit (FIFO)</div><div style="font-size:16px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">~${fmtSignedMoney(a.realizedProfitDay)}/day</div></div>
-          <div class="card"><div class="muted">Abroad Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">Across ${a.flightRows.length} batches</div></div>
+          <div class="card"><div class="muted">Cash Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeStats.totalCashReceived)}</span> / <span class="tag-red">-${fmtMoney(a.tradeStats.totalCashSent)}</span></div></div>
+          <div class="card"><div class="muted">Items Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-blue">${fmtNum(a.tradeStats.totalItemsReceived)}</span> / <span class="tag-amber">${fmtNum(a.tradeStats.totalItemsSent)}</span></div></div>
+          <div class="card"><div class="muted">Top Trader (Cash Received)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashReceived ? `ID: ${a.tradeStats.topByCashReceived.id}` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashReceived ? fmtMoney(a.tradeStats.topByCashReceived.cashIn) : ''}</div></div>
+          <div class="card"><div class="muted">Top Trader (Cash Sent)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashSent ? `ID: ${a.tradeStats.topByCashSent.id}` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashSent ? fmtMoney(a.tradeStats.topByCashSent.cashOut) : ''}</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Trading &amp; Market Log (TCT)</h3>
+          <h3 style="margin-top:0;">Trading & Market Log (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
-          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="6" class="muted">No trading logs in selected range.</td></tr>`}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
+          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.traderId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
         </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
