@@ -310,6 +310,32 @@
     return '';
   }
 
+  function extractPartnerNameAndId(title, dObj) {
+    let name = null, id = null;
+    if (dObj) {
+      id = dObj.buyer_id ?? dObj.seller_id ?? dObj.buyer ?? dObj.seller ?? dObj.player_id ?? dObj.user_id ?? null;
+      name = dObj.buyer_name ?? dObj.seller_name ?? dObj.name ?? dObj.user_name ?? null;
+    }
+    if (!id) {
+      const mId = title.match(/\[(\d+)\]/);
+      if (mId) id = mId[1];
+    }
+    if (!name) {
+      const cleanTitle = title.replace(/<\/?b>/g, '');
+      const mName = cleanTitle.match(/(?:to|from|with|sent to|received from)\s+([^\[]+?)\s*\[\d+\]/i) || cleanTitle.match(/([A-Za-z0-9_\s\-]+?)\s*\[\d+\]/);
+      if (mName) {
+        let raw = mName[1].trim();
+        raw = raw.replace(/^(to|from|with|sent to|received from|you sold|you bought)\s+/i, '').trim();
+        if (raw && raw.length < 30) name = raw;
+      }
+    }
+    return {
+      name: name || (id ? `User ${id}` : 'Unknown'),
+      id: id ? String(id) : 'unknown',
+      display: name && id ? `${name} [${id}]` : (id ? `[${id}]` : (name || '—'))
+    };
+  }
+
   function resolveLogDestination(title, rawData = {}, extraObj = null, fallbackDest = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
@@ -380,7 +406,10 @@
     else if (isTravelStatus) eventType = 'travel';
     if (!eventType) return null;
 
-    return { eventType, itemId: primaryItemId ? String(primaryItemId) : null, lineItems, qty, unitCost, totalMoney, destination };
+    const buyer = d.buyer ?? d.buyer_id ?? null;
+    const seller = d.seller ?? d.seller_id ?? null;
+
+    return { eventType, itemId: primaryItemId ? String(primaryItemId) : null, lineItems, qty, unitCost, totalMoney, destination, buyer, seller };
   }
 
   let state = {
@@ -858,6 +887,35 @@
     };
   }
 
+  function computeBazaarStats(bazaarTiles) {
+    let totalSoldRev = 0, totalBuySpend = 0, totalItemsSold = 0, totalItemsBought = 0;
+    const buyers = {}, sellers = {};
+    for (const t of bazaarTiles) {
+      if (t.action === 'Sold') {
+        const rev = t.amount || 0, qty = t.qty || 1;
+        totalSoldRev += rev; totalItemsSold += qty;
+        const id = t.partnerId || 'unknown';
+        if (!buyers[id]) buyers[id] = { id, cash: 0, items: 0 };
+        buyers[id].cash += rev; buyers[id].items += qty;
+      } else if (t.action === 'Buy') {
+        const spend = Math.abs(t.amount || 0), qty = t.qty || 1;
+        totalBuySpend += spend; totalItemsBought += qty;
+        const id = t.partnerId || 'unknown';
+        if (!sellers[id]) sellers[id] = { id, cash: 0, items: 0 };
+        sellers[id].cash += spend; sellers[id].items += qty;
+      }
+    }
+    const buyerList = Object.values(buyers).filter(p => p.id !== 'unknown');
+    const sellerList = Object.values(sellers).filter(p => p.id !== 'unknown');
+    return {
+      totalSoldRev, totalBuySpend, totalItemsSold, totalItemsBought,
+      topBuyerByWorth: buyerList.slice().sort((a, b) => b.cash - a.cash)[0] || null,
+      topBuyerByItems: buyerList.slice().sort((a, b) => b.items - a.items)[0] || null,
+      topSellerBySpend: sellerList.slice().sort((a, b) => b.cash - a.cash)[0] || null,
+      topSellerByItems: sellerList.slice().sort((a, b) => b.items - a.items)[0] || null
+    };
+  }
+
   function computeAnalytics() {
     const u = state.user || {}, logs = state.logs || [];
     const buildType = state.buildType === 'hank' ? 'hank' : 'baldr';
@@ -965,17 +1023,19 @@
           flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: 'Item abroad buy', routeOrDetail: `${destLabel} • ${qty}x ${itemLabel}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}` });
         } else if (et === 'bazaar_list') {
           bazaarListCount++; bazaarListQty += qty;
-          bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Listed', item: `${qty}x ${itemLabel}`, amount: tradeParsed.totalMoney, profit: null });
+          bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Listed', item: `${qty}x ${itemLabel}`, amount: tradeParsed.totalMoney, profit: null, qty });
         } else if (et === 'bazaar_buy') {
           bazaarBuy += tradeParsed.totalMoney; pushBuyLot(tradeParsed.itemId, qty, tradeParsed.totalMoney, 'Bazaar Buy');
-          bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, profit: null });
+          const partner = extractPartnerNameAndId(t, tradeParsed);
+          bazaarTiles.push({ ts: l.timestamp, partnerId: partner.id, partnerName: partner.name, partnerDisplay: partner.display, dKey, day: dLabel, time: tLabel, action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, profit: null, qty });
         } else if (et === 'bazaar_sell') {
           const rev = tradeParsed.totalMoney; bazaarSell += rev;
           let lotSummary = { costBasis: 0, profit: 0 };
           if (tradeParsed.lineItems.length > 0) for (const li of tradeParsed.lineItems) { const p = consumeItemLot(li.id, li.qty, 'sold', li.total || (rev / tradeParsed.lineItems.length)); lotSummary.costBasis += p.costBasis; lotSummary.profit += p.profit; }
           else lotSummary = consumeItemLot(tradeParsed.itemId, qty, 'sold', rev);
           bazaarSoldProfitTotal += lotSummary.profit;
-          bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Sold', item: `${qty}x ${itemLabel}`, amount: rev, profit: lotSummary.profit });
+          const partner = extractPartnerNameAndId(t, tradeParsed);
+          bazaarTiles.push({ ts: l.timestamp, partnerId: partner.id, partnerName: partner.name, partnerDisplay: partner.display, dKey, day: dLabel, time: tLabel, action: 'Sold', item: `${qty}x ${itemLabel}`, amount: rev, profit: lotSummary.profit, qty });
         } else if (et === 'market_buy') {
           marketBuy += tradeParsed.totalMoney; pushBuyLot(tradeParsed.itemId, qty, tradeParsed.totalMoney, 'Market Buy');
           tradeRows.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, channel: 'Item Market', action: 'Buy', item: `${qty}x ${itemLabel}`, amount: -tradeParsed.totalMoney, profit: null });
@@ -991,9 +1051,7 @@
           const cash = Math.abs(tradeParsed.totalMoney);
           if (isIncoming) tradeIn += cash; else tradeOut += cash;
 
-          const idMatch = t.match(/\[(\d+)\]/);
-          const uid = dObj.user_id ?? dObj.partner_id ?? dObj.player_id;
-          const partnerId = idMatch ? idMatch[1] : (uid && String(uid) !== String(u.player_id) ? String(uid) : 'unknown');
+          const partner = extractPartnerNameAndId(t, dObj);
           const tradeId = dObj.trade_id ?? dObj.tradeId ?? null;
           const itemDesc = tradeParsed.lineItems.length > 1 ? itemLabel : `${qty}x ${itemLabel}`;
           const row = isIncoming
@@ -1001,7 +1059,7 @@
             : { qtyIn: 0, qtyOut: qty, cashIn: 0, cashOut: cash, amount: -cash };
           const existingTrade = tradeRows.find((tr) => tr.channel === 'Player Trade' && (
             (tradeId && tr.tradeId === tradeId) ||
-            (tr.partnerId === partnerId && Math.abs(tr.ts - l.timestamp) <= 21600)
+            (tr.partnerId === partner.id && Math.abs(tr.ts - l.timestamp) <= 21600)
           ));
 
           if (existingTrade) {
@@ -1013,7 +1071,7 @@
             existingTrade.ts = Math.max(existingTrade.ts, l.timestamp);
             if (tradeId && !existingTrade.tradeId) existingTrade.tradeId = tradeId;
           } else {
-            tradeRows.push({ ts: l.timestamp, partnerId, tradeId, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: itemDesc, qty, ...row, profit: null });
+            tradeRows.push({ ts: l.timestamp, partnerId: partner.id, partnerName: partner.name, partnerDisplay: partner.display, tradeId, dKey, day: dLabel, time: tLabel, channel: 'Player Trade', action: isIncoming ? 'Received' : 'Sent', item: itemDesc, qty, ...row, profit: null });
           }
         }
       }
@@ -1189,6 +1247,7 @@
       bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay, tradeRows: tradeRows.slice().reverse(),
       tradeStats: computeTradeStats(tradeRows),
+      bazaarStats: computeBazaarStats(bazaarTiles),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones
     };
@@ -1502,14 +1561,14 @@
         <div class="kpi-grid">
           <div class="card"><div class="muted">Cash Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeStats.totalCashReceived)}</span> / <span class="tag-red">-${fmtMoney(a.tradeStats.totalCashSent)}</span></div></div>
           <div class="card"><div class="muted">Items Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-blue">${fmtNum(a.tradeStats.totalItemsReceived)}</span> / <span class="tag-amber">${fmtNum(a.tradeStats.totalItemsSent)}</span></div></div>
-          <div class="card"><div class="muted">Top Trader (Cash Received)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashReceived ? `ID: ${a.tradeStats.topByCashReceived.id}` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashReceived ? fmtMoney(a.tradeStats.topByCashReceived.cashIn) : ''}</div></div>
-          <div class="card"><div class="muted">Top Trader (Cash Sent)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashSent ? `ID: ${a.tradeStats.topByCashSent.id}` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashSent ? fmtMoney(a.tradeStats.topByCashSent.cashOut) : ''}</div></div>
+          <div class="card"><div class="muted">Top Trader (Cash Received)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashReceived ? `${a.tradeStats.topByCashReceived.name} [${a.tradeStats.topByCashReceived.id}]` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashReceived ? fmtMoney(a.tradeStats.topByCashReceived.cashIn) : ''}</div></div>
+          <div class="card"><div class="muted">Top Trader (Cash Sent)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashSent ? `${a.tradeStats.topByCashSent.name} [${a.tradeStats.topByCashSent.id}]` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashSent ? fmtMoney(a.tradeStats.topByCashSent.cashOut) : ''}</div></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Trading & Market Log (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
-          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.traderId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
+          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
         </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
@@ -1518,8 +1577,12 @@
       if (state.bazaarActionFilter !== 'all') rangedTiles = rangedTiles.filter((t) => t.action.toLowerCase() === state.bazaarActionFilter);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Bazaar Sold Revenue</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarSell)}</div><div class="muted">Profit (FIFO): <span class="${a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.bazaarSoldProfitTotal)}</span></div></div>
-          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(a.bazaarBuy)}</div><div class="muted">Net: ${fmtSignedMoney(a.bazaarSell - a.bazaarBuy)}</div></div>
+          <div class="card"><div class="muted">Bazaar Sold Revenue</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.bazaarStats.totalSoldRev)}</div><div class="muted">Profit (FIFO): <span class="${a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.bazaarSoldProfitTotal)}</span></div></div>
+          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(a.bazaarStats.totalBuySpend)}</div><div class="muted">Net: ${fmtSignedMoney(a.bazaarStats.totalSoldRev - a.bazaarStats.totalBuySpend)}</div></div>
+          <div class="card"><div class="muted">Top Buyer (Worth)</div><div style="font-size:15px;font-weight:700;">${a.bazaarStats.topBuyerByWorth ? `ID: ${a.bazaarStats.topBuyerByWorth.id}` : 'N/A'}</div><div class="muted">${a.bazaarStats.topBuyerByWorth ? fmtMoney(a.bazaarStats.topBuyerByWorth.cash) : ''}</div></div>
+          <div class="card"><div class="muted">Top Buyer (Items)</div><div style="font-size:15px;font-weight:700;">${a.bazaarStats.topBuyerByItems ? `ID: ${a.bazaarStats.topBuyerByItems.id}` : 'N/A'}</div><div class="muted">${a.bazaarStats.topBuyerByItems ? fmtNum(a.bazaarStats.topBuyerByItems.items) + ' items' : ''}</div></div>
+          <div class="card"><div class="muted">Top Seller (Spend)</div><div style="font-size:15px;font-weight:700;">${a.bazaarStats.topSellerBySpend ? `ID: ${a.bazaarStats.topSellerBySpend.id}` : 'N/A'}</div><div class="muted">${a.bazaarStats.topSellerBySpend ? fmtMoney(a.bazaarStats.topSellerBySpend.cash) : ''}</div></div>
+          <div class="card"><div class="muted">Top Seller (Items)</div><div style="font-size:15px;font-weight:700;">${a.bazaarStats.topSellerByItems ? `ID: ${a.bazaarStats.topSellerByItems.id}` : 'N/A'}</div><div class="muted">${a.bazaarStats.topSellerByItems ? fmtNum(a.bazaarStats.topSellerByItems.items) + ' items' : ''}</div></div>
           <div class="card"><div class="muted">Items Listed</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtNum(a.bazaarListQty)} qty</div><div class="muted">Across ${fmtNum(a.bazaarListCount)} listing events</div></div>
           <div class="card"><div class="muted">Bazaar Networth Value</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(a.curBazaar)}</div><div class="muted">Current stock value</div></div>
         </div>
@@ -1533,7 +1596,7 @@
               const amtCls = tl.action === 'Sold' ? 'tag-green' : (tl.action === 'Buy' ? 'tag-red' : 'muted');
               const amtText = tl.action === 'Listed' ? (tl.amount > 0 ? fmtMoney(tl.amount) : 'Listed') : fmtSignedMoney(tl.amount);
               const profitHtml = tl.profit !== null ? `<div class="${tl.profit >= 0 ? 'tag-green' : 'tag-red'}" style="font-size:12px;">Profit: <b>${fmtSignedMoney(tl.profit)}</b></div>` : '';
-              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${tl.item}</div><div class="bazaar-tile-meta"><span class="muted">TCT</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
+              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${tl.item}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
             }).join('') || `<div class="muted">No bazaar activity in selected range.</div>`}
           </div>
         </div>`;
