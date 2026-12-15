@@ -1393,6 +1393,7 @@
     const a = computeAnalytics();
     renderLiveTopStrip(a);
     const activeSeries = a.series.slice(0, a.horizonDays + 1), targetPt = activeSeries[activeSeries.length - 1], don = formatDonatorDisplay(a.donatorInfo);
+    const f = a.factionSummary;
 
     if (state.page === 'overview') {
       const isStatsMode = state.overviewChartMode === 'stats';
@@ -1404,6 +1405,8 @@
           <div class="card"><div class="muted">Current Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Suggested Habit (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
+          <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
+          <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (>60%)` : 'Check OC slots')}</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
