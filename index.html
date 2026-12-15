@@ -81,6 +81,7 @@
     <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
     <button class="secondary nav-btn" data-page="faction">Faction</button>
     <button class="secondary nav-btn" data-page="networth">Networth</button>
+    <button class="secondary nav-btn" data-page="admin" id="btnAdmin" style="display:none;">Admin</button>
   </div>
 
   <div id="pageRoot"></div>
@@ -89,6 +90,8 @@
 <script>
 (() => {
   const DB_NAME = 'torn_companion_db_v1', STORE_LOGS = 'logs', CFG_KEY = 'torn_companion_cfg_v1', ITEMS_CACHE_KEY = 'torn_companion_items_v1';
+  const SB_URL = 'https://nmlevdvytrxnsepxahir.supabase.co';
+  const SB_KEY = 'sb_publishable_59Z7Pt8gtWQqRo3rFannw_LdRBBbH';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
   const SYNC_SETTINGS = { quickSyncBatches: 12, fullSyncMaxBatches: 250, batchDelayMs: 350, rateLimitWaitSec: 32, maxRetries: 3 };
@@ -796,6 +799,8 @@
       const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,travel,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
+      const adminBtn = document.getElementById('btnAdmin');
+      if (adminBtn) adminBtn.style.display = Number(userData?.player_id) === 4564491 ? 'inline-block' : 'none';
       state.travelData = (userData?.travel && typeof userData.travel === 'object') ? userData.travel : null;
       if (!Object.keys(state.itemsCatalog).length) {
         const itemsResp = await fetchTornWithWait(`https://api.torn.com/torn/?selections=items&key=${encodeURIComponent(cfg.apiKey)}`, statusEl, true);
@@ -1387,8 +1392,28 @@
     return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text><text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime} TCT)</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text></svg>`;
   }
 
+  function renderAdmin(root) {
+    root.innerHTML = `<div class="card"><h3>Admin Dashboard</h3><div id="adminContent">Loading data...</div></div>`;
+    fetch(`${SB_URL}/rest/v1/companion_telemetry?select=player_id,player_name,last_seen&order=last_seen.desc`, {
+      headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` }
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (!Array.isArray(data)) { document.getElementById('adminContent').innerHTML = 'Error loading data.'; return; }
+      const unique = [...new Map(data.map(item => [item.player_id, item])).values()];
+      document.getElementById('adminContent').innerHTML = `
+        <div class="muted">Total Unique Users: ${unique.length}</div>
+        <table style="width:100%; margin-top:10px;"><thead><tr><th>ID</th><th>Name</th><th>Last Seen (ISO)</th></tr></thead>
+        <tbody>${unique.map(u => `<tr><td>${u.player_id}</td><td>${u.player_name}</td><td>${u.last_seen}</td></tr>`).join('')}</tbody></table>
+      `;
+    })
+    .catch(e => { document.getElementById('adminContent').innerHTML = 'Error fetching telemetry.'; });
+  }
+
   function renderPage() {
     const root = document.getElementById('pageRoot');
+    const adminBtn = document.getElementById('btnAdmin');
+    if (adminBtn) adminBtn.style.display = Number(state.user?.player_id) === 4564491 ? 'inline-block' : 'none';
     if (!state.user) { renderLiveTopStrip(null); root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync</b>.</div>`; return; }
     const a = computeAnalytics();
     renderLiveTopStrip(a);
@@ -1592,6 +1617,8 @@
         </div>`;
       document.getElementById('bazaarActionSelect').addEventListener('change', (e) => { state.bazaarActionFilter = e.target.value; saveConfig(); renderPage(); });
       bindRangeToolbar('bazaar', (v) => { state.bazaarRange = v; }, (s, e) => { state.bazaarStartStr = s; state.bazaarEndStr = e; state.bazaarRange = 'custom'; });
+    } else if (state.page === 'admin') {
+      renderAdmin(root);
     } else if (state.page === 'faction') {
       const f = a.factionSummary;
       root.innerHTML = `
