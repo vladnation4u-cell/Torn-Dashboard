@@ -6,53 +6,60 @@
   <title>Torn City Companion</title>
   <style>
     :root {
-      --bg: #0c0c0f; --panel: #141419; --panel-2: #1a1a22; --border: #272732;
-      --text: #f4f4f6; --muted: #9e9ea8; --accent: #38bdf8; --green: #34d399;
+      --bg: #09090c; --panel: #121217; --panel-2: #181820; --border: #23232f;
+      --text: #f8f8fc; --muted: #9494a0; --accent: #38bdf8; --green: #34d399;
       --amber: #fbbf24; --red: #f87171; --purple: #a78bfa;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
-    .topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-    .brand h1 { margin: 0; font-size: 18px; }
-    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 20px 16px 56px; }
+    .topbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; background: linear-gradient(135deg, var(--panel), var(--panel-2)); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; display: flex; align-items: center; gap: 8px; }
+    .brand h1::before { content: '🛡️'; font-size: 18px; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .sync-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input[type="text"], input[type="password"], select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
-    button { background: var(--accent); color: #07131a; border: none; border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    input[type="text"], input[type="password"], select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; outline: none; transition: border-color 0.2s; }
+    input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--accent); }
+    button { background: var(--accent); color: #07131a; border: none; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; transition: filter 0.2s, transform 0.1s; }
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: scale(0.98); }
     button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
-    button.secondary.active { border-color: var(--accent); color: var(--accent); }
+    button.secondary.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.08); }
     button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
-    #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
-    .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
-    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 16px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+    .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
     .muted { color: var(--muted); font-size: 12px; }
     .tag-green { color: var(--green); } .tag-amber { color: var(--amber); } .tag-red { color: var(--red); } .tag-blue { color: var(--accent); } .tag-purple { color: var(--purple); }
-    .progress-track { width: 100%; height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 7px 0 5px; border: 1px solid var(--border); }
+    .progress-track { width: 100%; height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; border: 1px solid var(--border); }
     .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
-    .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 12px 0; }
-    .proj-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .notice-box { background: rgba(251, 191, 36, 0.09); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 10px; padding: 11px 14px; margin-bottom: 14px; }
-    .notice-box.ok { background: rgba(52, 211, 153, 0.09); border-color: rgba(52, 211, 153, 0.35); }
-    .notice-box.locked { background: rgba(248, 113, 113, 0.09); border-color: rgba(248, 113, 113, 0.35); }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 4px; margin-top: 3px; }
-    .badge-war { background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
-    .badge-hj { background: rgba(167, 139, 250, 0.16); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.35); }
-    .badge-cj { background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
-    .badge-blue { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
-    .badge-regen { background: rgba(52, 211, 153, 0.14); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
+    .proj-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .notice-box { background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.3); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+    .notice-box.ok { background: rgba(52, 211, 153, 0.08); border-color: rgba(52, 211, 153, 0.3); }
+    .notice-box.locked { background: rgba(248, 113, 113, 0.08); border-color: rgba(248, 113, 113, 0.3); }
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 4px; margin-top: 3px; }
+    .badge-war { background: rgba(251, 191, 36, 0.15); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .badge-hj { background: rgba(167, 139, 250, 0.15); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.3); }
+    .badge-cj { background: rgba(52, 211, 153, 0.15); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .badge-blue { background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.3); }
+    .badge-regen { background: rgba(52, 211, 153, 0.15); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.3); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-size: 12px; font-weight: 600; }
-    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 10px; }
-    .bazaar-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.01); }
+    tr:hover td { background: rgba(255,255,255,0.015); }
+    .tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+    .bazaar-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.2s, transform 0.1s; }
+    .bazaar-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
     .bazaar-tile-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-    .bazaar-tile-item { font-weight: 600; font-size: 13px; }
+    .bazaar-tile-item { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
     .bazaar-tile-meta { display: flex; justify-content: space-between; font-size: 12px; }
+    .item-icon { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; border-radius: 4px; background: rgba(0,0,0,0.2); }
   </style>
 </head>
 <body>
@@ -161,6 +168,10 @@
     if (typeof val === 'number') return Number.isFinite(val) ? Math.trunc(val) : fallback;
     if (typeof val === 'string') { const n = parseInt(val.replace(/[$,]/g, '').trim(), 10); return Number.isFinite(n) ? n : fallback; }
     return fallback;
+  }
+  function resolveItemIcon(itemId) {
+    if (!itemId) return '';
+    return `<img src="https://www.torn.com/images/items/${itemId}/large" class="item-icon" onerror="this.style.display='none'" />`;
   }
   function resolveItemName(itemId) {
     if (!itemId) return 'Unknown Item';
@@ -1612,7 +1623,8 @@
               const amtCls = tl.action === 'Sold' ? 'tag-green' : (tl.action === 'Buy' ? 'tag-red' : 'muted');
               const amtText = tl.action === 'Listed' ? (tl.amount > 0 ? fmtMoney(tl.amount) : 'Listed') : fmtSignedMoney(tl.amount);
               const profitHtml = tl.profit !== null ? `<div class="${tl.profit >= 0 ? 'tag-green' : 'tag-red'}" style="font-size:12px;">Profit: <b>${fmtSignedMoney(tl.profit)}</b></div>` : '';
-              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${tl.item}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
+              const itemId = matchItemIdByName(tl.item);
+              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${resolveItemIcon(itemId)}${tl.item}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
             }).join('') || `<div class="muted">No bazaar activity in selected range.</div>`}
           </div>
         </div>`;
