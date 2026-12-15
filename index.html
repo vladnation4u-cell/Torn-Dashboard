@@ -1413,7 +1413,8 @@
   function renderPage() {
     const root = document.getElementById('pageRoot');
     const adminBtn = document.getElementById('btnAdmin');
-    if (adminBtn) adminBtn.style.display = Number(state.user?.player_id) === 4564491 ? 'inline-block' : 'none';
+    if (adminBtn) adminBtn.style.display = (Number(state.user?.player_id) === 4564491 || state.isAdmin) ? 'inline-block' : 'none';
+    if (state.page === 'admin') { renderAdmin(root); return; }
     if (!state.user) { renderLiveTopStrip(null); root.innerHTML = `<div class="card">Enter your Torn API key above and click <b>Sync Latest</b> or <b>Full Sync</b>.</div>`; return; }
     const a = computeAnalytics();
     renderLiveTopStrip(a);
@@ -1656,6 +1657,19 @@
   (async function init() {
     loadCachedItems(); loadConfig();
     try { state.logs = await getAllLogs(); if (state.logs.length) document.getElementById('syncStatus').innerHTML = `📂 Loaded <b>${fmtNum(state.logs.length)}</b> cached logs (TCT). Click <b>Sync Latest</b> to update.`; } catch {}
+
+    const cfgKey = document.getElementById('apiKey').value.trim();
+    if (cfgKey) {
+      fetch(`https://api.torn.com/user/?selections=profile&key=${encodeURIComponent(cfgKey)}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data && Number(data.player_id) === 4564491) {
+            state.isAdmin = true;
+            renderPage();
+          }
+        }).catch(() => {});
+    }
+
     renderPage();
   })();
 })();
