@@ -26,7 +26,18 @@
     button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
     button.secondary.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.08); }
     button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
-    #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 16px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); }
+    #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 16px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; }
+    /* Dracula bites a neck while syncing — vampire (Dracula) leans in, fangs bite the human neck, blood drip pulse */
+    .dracula-spin { flex: 0 0 auto; width: 46px; height: 46px; }
+    .dracula-spin .bite { transform-origin: 30px 26px; animation: bite 0.9s ease-in-out infinite; }
+    @keyframes bite { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-14deg) translateX(-1px); } 60% { transform: rotate(4deg); } }
+    .dracula-spin .fang-l { animation: fang 0.9s ease-in-out infinite; transform-origin: 28px 24px; }
+    .dracula-spin .fang-r { animation: fang 0.9s ease-in-out infinite; transform-origin: 31px 24px; }
+    @keyframes fang { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
+    .dracula-spin .blood { animation: drip 0.9s ease-in infinite; }
+    @keyframes drip { 0%, 40% { opacity: 0; transform: translateY(0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(7px); } }
+    .dracula-spin .eye { animation: eyeGlow 0.9s ease-in-out infinite; }
+    @keyframes eyeGlow { 0%, 100% { fill: #ff4d4d; } 50% { fill: #ff8080; } }
     .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
     .live-pill { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
     .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
@@ -831,6 +842,21 @@
     return { level, hasAirstrip, currentCapacity, targetCapacity, hasLargeSuitcase: maxAbroadQty >= 18, activeDestination, agencyStatus, agencyHeadline, agencyDetail };
   }
 
+  // Dracula-bite spinner: vampire (black cape, red eyes) leans in on the neck, fangs bite, blood drips
+  const DRACULA_SVG = `<svg class="dracula-spin" viewBox="0 0 46 46" aria-hidden="true">
+    <g class="bite">
+      <path d="M8 12 C2 20 3 32 12 38 L18 34 L14 24 L18 14 Z" fill="#1a1a24" stroke="#2a2a3a" stroke-width="1"/>
+      <circle cx="24" cy="14" r="7" fill="#0f0f16" stroke="#3a3a4a" stroke-width="1"/>
+      <path d="M17 10 Q24 2 31 10 L28 12 Q24 7 20 12 Z" fill="#1a1a24"/>
+      <circle class="eye" cx="22" cy="13" r="1.4" fill="#ff4d4d"/>
+      <path class="fang-l" d="M25 19 L25.8 23 L26.6 19 Z" fill="#fff"/>
+      <path class="fang-r" d="M28 19 L28.8 22.4 L29.6 19 Z" fill="#fff"/>
+      <circle class="blood" cx="27" cy="24" r="1.6" fill="#e11d48"/>
+    </g>
+    <path d="M30 30 Q36 26 42 30 L42 40 Q36 44 30 40 Z" fill="#f2c9a0"/>
+    <path d="M30 33 Q36 30 42 33" stroke="#c99b70" stroke-width="1" fill="none"/>
+  </svg>`;
+
   async function runSync(fullMode) {
     const cfg = saveConfig();
     const statusEl = document.getElementById('syncStatus');
@@ -842,7 +868,7 @@
     const stopBtn = document.getElementById('btnStopSync');
     stopBtn.style.display = 'inline-block';
     try {
-      statusEl.innerHTML = '⏳ Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...';
+      statusEl.innerHTML = DRACULA_SVG + '<span>⏳ Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...</span>';
       const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,travel,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
@@ -1362,7 +1388,7 @@
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property & Max happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current Energy & Happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Private island</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
+      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property - Max happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current Energy - Happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Private island</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
       return;
     }
     const don = formatDonatorDisplay(a.donatorInfo);
@@ -1394,18 +1420,18 @@
     const medCls = a.liveMedicalCd > 0 ? 'tag-red' : 'tag-green';
 
     el.innerHTML = `
-      <div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
-      <div class="live-pill"><div class="muted">Property & Max happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
-      <div class="live-pill"><div class="muted">Current Energy & Happy</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="${don.cls}" style="font-size:12px;font-weight:700;">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
+      <div class="live-pill"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:12px;font-weight:700;">Current Energy - Happy</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
       <div class="live-pill">
-        <div class="muted">Cooldowns</div>
+        <div class="tag-blue" style="font-size:12px;font-weight:700;">Cooldowns</div>
         <div style="font-size:13px;font-weight:700;margin-top:2px;" class="${drugCls}">Drug: ${fmtCd(a.liveDrugCd)}</div>
         <div style="font-size:13px;font-weight:700;" class="${boostCls}">Booster: ${fmtCd(a.liveBoosterCd)}</div>
         <div style="font-size:13px;font-weight:700;" class="${medCls}">Medical: ${fmtCd(a.liveMedicalCd)}</div>
       </div>
       <div class="live-pill">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span class="muted">Private island</span>
+          <span class="${propCls}" style="font-size:12px;font-weight:700;">Private island</span>
           <button id="btnTogglePropEdit" class="secondary" style="padding:2px 6px;font-size:11px;">Edit</button>
         </div>
         <div style="font-size:14px;font-weight:700;margin-top:2px;" class="${propCls}">${propMain}</div>
