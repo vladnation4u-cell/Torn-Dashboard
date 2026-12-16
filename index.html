@@ -139,6 +139,7 @@
 
   const COUNTRY_ID_MAP = { 1:'MEXICO', 2:'CAYMAN ISLANDS', 3:'CANADA', 4:'HAWAII', 5:'UNITED KINGDOM', 6:'ARGENTINA', 7:'SWITZERLAND', 8:'JAPAN', 9:'CHINA', 10:'UAE', 11:'SOUTH AFRICA' };
   const KNOWN_COUNTRIES = ['torn', 'mexico', 'cayman islands', 'cayman', 'canada', 'hawaii', 'united kingdom', 'argentina', 'switzerland', 'japan', 'china', 'uae', 'south africa'];
+  // Fictional illustrative OC archetypes for the projection model — NOT real Torn organized crimes; success scores are invented placeholders
   const OC_TEMPLATES = [
     { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
     { name: 'Armored Car / Bank Heist', baseScore: 72, minStats: 150000, role: 'Driver / Enforcer', reqItems: ['Smoke Grenade', 'C4 / Explosives'] },
@@ -691,7 +692,7 @@
       const ocName = c.name || c.crime_name || c.title || `OC #${c.crime_id || c.id || ''}`;
       if (joined) signedUpOc = { name: ocName, timeReady: Number(c.time_ready || c.time_left || 0), status: c.initiated ? 'Initiated' : 'Recruiting / Ready' };
       if (!c.initiated && !c.completed) {
-        // Suggest OC where user has >60% success rate (simulated by score)
+        // Heuristic estimate of OC fit from stat level — NOT a Torn game value; real success rates are faction-internal
         const score = Math.min(99, Math.max(50, 62 + Math.min(30, Math.floor(Math.log10(Math.max(100, curStats)) * 6))));
         if (score >= 60) {
           availableOcs.push({ name: ocName, score, role: 'Assigned Slot', reqItems: Array.isArray(c.required_items) && c.required_items.length ? c.required_items.map((ri) => resolveItemName(ri.id || ri)) : ['Standard Gear'] });
@@ -1299,7 +1300,7 @@
     const bazaarNetDay = (bazaarSell - bazaarBuy) / spanDays, marketNetDay = (marketSell - marketBuy) / spanDays, tradeNetDay = (tradeIn - tradeOut) / spanDays, realizedProfitDay = realizedProfitTotal / spanDays;
     const habitDailyCash = (avgFlightsDay * 1050000) + bazaarNetDay + marketNetDay + tradeNetDay - (avgXanaxDay * 835000);
     const optFlightsDay = Math.max(3, avgFlightsDay + 1.5);
-    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitTotal, 0) * 1.15 + Math.max(tradeNetDay, 0) - (suggestedXanDay * 835000);
+    const optDailyCash = (optFlightsDay * 1150000) + Math.max(bazaarNetDay + marketNetDay + realizedProfitDay, 0) * 1.15 + Math.max(tradeNetDay, 0) - (suggestedXanDay * 835000);
     const habitDailyStats = (naturalRegenDaily + avgXanaxDay * 250) * estGainPerE;
     const optDailyStats = (naturalRegenDaily + suggestedXanDay * 250) * estGainPerE;
 
@@ -1503,7 +1504,7 @@
       document.getElementById('adminContent').innerHTML = `
         <div class="muted">Total Unique Users: ${unique.length}</div>
         <table style="width:100%; margin-top:10px;"><thead><tr><th>ID</th><th>Name</th><th>Last Seen (ISO)</th></tr></thead>
-        <tbody>${unique.map(u => `<tr><td>${u.player_id}</td><td>${u.player_name}</td><td>${u.last_seen}</td></tr>`).join('')}</tbody></table>
+        <tbody>${unique.map(u => `<tr><td>${Number(u.player_id) || 0}</td><td>${String(u.player_name).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</td><td>${String(u.last_seen).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</td></tr>`).join('')}</tbody></table>
       `;
     })
     .catch(e => { document.getElementById('adminContent').innerHTML = 'Error fetching telemetry.'; });
@@ -1531,7 +1532,7 @@
           <div class="card"><div class="muted">Optimized Potential (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
           <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
-          <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (>60%)` : 'Check OC slots')}</div></div>
+          <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (est.)` : 'Check OC slots')}</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -1794,15 +1795,18 @@
         try {
           const parsed = JSON.parse(await file.text());
           if (!Array.isArray(parsed.logs)) throw new Error('bad file');
+          // Only accept well-formed log records (id + numeric timestamp); skip anything else so a bad file can't poison the store
+          const validLogs = parsed.logs.filter((r) => r && typeof r === 'object' && r.id !== undefined && Number.isFinite(Number(r.timestamp)));
+          const skipped = parsed.logs.length - validLogs.length;
           const db = await openDB();
           await new Promise((resolve, reject) => {
             const tx = db.transaction([STORE_LOGS, STORE_WASH], 'readwrite');
-            for (const r of parsed.logs) tx.objectStore(STORE_LOGS).put(r);
+            for (const r of validLogs) tx.objectStore(STORE_LOGS).put(r);
             for (const k of (parsed.washKeys || [])) tx.objectStore(STORE_WASH).put(true, String(k));
             tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error);
           });
           await loadWashSet(); state.logs = await getAllLogs();
-          msg.textContent = `Imported ${fmtNum(parsed.logs.length)} logs, ${fmtNum((parsed.washKeys || []).length)} wash flags. Re-rendering...`;
+          msg.textContent = `Imported ${fmtNum(validLogs.length)} logs${skipped ? ` (skipped ${fmtNum(skipped)} invalid)` : ''}, ${fmtNum((parsed.washKeys || []).length)} wash flags. Re-rendering...`;
           renderPage();
         } catch (err) { msg.textContent = `Import failed: ${String(err.message || err)}`; }
         e.target.value = '';
@@ -1816,14 +1820,14 @@
           <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : 'Check OC slots'}</div></div>
           <div class="card"><div class="muted">Gym Steadfast Perks</div><div style="font-size:14px;font-weight:700;" class="tag-purple">STR +${a.steadfast.Strength}% • DEF +${a.steadfast.Defense}%</div><div class="muted">SPD +${a.steadfast.Speed}% • DEX +${a.steadfast.Dexterity}%</div></div>
         </div>
-        <div class="card"><h3 style="margin-top:0;">Suggested Organized Crimes (OCs) (>60% Success)</h3><table><thead><tr><th>Crime / Role</th><th>Match Score</th><th>Required Items</th></tr></thead><tbody>${f.suggestedOcs.length ? f.suggestedOcs.map((oc) => `<tr><td><b>${oc.name}</b> <span class="muted">(${oc.role})</span></td><td class="tag-green"><b>${oc.score}%</b></td><td>${oc.reqItems.join(', ')}</td></tr>`).join('') : `<tr><td colspan="3" class="muted">No OCs matching your stats found.</td></tr>`}</tbody></table></div>
+        <div class="card"><h3 style="margin-top:0;">Suggested Organized Crimes (OCs)</h3><div class="muted" style="margin-bottom:8px;">Match scores are rough estimates from your stat level, not Torn game data — real OC success rates are internal to your faction.</div><table><thead><tr><th>Crime / Role</th><th>Est. Match</th><th>Required Items</th></tr></thead><tbody>${f.suggestedOcs.length ? f.suggestedOcs.map((oc) => `<tr><td><b>${oc.name}</b> <span class="muted">(${oc.role})</span></td><td class="tag-green"><b>~${oc.score}%</b></td><td>${oc.reqItems.join(', ')}</td></tr>`).join('') : `<tr><td colspan="3" class="muted">No OCs matching your stats found.</td></tr>`}</tbody></table></div>
         <div class="card"><h3 style="margin-top:0;">Active Faction Perks (${f.perks.length})</h3>${f.perks.length ? f.perks.map((p) => `<div>• ${p}</div>`).join('') : `<div class="muted">No faction perks found.</div>`}</div>`;
     } else if (state.page === 'networth') {
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)}</div></div>
-          <div class="card"><div class="muted">Bank Balance</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">65% APR compounding</div></div>
+          <div class="card"><div class="muted">Bank Balance</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">Assumes 65% APR via manual term-deposit reinvestment</div></div>
           <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks + a.curBazaar)}</div><div class="muted">Stocks ${fmtMoney(a.curStocks)} • Bazaar ${fmtMoney(a.curBazaar)}</div></div>
           <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per TCT day</div></div>
         </div>
@@ -1846,13 +1850,15 @@
         const db = await oDB();
         let to = Math.floor(Date.now() / 1000) - 30 * 86400, added = 0, guard = 0;
         while (guard++ < 40) {
-          const res = await fetch(`https://api.torn.com/user/?selections=logs&logFrom=${to}&key=${encodeURIComponent(key)}`).then((r) => r.json());
+          // Torn log selection: `selections=log`, paginated back with `to=`; response field is `log` (map of id -> entry)
+          const res = await fetch(`https://api.torn.com/user/?selections=log&to=${to}&key=${encodeURIComponent(key)}`).then((r) => r.json());
           if (res?.error) break;
-          const entries = res?.logs || []; if (!entries.length) break;
+          const entries = Object.entries(res?.log || {}); if (!entries.length) break;
           const tx = db.transaction('logs', 'readwrite');
-          for (const [id, e] of entries) tx.objectStore('logs').put({ id: String(id), timestamp: e.timestamp, title: e.log || e.title || '', category: e.category || '' });
+          // Store the raw entry data too — buildLots() below reads d.quantity/cost/item from it
+          for (const [id, e] of entries) tx.objectStore('logs').put({ id: String(id), timestamp: e.timestamp, title: e.log || e.title || '', category: e.category || '', rawData: (e.data && typeof e.data === 'object') ? e.data : {} });
           await new Promise((r2) => { tx.oncomplete = r2; tx.onerror = r2; });
-          added += entries.length; to = Math.min(entries[entries.length - 1].timestamp, to) - 1;
+          added += entries.length; to = Math.min(...entries.map(([, e]) => e.timestamp), to) - 1;
           if (entries.length < 50 || to <= 0) break;
         }
         return added > 0;
