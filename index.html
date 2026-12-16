@@ -97,9 +97,11 @@
     <button class="secondary nav-btn" data-page="flights">Flights</button>
     <button class="secondary nav-btn" data-page="trading">Trading</button>
     <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
+    <button class="secondary nav-btn" data-page="flips">Flips</button>
     <button class="secondary nav-btn" data-page="data">Data</button>
     <button class="secondary nav-btn" data-page="faction">Faction</button>
     <button class="secondary nav-btn" data-page="networth">Networth</button>
+    <button class="secondary nav-btn" data-page="combat">Combat</button>
     <button class="secondary nav-btn" data-page="admin" id="btnAdmin" style="display:none;">Admin</button>
   </div>
 
@@ -244,6 +246,20 @@
       energyUsed: energyUsed > 0 ? energyUsed : 25,
       defender: d.defender ?? d.target ?? null
     };
+  }
+
+  function parseCombatLogEntry(title, rawData = {}, category = '') {
+    const tLow = String(title || '').toLowerCase().trim();
+    const cLow = String(category || '').toLowerCase().trim();
+    const isIncoming = tLow.includes('receive') || tLow.includes('attacked you') || cLow === 'attacked';
+    const isOutgoing = !isIncoming && (tLow.startsWith('you attacked') || cLow === 'attacking' || cLow === 'war');
+    if (!isIncoming && !isOutgoing) return null;
+    const respectMatch = tLow.match(/for (\d[\d,]*) respect/);
+    const respect = respectMatch ? parseCleanNumber(respectMatch[1], 0) : 0;
+    const result = /successful/.test(tLow) ? 'Successful' : (/failed/.test(tLow) ? 'Failed' : '');
+    const isWar = tLow.includes('war') || cLow === 'war';
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    return { isCombat: true, direction: isIncoming ? 'in' : 'out', respect, result, defenderName: d.target ?? d.defender ?? null, isWar };
   }
 
   function normalizeCountryName(raw) {
@@ -504,6 +520,7 @@
     const gymParsed = parseGymLogEntry(title, d, category);
     const warParsed = parseOutgoingWarHit(title, d, category);
     const tradeParsed = extractTradeEvent(title, d, category);
+    const combatParsed = parseCombatLogEntry(title, d, category);
     return {
       id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
       cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
@@ -520,6 +537,11 @@
       newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
       isGymTrain: Boolean(gymParsed),
       isWarHit: Boolean(warParsed),
+      isCombat: Boolean(combatParsed),
+      combatDirection: combatParsed?.direction || null,
+      combatRespect: combatParsed?.respect || 0,
+      combatResult: combatParsed?.result || '',
+      combatIsWar: Boolean(combatParsed?.isWar),
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
       rawData: d
     };
@@ -535,11 +557,17 @@
           const gymParsed = parseGymLogEntry(r.title, r.rawData || r, r.category);
           const warParsed = parseOutgoingWarHit(r.title, r.rawData || r, r.category);
           const tradeParsed = extractTradeEvent(r.title, r.rawData || r, r.category);
+          const combatParsed = parseCombatLogEntry(r.title, r.rawData || r, r.category);
           const resolvedDest = resolveLogDestination(r.title, r.rawData || r, r, r.destination || '');
           return {
             ...r,
             isGymTrain: Boolean(gymParsed),
             isWarHit: Boolean(warParsed),
+            isCombat: Boolean(combatParsed),
+            combatDirection: combatParsed?.direction || r.combatDirection || null,
+            combatRespect: combatParsed ? combatParsed.respect : (r.combatRespect || 0),
+            combatResult: combatParsed?.result || r.combatResult || '',
+            combatIsWar: combatParsed ? Boolean(combatParsed.isWar) : Boolean(r.combatIsWar),
             statGain: gymParsed ? gymParsed.statGain : (r.statGain || 0),
             statName: gymParsed ? (gymParsed.statName || r.statName || null) : (r.statName || null),
             trainsCount: gymParsed ? gymParsed.trainsCount : (r.trainsCount || 0),
@@ -1345,8 +1373,28 @@
       tradeStats: computeTradeStats(tradeRows),
       bazaarStats: computeBazaarStats(bazaarTiles),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
-      habitDailyCash, optDailyCash, series, cycleMilestones
+      habitDailyCash, optDailyCash, series, cycleMilestones,
+      combatStats: computeCombatStats(u, logs)
     };
+  }
+
+  function computeCombatStats(u, logs) {
+    const bs = u.battlestats || {};
+    const out = { respectGained: Number(bs.respect_gained || 0), respectLost: Number(bs.respect_lost || 0), attacks: Number(bs.attacks || 0), attacked: Number(bs.attacked || 0), lostAttacks: Number(bs.lost_attacks || 0), currentRespect: Number(bs.current_respect ?? (Number(bs.respect_gained || 0) - Number(bs.respect_lost || 0))), biggestGain: Number(bs.biggest_gain || 0), attackCount: 0, defendCount: 0, attackRespectIn: 0, defendRespectIn: 0, attackWarHits: 0, defendWarHits: 0, recent: [] };
+    const combat = logs.filter((r) => r.isCombat);
+    for (const r of combat) {
+      if (r.combatDirection === 'out') {
+        out.attackCount++;
+        if (r.combatRespect > 0) out.attackRespectIn += r.combatRespect;
+        if (r.combatIsWar) out.attackWarHits++;
+      } else {
+        out.defendCount++;
+        if (r.combatRespect > 0) out.defendRespectIn += r.combatRespect;
+        if (r.combatIsWar) out.defendWarHits++;
+      }
+    }
+    out.recent = combat.slice().sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, 50);
+    return out;
   }
 
   function applyRangeFilter(rows, rangePreset, startStr, endStr) {
@@ -1570,7 +1618,7 @@
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
           <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
           <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (est.)` : 'Check OC slots')}</div></div>
-          <div class="card"><div class="muted">Top Trader (Incoming)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashReceived ? `${a.tradeStats.topByCashReceived.name} [${a.tradeStats.topByCashReceived.id}]` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashReceived ? `Paid you ${fmtMoney(a.tradeStats.topByCashReceived.cashIn)} • You paid ${fmtMoney(a.tradeStats.topByCashReceived.cashOut)} • ${fmtNum(a.tradeStats.topByCashReceived.itemsIn)} in / ${fmtNum(a.tradeStats.topByCashReceived.itemsOut)} out items` : 'No player trades logged'}</div></div>
+          <div class="card"><div class="muted">Combat</div><div style="font-size:16px;font-weight:700;" class="${a.combatStats.respectGained - a.combatStats.respectLost >= 0 ? 'tag-green' : 'tag-red'}">${fmtNum(a.combatStats.respectGained - a.combatStats.respectLost)} respect net</div><div class="muted">${fmtNum(a.combatStats.attackCount)} attacks • ${fmtNum(a.combatStats.defendCount)} defends • ${fmtNum(a.combatStats.attackWarHits + a.combatStats.defendWarHits)} war hits</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -1711,12 +1759,6 @@
       bindRangeToolbar('flights', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
     } else if (state.page === 'trading') {
       const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      const rangedTiles = applyRangeFilter(a.bazaarTiles, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      const bSell = rangedTiles.filter((t) => t.action === 'Sold'), bBuy = rangedTiles.filter((t) => t.action === 'Buy' && !t.isWash);
-      const mRows = rangedTrades.filter((tr) => tr.channel === 'Item Market'), pRows = rangedTrades.filter((tr) => tr.channel === 'Player Trade');
-      const mRev = mRows.filter((r) => r.action === 'Sold').reduce((s, r) => s + r.amount, 0), mSpend = mRows.filter((r) => r.action === 'Buy').reduce((s, r) => s + Math.abs(r.amount), 0);
-      const pIn = pRows.reduce((s, r) => s + r.cashIn, 0), pOut = pRows.reduce((s, r) => s + r.cashOut, 0);
-      const chanRow = (name, vol, profit, profitCls) => `<tr><td><b>${name}</b></td><td>${fmtMoney(vol)}</td><td class="${profitCls}"><b>${fmtSignedMoney(profit)}</b></td></tr>`;
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Cash Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeStats.totalCashReceived)}</span> / <span class="tag-red">-${fmtMoney(a.tradeStats.totalCashSent)}</span></div></div>
@@ -1730,28 +1772,7 @@
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
           ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
-        </div>
-        ${a.washCandidates.length ? `<div class="card" style="border:1px solid var(--warn, #f59e0b);"><h3 style="margin-top:0;">⚠ Suspected Wash Trades (${a.washCandidates.length})</h3><div class="muted" style="margin-bottom:8px;">Qty-1 buys at $1/unit — likely fake price shuffles. Confirm to exclude from buy spend &amp; FIFO cost basis.</div>${a.washCandidates.slice(0, 12).map((c) => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(128,128,128,.15);"><span>${c.item}${c.partnerId ? ` <span class="muted">— ID ${c.partnerId}</span>` : ''}</span><button class="secondary" data-wash-id="${c.logId}" style="font-size:11px;padding:4px 8px;">🚫 Confirm wash</button></div>`).join('')}</div>` : ''}
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Realized P&amp;L (Sold, FIFO)</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Matched lots only</div></div>
-          <div class="card"><div class="muted">Consumption Spend (FIFO)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.consumptionSpendTotal)}</div><div class="muted">${fmtNum(a.consumptionQtyTotal)} items used personally (energy cost, not trading P&amp;L)</div></div>
-          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> · <span class="tag-amber">Consumed −${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
-          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} • FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
-        </div>
-        <div class="card"><h3 style="margin-top:0;">Channel Efficiency Matrix</h3><table><thead><tr><th>Channel</th><th>Volume (Cash)</th><th>Realized P&amp;L (FIFO)</th></tr></thead><tbody>
-          ${chanRow('Bazaar', bBuy.reduce((s, t) => s + Math.abs(t.amount), 0) + bSell.reduce((s, t) => s + t.amount, 0), a.bazaarSoldProfitTotal, a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red')}
-          ${chanRow('Item Market', mRev + mSpend, mRev - mSpend, mRev - mSpend >= 0 ? 'tag-green' : 'tag-red')}
-          ${chanRow('Player Trade', pIn + pOut, pIn - pOut, pIn - pOut >= 0 ? 'tag-green' : 'tag-red')}
-        </tbody></table><div class="muted" style="margin-top:6px;">Market/Trader P&amp;L is cash-in minus cash-out (no per-item FIFO for trades); Bazaar uses matched FIFO lots.</div></div>
-        <div class="card"><h3 style="margin-top:0;">Sell-Through Velocity (FIFO lots)</h3><table><thead><tr><th>Item</th><th>Bought</th><th>Sold</th><th>Used</th><th>Sent</th><th>Sell-Through</th></tr></thead><tbody>
-          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet — sync logs first.</td></tr>`}
-        </tbody></table></div>`;
-      root.querySelectorAll('[data-wash-id]').forEach((btn) => btn.addEventListener('click', async () => {
-        const id = btn.dataset.washId, on = !washSet.has(id);
-        if (on) washSet.add(id); else washSet.delete(id);
-        await setWashFlag(id, on);
-        renderPage();
-      }));
+        </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'bazaar') {
       if (a.bazaarTiles.length === 0 && a.curBazaar === 0) {
@@ -1802,6 +1823,37 @@
         renderPage();
       }));
       bindRangeToolbar('bazaar', (v) => { state.bazaarRange = v; }, (s, e) => { state.bazaarStartStr = s; state.bazaarEndStr = e; state.bazaarRange = 'custom'; });
+    } else if (state.page === 'flips') {
+      const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const rangedTiles = applyRangeFilter(a.bazaarTiles, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const bSell = rangedTiles.filter((t) => t.action === 'Sold'), bBuy = rangedTiles.filter((t) => t.action === 'Buy' && !t.isWash);
+      const mRows = rangedTrades.filter((tr) => tr.channel === 'Item Market'), pRows = rangedTrades.filter((tr) => tr.channel === 'Player Trade');
+      const mRev = mRows.filter((r) => r.action === 'Sold').reduce((s, r) => s + r.amount, 0), mSpend = mRows.filter((r) => r.action === 'Buy').reduce((s, r) => s + Math.abs(r.amount), 0);
+      const pIn = pRows.reduce((s, r) => s + r.cashIn, 0), pOut = pRows.reduce((s, r) => s + r.cashOut, 0);
+      const chanRow = (name, vol, profit, profitCls) => `<tr><td><b>${name}</b></td><td>${fmtMoney(vol)}</td><td class="${profitCls}"><b>${fmtSignedMoney(profit)}</b></td></tr>`;
+      root.innerHTML = `
+        ${a.washCandidates.length ? `<div class="card" style="border:1px solid var(--warn, #f59e0b);"><h3 style="margin-top:0;">⚠ Suspected Wash Trades (${a.washCandidates.length})</h3><div class="muted" style="margin-bottom:8px;">Qty-1 buys at $1/unit — likely fake price shuffles. Confirm to exclude from buy spend &amp; FIFO cost basis.</div>${a.washCandidates.slice(0, 12).map((c) => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(128,128,128,.15);"><span>${c.item}${c.partnerId ? ` <span class="muted">— ID ${c.partnerId}</span>` : ''}</span><button class="secondary" data-wash-id="${c.logId}" style="font-size:11px;padding:4px 8px;">🚫 Confirm wash</button></div>`).join('')}</div>` : ''}
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Realized P&amp;L (Sold, FIFO)</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Matched lots only</div></div>
+          <div class="card"><div class="muted">Consumption Spend (FIFO)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.consumptionSpendTotal)}</div><div class="muted">${fmtNum(a.consumptionQtyTotal)} items used personally (energy cost, not trading P&amp;L)</div></div>
+          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> · <span class="tag-amber">Consumed −${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
+          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} • FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
+        </div>
+        <div class="card"><h3 style="margin-top:0;">Channel Efficiency Matrix</h3>${renderRangeToolbar('flips', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Channel</th><th>Volume (Cash)</th><th>Realized P&amp;L (FIFO)</th></tr></thead><tbody>
+          ${chanRow('Bazaar', bBuy.reduce((s, t) => s + Math.abs(t.amount), 0) + bSell.reduce((s, t) => s + t.amount, 0), a.bazaarSoldProfitTotal, a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red')}
+          ${chanRow('Item Market', mRev + mSpend, mRev - mSpend, mRev - mSpend >= 0 ? 'tag-green' : 'tag-red')}
+          ${chanRow('Player Trade', pIn + pOut, pIn - pOut, pIn - pOut >= 0 ? 'tag-green' : 'tag-red')}
+        </tbody></table><div class="muted" style="margin-top:6px;">Market/Trader P&amp;L is cash-in minus cash-out (no per-item FIFO for trades); Bazaar uses matched FIFO lots.</div></div>
+        <div class="card"><h3 style="margin-top:0;">Sell-Through Velocity (FIFO lots)</h3><table><thead><tr><th>Item</th><th>Bought</th><th>Sold</th><th>Used</th><th>Sent</th><th>Sell-Through</th></tr></thead><tbody>
+          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet — sync logs first.</td></tr>`}
+        </tbody></table></div>`;
+      root.querySelectorAll('[data-wash-id]').forEach((btn) => btn.addEventListener('click', async () => {
+        const id = btn.dataset.washId, on = !washSet.has(id);
+        if (on) washSet.add(id); else washSet.delete(id);
+        await setWashFlag(id, on);
+        renderPage();
+      }));
+      bindRangeToolbar('flips', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'admin') {
       renderAdmin(root);
     } else if (state.page === 'data') {
@@ -1869,6 +1921,29 @@
         <div class="card"><h3 style="margin-top:0;">Networth History (Actual Snapshots)</h3>${renderNetworthHistory()}</div>
         <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle (TCT)</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
       bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
+    } else if (state.page === 'combat') {
+      const c = a.combatStats;
+      const warBadge = '<span class="tag-amber">⚔ WAR</span>';
+      root.innerHTML = `
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Current Respect</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtNum(c.currentRespect)}</div><div class="muted">${fmtNum(c.attacks)} attacked • ${fmtNum(c.attacked)} attacked you</div></div>
+          <div class="card"><div class="muted">Respect Gained (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtNum(c.respectGained)}</div><div class="muted">Biggest single gain: ${fmtNum(c.biggestGain)}</div></div>
+          <div class="card"><div class="muted">Respect Lost (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-red">−${fmtNum(c.respectLost)}</div><div class="muted">Lost fights: ${fmtNum(c.lostAttacks)}</div></div>
+          <div class="card"><div class="muted">Logged Attacks / Defends</div><div style="font-size:15px;font-weight:700;" class="tag-blue">${fmtNum(c.attackCount)} / ${fmtNum(c.defendCount)}</div><div class="muted">${fmtNum(c.attackWarHits + c.defendWarHits)} war hits in synced logs</div></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Attack &amp; Defend Breakdown (Synced Logs)</h3>
+          <table><thead><tr><th>Side</th><th>Count</th><th>Respect Gained</th><th>Respect Lost</th><th>War Hits</th></tr></thead><tbody>
+            <tr><td><span class="tag-blue">Outgoing attacks</span></td><td>${fmtNum(c.attackCount)}</td><td class="tag-green">${fmtNum(c.attackRespectIn)}</td><td class="muted">—</td><td>${c.attackWarHits ? warBadge + ' ' : ''}${fmtNum(c.attackWarHits)}</td></tr>
+            <tr><td><span class="tag-purple">Incoming defends</span></td><td>${fmtNum(c.defendCount)}</td><td class="muted">—</td><td class="tag-red">${fmtNum(c.defendRespectIn)}</td><td>${c.defendWarHits ? warBadge + ' ' : ''}${fmtNum(c.defendWarHits)}</td></tr>
+            <tr><td><b>Total</b></td><td><b>${fmtNum(c.attackCount + c.defendCount)}</b></td><td class="tag-green"><b>${fmtNum(c.attackRespectIn)}</b></td><td class="tag-red"><b>${fmtNum(c.defendRespectIn)}</b></td><td><b>${fmtNum(c.attackWarHits + c.defendWarHits)}</b></td></tr>
+          </tbody></table>
+          <div class="muted" style="margin-top:6px;">Per-event respect comes from log titles; lifetime figures come from Torn battlestats — they won't match if logs predate the sync window.</div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top:0;">Recent Combat Log (Last ${c.recent.length})</h3>
+          ${c.recent.length ? `<table><thead><tr><th>Time (TCT)</th><th>Event</th><th>Side</th><th>Respect</th><th></th></tr></thead><tbody>${c.recent.map((r) => `<tr><td><b>${fmtDateTimeTCT(r.timestamp)}</b></td><td>${r.title}</td><td>${r.combatDirection === 'out' ? '<span class="tag-blue">Out</span>' : '<span class="tag-purple">In</span>'}</td><td class="${r.combatDirection === 'in' ? 'tag-red' : 'tag-green'}">${r.combatDirection === 'in' ? '−' : '+'}${fmtNum(r.combatRespect)}</td><td>${r.combatIsWar ? warBadge : ''}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No attack/defend events in synced logs yet.</div>`}
+        </div>`;
     }
   }
 
