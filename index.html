@@ -812,7 +812,7 @@
     const hasUnpaidUpkeep = upkeepOwed > 0;
 
     return {
-      propertyName: propName || 'Property',
+      propertyName: propName || 'Shack',
       isPrivateIsland,
       hasAirstrip,
       maxH: Math.max(directMax, propHappy, 100),
@@ -1406,8 +1406,9 @@
     const ov = pi.propOverride || loadPropertyOverride();
 
     const propConfirmed = pi.isRented || pi.ownedFromLogs || ov.mode === 'owned';
-    let propMain = 'Not set';
-    let propCls = 'tag-amber';
+    // Everyone starts with a Shack (Base Happy 100), so "nothing confirmed" defaults to Shack, not "Not set".
+    let propMain = 'Shack • 100H (Default)';
+    let propCls = 'tag-blue';
     if (pi.isRented) {
       propMain = pi.daysLeft !== null ? `${pi.daysLeft}d left (Leased)` : 'Leased';
       propCls = (pi.daysLeft !== null && pi.daysLeft <= 3) ? 'tag-red' : 'tag-blue';
@@ -1423,7 +1424,7 @@
 
     const upkeepLine = pi.hasUnpaidUpkeep
       ? `<div class="tag-amber" style="font-size:12px;font-weight:600;margin-top:2px;">⚠️ Upkeep pending${pi.upkeepOwed > 0 ? ` (${fmtMoney(pi.upkeepOwed)})` : ''}</div>`
-      : `<div class="muted" style="font-size:11px;margin-top:2px;">${pi.isRented ? 'Active lease' : propConfirmed ? 'No pending upkeep' : 'Use Edit to set Leased or Owned'}</div>`;
+      : `<div class="muted" style="font-size:11px;margin-top:2px;">${pi.isRented ? 'Active lease' : propConfirmed ? 'No pending upkeep' : 'No upkeep (Shack)'}</div>`;
 
     const drugCls = a.liveDrugCd > 0 ? 'tag-amber' : 'tag-green';
     const boostCls = a.liveBoosterCd > 0 ? 'tag-purple' : 'tag-green';
@@ -1687,6 +1688,16 @@
         </div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'bazaar') {
+      if (a.bazaarTiles.length === 0 && a.curBazaar === 0) {
+        root.innerHTML = `
+        <div class="card">
+          <h3 style="margin-top:0;">No Bazaar Activity</h3>
+          <p class="muted" style="font-size:14px;line-height:1.6;">Buy a Bazaar for <b>250 points</b> at the Points Building (level 10+).</p>
+          <p class="muted" style="font-size:14px;line-height:1.6;">Bazaar sales skip the 4-5% item-market fee, so margins are higher than Item Market sells.</p>
+          <p class="muted" style="font-size:14px;line-height:1.6;">Once you list or sell items, this tab tracks revenue, profit (FIFO), top buyers/sellers, and wash-trade flagging.</p>
+        </div>`;
+        return;
+      }
       let rangedTiles = applyRangeFilter(a.bazaarTiles, state.bazaarRange, state.bazaarStartStr, state.bazaarEndStr);
       if (state.bazaarActionFilter !== 'all') rangedTiles = rangedTiles.filter((t) => t.action.toLowerCase() === state.bazaarActionFilter);
       root.innerHTML = `
