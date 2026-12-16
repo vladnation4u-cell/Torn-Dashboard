@@ -109,7 +109,7 @@
 
 <script>
 (() => {
-  const DB_NAME = 'torn_companion_db_v1', STORE_LOGS = 'logs', STORE_WASH = 'wash', CFG_KEY = 'torn_companion_cfg_v1', ITEMS_CACHE_KEY = 'torn_companion_items_v1';
+  const DB_NAME = 'torn_companion_db_v1', STORE_LOGS = 'logs', STORE_WASH = 'wash', CFG_KEY = 'torn_companion_cfg_v1', ITEMS_CACHE_KEY = 'torn_companion_items_v1', NW_HISTORY_KEY = 'torn_companion_nw_history_v1';
   const SB_URL = 'https://nmlevdvytrxnsepxahir.supabase.co';
   const SB_KEY = 'sb_publishable_59Z7Pt8gtWQqRo3rFannw_LdRBBbH';
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -932,6 +932,7 @@
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
       const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
       statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> • Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
+      recordNetworthSnapshot(userData);
       renderPage();
     } catch (err) {
       statusEl.innerHTML = `❌ <b>Sync Error:</b> ${err.message}`;
@@ -1503,6 +1504,32 @@
     return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text><text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime} TCT)</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text></svg>`;
   }
 
+  // Actual networth snapshots taken at each sync (one per TCT day); complements the simulated trajectory chart.
+  function recordNetworthSnapshot(userData) {
+    try {
+      const nw = userData?.networth || {}, total = Number(nw.total || 0);
+      if (!total) return;
+      const ts = Math.floor(Date.now() / 1000), dKey = dateKeyTCT(ts);
+      const hist = JSON.parse(localStorage.getItem(NW_HISTORY_KEY) || '[]');
+      const idx = hist.findIndex((h) => h.dKey === dKey);
+      const snap = { dKey, ts, total, bank: Number(nw.bank || 0) };
+      if (idx >= 0) hist[idx] = snap; else hist.push(snap);
+      localStorage.setItem(NW_HISTORY_KEY, JSON.stringify(hist.slice(-8000))); // one entry per TCT day; 8000 covers a 20+ year career (~180KB)
+    } catch {}
+  }
+
+  function renderNetworthHistory() {
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(NW_HISTORY_KEY) || '[]'); } catch {}
+    if (hist.length < 2) return `<div class="muted" style="margin-top:6px;">Snapshots build from each sync — one per TCT day. ${hist.length} so far (2 needed for a chart).</div>`;
+    const w = 860, h = 210, pad = 32;
+    const vals = hist.map((p) => p.total), maxV = Math.max(...vals), minV = Math.min(...vals), span = Math.max(maxV - minV, 1);
+    const x = (i) => pad + (i / (hist.length - 1)) * (w - pad * 2), y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
+    const path = hist.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(' ');
+    const last = hist[hist.length - 1], first = hist[0], delta = last.total - first.total;
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${path}" fill="none" stroke="#60a5fa" stroke-width="2.5" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(first.ts)} (${fmtMoney(first.total)})</text><text x="${w - pad - 210}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(last.ts)} (${fmtMoney(last.total)})</text><text x="${pad + 6}" y="${pad + 12}" fill="#60a5fa" font-size="11">Peak: ${fmtMoney(maxV)}</text></svg><div class="muted" style="margin-top:6px;">${hist.length} sync snapshots • Recorded change since first snapshot: <b class="${delta >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(delta)}</b></div>`;
+  }
+
   function renderAdmin(root) {
     root.innerHTML = `<div class="card"><h3>Admin Dashboard</h3><div id="adminContent">Loading data...</div></div>`;
     fetch(`${SB_URL}/rest/v1/companion_telemetry?select=player_id,player_name,last_seen&order=last_seen.desc`, {
@@ -1843,6 +1870,7 @@
           <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per TCT day</div></div>
         </div>
         <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> • Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) • Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
+        <div class="card"><h3 style="margin-top:0;">Networth History (Actual Snapshots)</h3>${renderNetworthHistory()}</div>
         <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle (TCT)</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
       bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     }
