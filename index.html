@@ -27,15 +27,15 @@
     button.secondary.active { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.08); }
     button.danger { background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
     #syncStatus { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 13px; color: var(--muted); margin-bottom: 16px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 12px; }
-    /* Dracula bites a neck while syncing — vampire (Dracula) leans in, fangs bite the human neck, blood drip pulse */
+    /* Dracula-bite sync spinner: pale vampire with slicked hair and high popped cape collar leaning in from the left; fangs bite the tilted human neck on the right; blood droplet drips down the throat. */
     .dracula-spin { flex: 0 0 auto; width: 46px; height: 46px; }
-    .dracula-spin .bite { transform-origin: 30px 26px; animation: bite 0.9s ease-in-out infinite; }
+    .dracula-spin .bite { transform-origin: 12px 32px; animation: bite 0.9s ease-in-out infinite; }
     @keyframes bite { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-14deg) translateX(-1px); } 60% { transform: rotate(4deg); } }
-    .dracula-spin .fang-l { animation: fang 0.9s ease-in-out infinite; transform-origin: 28px 24px; }
-    .dracula-spin .fang-r { animation: fang 0.9s ease-in-out infinite; transform-origin: 31px 24px; }
+    .dracula-spin .fang-l { animation: fang 0.9s ease-in-out infinite; transform-origin: 27px 20px; }
+    .dracula-spin .fang-r { animation: fang 0.9s ease-in-out infinite; transform-origin: 29.8px 20px; }
     @keyframes fang { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
     .dracula-spin .blood { animation: drip 0.9s ease-in infinite; }
-    @keyframes drip { 0%, 40% { opacity: 0; transform: translateY(0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(7px); } }
+    @keyframes drip { 0%, 40% { opacity: 0; transform: translateY(0); } 60% { opacity: 1; } 100% { opacity: 0; transform: translateY(8px); } }
     .dracula-spin .eye { animation: eyeGlow 0.9s ease-in-out infinite; }
     @keyframes eyeGlow { 0%, 100% { fill: #ff4d4d; } 50% { fill: #ff8080; } }
     .live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
@@ -77,17 +77,7 @@
 <div class="wrap">
   <div class="topbar">
     <div class="brand">
-      <h1><svg class="dracula-spin dracula-mini" viewBox="0 0 46 46" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 40 C14 30, 20 22, 28 22 C34 22, 36 28, 38 40 Z" fill="#fbcfe8" stroke="#f472b6" stroke-width="1.2"/>
-        <path class="blood" d="M26 31 C26 33, 27 35, 27 36 C27 37, 26 38, 25 38 C24 38, 23 37, 23 36 C23 35, 24 33, 24 31 Z" fill="#dc2626"/>
-        <g class="bite">
-          <path d="M22 10 C18 16, 12 24, 6 36 C10 32, 18 28, 24 26 Z" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-          <path d="M24 10 C20 12, 18 16, 20 22 C22 26, 28 28, 32 25 C34 20, 32 14, 28 10 Z" fill="#1e293b"/>
-          <circle class="eye" cx="24" cy="17" r="1.5" fill="#ef4444"/>
-          <polygon class="fang-l" points="26.5,23 28,23 27.2,27" fill="#ffffff"/>
-          <polygon class="fang-r" points="29.5,23 31,23 30.2,27" fill="#ffffff"/>
-        </g>
-      </svg>Torn Companion Dashboard</h1>
+      <h1><span id="headerDraculaIcon"></span>Torn Companion Dashboard</h1>
       <p>Precision analytics to master gym gains, travel efficiency, and market dominance.</p>
     </div>
     <div class="sync-controls">
@@ -853,20 +843,41 @@
     return { level, hasAirstrip, currentCapacity, targetCapacity, hasLargeSuitcase: maxAbroadQty >= 18, activeDestination, agencyStatus, agencyHeadline, agencyDetail };
   }
 
-  // Dracula-bite spinner: vampire (black cape, red eyes) leans in on the neck, fangs bite, blood drips
+  // Dracula-bite sync spinner: pale vampire (slicked hair, high cape collar) leans in from the left; fangs bite a tilted human neck on the right; blood drips from the puncture
   const DRACULA_SVG = `<svg class="dracula-spin" viewBox="0 0 46 46" aria-hidden="true">
+    <!-- Human neck & shoulder (head thrown back, throat exposed) -->
+    <path d="M29 13 C32 10 36 10 38 13 C40 16 39 19 37 22 C39 28 41 34 42 42 L24 42 C24 34 25 28 28 24 C29 21 30 18 31 16 Z" fill="#f2c9a0" stroke="#c99b70" stroke-width="1"/>
+    <!-- Jawline & adam's apple -->
+    <path d="M30 15 Q34 14 37 15" stroke="#c99b70" stroke-width="0.8" fill="none"/>
+    <circle cx="33.5" cy="24" r="0.8" fill="#c99b70"/>
+    <!-- Bite mark (visible between drips) -->
+    <ellipse cx="29.5" cy="24.5" rx="2.4" ry="1.8" fill="#7f1d1d" opacity="0.9"/>
+    <!-- Dracula -->
     <g class="bite">
-      <path d="M8 12 C2 20 3 32 12 38 L18 34 L14 24 L18 14 Z" fill="#1a1a24" stroke="#2a2a3a" stroke-width="1"/>
-      <circle cx="24" cy="14" r="7" fill="#0f0f16" stroke="#3a3a4a" stroke-width="1"/>
-      <path d="M17 10 Q24 2 31 10 L28 12 Q24 7 20 12 Z" fill="#1a1a24"/>
-      <circle class="eye" cx="22" cy="13" r="1.4" fill="#ff4d4d"/>
-      <path class="fang-l" d="M25 19 L25.8 23 L26.6 19 Z" fill="#fff"/>
-      <path class="fang-r" d="M28 19 L28.8 22.4 L29.6 19 Z" fill="#fff"/>
-      <circle class="blood" cx="27" cy="24" r="1.6" fill="#e11d48"/>
+      <!-- High popped cape collar (outer black, inner crimson) -->
+      <path d="M4 6 L14 2 L18 12 L10 16 Z" fill="#1a1a24" stroke="#2a2a3a" stroke-width="1"/>
+      <path d="M10 8 L15 5 L17 12 L12 14 Z" fill="#3b0d16"/>
+      <!-- Cape body / shoulder -->
+      <path d="M6 14 C2 20 2 30 6 38 L16 40 L20 30 L16 18 Z" fill="#1a1a24" stroke="#2a2a3a" stroke-width="1"/>
+      <!-- Pale face profile (forehead, nose, lips, chin) -->
+      <path d="M14 8 C18 6 22 8 24 12 C26 16 26 20 24 24 C22 26 18 26 16 22 C14 18 12 12 14 8 Z" fill="#e8e6f0" stroke="#b8b5c8" stroke-width="0.8"/>
+      <!-- Slicked-back black hair with widow's peak -->
+      <path d="M13 6 C17 2 23 4 25 10 L24 13 C22 9 20 8 19 10 C18 8 16 8 15 10 L13 9 Z" fill="#0f0f16"/>
+      <!-- Glowing red eye -->
+      <circle class="eye" cx="21" cy="13" r="1.3" fill="#ff4d4d"/>
+      <!-- Open mouth on the neck -->
+      <path d="M24 19 C26 18 28 19 28 21 C26 22 24 21 24 19 Z" fill="#3b0d16"/>
+      <!-- Fangs sinking into the throat -->
+      <path class="fang-l" d="M26 20 L27 25 L28 20 Z" fill="#fff"/>
+      <path class="fang-r" d="M29 20 L29.8 24.5 L30.6 20 Z" fill="#fff"/>
+      <!-- Blood droplet at the puncture point -->
+      <path class="blood" d="M29.5 25 C29.5 27 30.5 29 30.5 30 C30.5 31.2 29.6 32 28.8 32 C28 32 27.2 31.2 27.2 30 C27.2 29 28.2 27 28.2 25 Z" fill="#e11d48"/>
     </g>
-    <path d="M30 30 Q36 26 42 30 L42 40 Q36 44 30 40 Z" fill="#f2c9a0"/>
-    <path d="M30 33 Q36 30 42 33" stroke="#c99b70" stroke-width="1" fill="none"/>
   </svg>`;
+
+  // Header icon reuses the same artwork, sized down by .dracula-mini CSS
+  const headerIcon = document.getElementById('headerDraculaIcon');
+  if (headerIcon) headerIcon.innerHTML = DRACULA_SVG.replace('class="dracula-spin"', 'class="dracula-spin dracula-mini"');
 
   async function runSync(fullMode) {
     const cfg = saveConfig();
