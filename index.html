@@ -102,6 +102,7 @@
     <button class="secondary nav-btn" data-page="faction">Faction</button>
     <button class="secondary nav-btn" data-page="networth">Networth</button>
     <button class="secondary nav-btn" data-page="combat">Combat</button>
+    <button class="secondary nav-btn" data-page="job">Job</button>
     <button class="secondary nav-btn" data-page="admin" id="btnAdmin" style="display:none;">Admin</button>
   </div>
 
@@ -260,6 +261,30 @@
     const isWar = tLow.includes('war') || cLow === 'war';
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     return { isCombat: true, direction: isIncoming ? 'in' : 'out', respect, result, defenderName: d.target ?? d.defender ?? null, isWar };
+  }
+
+  function parseJobLogEntry(title, rawData = {}, category = '') {
+    const d = (rawData && typeof rawData === 'object') ? rawData : {};
+    const tLow = String(title || '').toLowerCase(), cLow = String(category || '').toLowerCase();
+    if (cLow !== 'job' && !tLow.includes('director train') && !tLow.includes('job points')) return null;
+    let statGain = 0, statName = null;
+    for (const sk of STAT_KEYS) {
+      if (d[`${sk}_increased`] !== undefined || d[`${sk}_after`] !== undefined) {
+        statName = sk.charAt(0).toUpperCase() + sk.slice(1);
+        if (d[`${sk}_increased`] !== undefined) statGain = parseCleanNumber(d[`${sk}_increased`], 0);
+        else if (d[`${sk}_after`] !== undefined && d[`${sk}_before`] !== undefined) statGain = Math.max(0, parseCleanNumber(d[`${sk}_after`], 0) - parseCleanNumber(d[`${sk}_before`], 0));
+        break;
+      }
+    }
+    if (!statGain && tLow.includes('director train')) statGain = parseCleanNumber(d.stat_gain ?? 0, 0);
+    return {
+      isDirectorTrain: true,
+      statName,
+      statGain,
+      trainsCount: Math.max(1, parseCleanInt(d.trains ?? d.train_count ?? 1, 1)),
+      energyUsed: parseCleanNumber(d.energy_used ?? d.energy ?? 0, 0),
+      newStatTotal: d[`${statName?.toLowerCase() || ''}_after`] !== undefined ? parseCleanNumber(d[`${statName.toLowerCase()}_after`], 0) : 0
+    };
   }
 
   function normalizeCountryName(raw) {
@@ -521,6 +546,7 @@
     const warParsed = parseOutgoingWarHit(title, d, category);
     const tradeParsed = extractTradeEvent(title, d, category);
     const combatParsed = parseCombatLogEntry(title, d, category);
+    const jobParsed = parseJobLogEntry(title, d, category);
     return {
       id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
       cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
@@ -542,6 +568,12 @@
       combatRespect: combatParsed?.respect || 0,
       combatResult: combatParsed?.result || '',
       combatIsWar: Boolean(combatParsed?.isWar),
+      isDirectorTrain: Boolean(jobParsed),
+      statGain: jobParsed ? jobParsed.statGain : 0,
+      jobTrainsCount: jobParsed ? jobParsed.trainsCount : 0,
+      jobEnergyUsed: jobParsed ? jobParsed.energyUsed : 0,
+      jobStatName: jobParsed?.statName || null,
+      jobNewStatTotal: jobParsed ? jobParsed.newStatTotal : 0,
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
       rawData: d
     };
@@ -1374,8 +1406,25 @@
       bazaarStats: computeBazaarStats(bazaarTiles),
       curNW, curBank, curStocks: Number(nw.stockmarket || 0), curBazaar: Number(nw.bazaar || 0), wallet: Number(u.money_onhand || 0),
       habitDailyCash, optDailyCash, series, cycleMilestones,
-      combatStats: computeCombatStats(u, logs)
+      combatStats: computeCombatStats(u, logs),
+      jobStats: computeJobStats(u, logs)
     };
+  }
+
+  function computeJobStats(u, logs) {
+    const jobLogs = logs.filter((r) => r.isDirectorTrain);
+    const out = {
+      totalStatGain: 0,
+      totalTrains: 0,
+      totalEnergy: 0,
+      recent: jobLogs.slice().sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, 50)
+    };
+    for (const r of jobLogs) {
+      out.totalStatGain += r.statGain || 0;
+      out.totalTrains += r.trainsCount || 0;
+      out.totalEnergy += r.energyUsed || 0;
+    }
+    return out;
   }
 
   function computeCombatStats(u, logs) {
@@ -1646,6 +1695,24 @@
       document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
       document.querySelectorAll('.cycle-btn').forEach((b) => b.addEventListener('click', () => { state.trajectoryHorizon = b.dataset.days; saveConfig(); renderPage(); }));
       bindRangeToolbar('overview', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
+    } else if (state.page === 'job') {
+      root.innerHTML = `
+        <div class="card">
+          <h3>Job Stat Training Gains</h3>
+          <p>Total Stat Gain: ${fmtGain(a.jobStats.totalStatGain)}</p>
+          <p>Total Trains: ${a.jobStats.totalTrains}</p>
+          <p>Total Energy Used: ${a.jobStats.totalEnergy}</p>
+        </div>
+        <div class="card">
+          <h3>Recent Training</h3>
+          <table>
+            <thead><tr><th>Time</th><th>Stat</th><th>Gain</th><th>Trains</th><th>Energy</th></tr></thead>
+            <tbody>
+              ${a.jobStats.recent.map(r => `<tr><td>${fmtDateTimeTCT(r.timestamp)}</td><td>${r.statName || '—'}</td><td>+${fmtGain(r.statGain)}</td><td>${r.trainsCount}</td><td>${r.energyUsed}E</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
     } else if (state.page === 'gym') {
       const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
       root.innerHTML = `
