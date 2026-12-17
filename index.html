@@ -97,8 +97,6 @@
     <button class="secondary nav-btn" data-page="flights">Flights</button>
     <button class="secondary nav-btn" data-page="trading">Trading</button>
     <button class="secondary nav-btn" data-page="bazaar">Bazaar</button>
-    <button class="secondary nav-btn" data-page="flips">Flips</button>
-    <button class="secondary nav-btn" data-page="data">Data</button>
     <button class="secondary nav-btn" data-page="faction">Faction</button>
     <button class="secondary nav-btn" data-page="networth">Networth</button>
     <button class="secondary nav-btn" data-page="combat">Combat</button>
@@ -1413,16 +1411,26 @@
 
   function computeJobStats(u, logs) {
     const jobLogs = logs.filter((r) => r.isDirectorTrain);
+    const j = u.job || {};
     const out = {
       totalStatGain: 0,
       totalTrains: 0,
       totalEnergy: 0,
-      recent: jobLogs.slice().sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, 50)
+      recent: jobLogs.slice().sort((x, y) => (y.timestamp || 0) - (x.timestamp || 0)).slice(0, 50),
+      jobName: j.company_name || 'None',
+      jobStars: j.stars || 0,
+      perks: []
     };
     for (const r of jobLogs) {
       out.totalStatGain += r.statGain || 0;
       out.totalTrains += r.trainsCount || 0;
       out.totalEnergy += r.energyUsed || 0;
+    }
+
+    // Perk logic (potential)
+    if (j.company_type === 'Music Store') {
+      if (j.stars >= 3) out.perks.push({ title: 'Music Store Perk Active', desc: '3★ Music Store active: Reduced energy cost for gym training.' });
+      else out.perks.push({ title: 'Music Store Potential', desc: 'Reach 3★ to unlock: Reduced energy cost for gym training.' });
     }
     return out;
   }
@@ -1500,8 +1508,8 @@
   }
 
   function formatDonatorDisplay(d) {
-    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', cls: 'muted' };
-    return { main: `Yes (${d.daysLeft !== null ? `${d.daysLeft}d left` : 'Active'}) • 150E Cap`, sub: `${d.labelType} • 150E Cap`, cls: 'tag-green' };
+    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, cls: 'muted' };
+    return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, cls: 'tag-green' };
   }
 
   function renderLiveTopStrip(a) {
@@ -1540,7 +1548,7 @@
     const medCls = a.liveMedicalCd > 0 ? 'tag-red' : 'tag-green';
 
     el.innerHTML = `
-      <div class="live-pill"><div class="${don.cls}" style="font-size:12px;font-weight:700;">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div></div>
+      <div class="live-pill"><div class="${don.cls}" style="font-size:12px;font-weight:700;">Donator Status</div><div style="font-size:15px;font-weight:700;" class="${don.cls}">${don.main}</div>${don.days !== null ? `<div style="font-size:11px;font-weight:600;margin-top:2px;">${don.days}d left</div>` : ''}</div>
       <div class="live-pill"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
       <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:12px;font-weight:700;">Current Energy - Happy</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
       <div class="live-pill">
@@ -1689,7 +1697,7 @@
           </tbody></table>
         </div>
         <div class="split">
-          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})</div><div>• Property &amp; Max happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
+          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})${don.days !== null ? ` <span class="tag-green">• ${don.days}d left</span>` : ''}</div><div>• Property &amp; Max happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
           <div class="card"><h3 style="margin-top:0;">Optimized Potential &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
         </div>`;
       document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
@@ -1697,6 +1705,10 @@
       bindRangeToolbar('overview', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'job') {
       root.innerHTML = `
+        <div class="card">
+          <h3>Current Employment: ${a.jobStats.jobName} (${a.jobStats.jobStars}★)</h3>
+          ${a.jobStats.perks.map(p => `<div style="margin-bottom:10px;"><b>${p.title}:</b> ${p.desc}</div>`).join('') || '<div class="muted">No perks detected for this company.</div>'}
+        </div>
         <div class="card">
           <h3>Job Stat Training Gains</h3>
           <p>Total Stat Gain: ${fmtGain(a.jobStats.totalStatGain)}</p>
@@ -1720,7 +1732,7 @@
           <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
-          <div class="card"><div class="muted">Donator &amp; Property Happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${don.main} • ${fmtNum(a.maxH)}H</div><div class="muted">${a.propertyName} (${a.maxE}E cap)</div></div>
+          <div class="card"><div class="muted">Donator &amp; Property Happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${don.main} • ${fmtNum(a.maxH)}H</div><div class="muted">${a.propertyName} (${a.maxE}E cap)${don.days !== null ? ` • ${don.days}d left` : ''}</div></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Optimized Plan &amp; Focus</h3>
@@ -1826,6 +1838,12 @@
       bindRangeToolbar('flights', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
     } else if (state.page === 'trading') {
       const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const rangedTiles = applyRangeFilter(a.bazaarTiles, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
+      const bSell = rangedTiles.filter((t) => t.action === 'Sold'), bBuy = rangedTiles.filter((t) => t.action === 'Buy' && !t.isWash);
+      const mRows = rangedTrades.filter((tr) => tr.channel === 'Item Market'), pRows = rangedTrades.filter((tr) => tr.channel === 'Player Trade');
+      const mRev = mRows.filter((r) => r.action === 'Sold').reduce((s, r) => s + r.amount, 0), mSpend = mRows.filter((r) => r.action === 'Buy').reduce((s, r) => s + Math.abs(r.amount), 0);
+      const pIn = pRows.reduce((s, r) => s + r.cashIn, 0), pOut = pRows.reduce((s, r) => s + r.cashOut, 0);
+      const chanRow = (name, vol, profit, profitCls) => `<tr><td><b>${name}</b></td><td>${fmtMoney(vol)}</td><td class="${profitCls}"><b>${fmtSignedMoney(profit)}</b></td></tr>`;
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Cash Received / Sent</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">+${fmtMoney(a.tradeStats.totalCashReceived)}</span> / <span class="tag-red">-${fmtMoney(a.tradeStats.totalCashSent)}</span></div></div>
@@ -1833,13 +1851,27 @@
           <div class="card"><div class="muted">Top Trader (Cash Received)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashReceived ? `${a.tradeStats.topByCashReceived.name} [${a.tradeStats.topByCashReceived.id}]` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashReceived ? fmtMoney(a.tradeStats.topByCashReceived.cashIn) : ''}</div></div>
           <div class="card"><div class="muted">Top Trader (Cash Sent)</div><div style="font-size:15px;font-weight:700;">${a.tradeStats.topByCashSent ? `${a.tradeStats.topByCashSent.name} [${a.tradeStats.topByCashSent.id}]` : 'N/A'}</div><div class="muted">${a.tradeStats.topByCashSent ? fmtMoney(a.tradeStats.topByCashSent.cashOut) : ''}</div></div>
         </div>
+        <div class="kpi-grid">
+          <div class="card"><div class="muted">Realized P&amp;L (Sold, FIFO)</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Matched lots only</div></div>
+          <div class="card"><div class="muted">Consumption Spend (FIFO)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.consumptionSpendTotal)}</div><div class="muted">${fmtNum(a.consumptionQtyTotal)} items used personally (energy cost, not trading P&amp;L)</div></div>
+          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> · <span class="tag-amber">Consumed −${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
+          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} • FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
+        </div>
         <div class="card">
           <h3 style="margin-top:0;">Trading & Market Log (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
           ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
-        </div>`;
+        </div>
+        <div class="card"><h3 style="margin-top:0;">Channel Efficiency Matrix</h3><table><thead><tr><th>Channel</th><th>Volume (Cash)</th><th>Realized P&amp;L (FIFO)</th></tr></thead><tbody>
+          ${chanRow('Bazaar', bBuy.reduce((s, t) => s + Math.abs(t.amount), 0) + bSell.reduce((s, t) => s + t.amount, 0), a.bazaarSoldProfitTotal, a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red')}
+          ${chanRow('Item Market', mRev + mSpend, mRev - mSpend, mRev - mSpend >= 0 ? 'tag-green' : 'tag-red')}
+          ${chanRow('Player Trade', pIn + pOut, pIn - pOut, pIn - pOut >= 0 ? 'tag-green' : 'tag-red')}
+        </tbody></table><div class="muted" style="margin-top:6px;">Market/Trader P&amp;L is cash-in minus cash-out (no per-item FIFO for trades); Bazaar uses matched FIFO lots.</div></div>
+        <div class="card"><h3 style="margin-top:0;">Sell-Through Velocity (FIFO lots)</h3><table><thead><tr><th>Item</th><th>Bought</th><th>Sold</th><th>Used</th><th>Sent</th><th>Sell-Through</th></tr></thead><tbody>
+          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet — sync logs first.</td></tr>`}
+        </tbody></table></div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'bazaar') {
       if (a.bazaarTiles.length === 0 && a.curBazaar === 0) {
@@ -1848,7 +1880,7 @@
           <h3 style="margin-top:0;">No Bazaar Activity</h3>
           <p class="muted" style="font-size:14px;line-height:1.6;">Buy a Bazaar for <b>250 points</b> at the Points Building (level 10+).</p>
           <p class="muted" style="font-size:14px;line-height:1.6;">Bazaar sales skip the 4-5% item-market fee, so margins are higher than Item Market sells.</p>
-          <p class="muted" style="font-size:14px;line-height:1.6;">Once you list or sell items, this tab tracks revenue, profit (FIFO), top buyers/sellers, and wash-trade flagging.</p>
+          <p class="muted" style="font-size:14px;line-height:1.6;">Once you list or sell items, this tab tracks revenue, profit (FIFO), and top buyers/sellers.</p>
         </div>`;
         return;
       }
@@ -1875,52 +1907,14 @@
               const amtCls = tl.action === 'Sold' ? 'tag-green' : (tl.action === 'Buy' ? 'tag-red' : 'muted');
               const amtText = tl.action === 'Listed' ? (tl.amount > 0 ? fmtMoney(tl.amount) : 'Listed') : fmtSignedMoney(tl.amount);
               const profitHtml = tl.profit !== null ? `<div class="${tl.profit >= 0 ? 'tag-green' : 'tag-red'}" style="font-size:12px;">Profit: <b>${fmtSignedMoney(tl.profit)}</b></div>` : '';
-              const washHtml = tl.action === 'Buy' ? `<button class="secondary" data-wash-id="${tl.logId}" style="font-size:11px; padding:4px 8px; margin-top:4px;">${tl.isWash ? '↩ Unmark wash' : '🚫 Mark wash (fake price)'}</button>` : '';
               const itemId = matchItemIdByName(tl.item);
               const washBadge = tl.isWash ? ' <span class="badge badge-hj">wash</span>' : '';
-              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${resolveItemIcon(itemId)}${tl.item}${washBadge}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}${washHtml}</div>`;
+              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${resolveItemIcon(itemId)}${tl.item}${washBadge}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerDisplay || tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
             }).join('') || `<div class="muted">No bazaar activity in selected range.</div>`}
           </div>
         </div>`;
       document.getElementById('bazaarActionSelect').addEventListener('change', (e) => { state.bazaarActionFilter = e.target.value; saveConfig(); renderPage(); });
-      root.querySelectorAll('[data-wash-id]').forEach((btn) => btn.addEventListener('click', async () => {
-        const id = btn.dataset.washId, on = !washSet.has(id);
-        if (on) washSet.add(id); else washSet.delete(id);
-        await setWashFlag(id, on);
-        renderPage();
-      }));
       bindRangeToolbar('bazaar', (v) => { state.bazaarRange = v; }, (s, e) => { state.bazaarStartStr = s; state.bazaarEndStr = e; state.bazaarRange = 'custom'; });
-    } else if (state.page === 'flips') {
-      const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      const rangedTiles = applyRangeFilter(a.bazaarTiles, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
-      const bSell = rangedTiles.filter((t) => t.action === 'Sold'), bBuy = rangedTiles.filter((t) => t.action === 'Buy' && !t.isWash);
-      const mRows = rangedTrades.filter((tr) => tr.channel === 'Item Market'), pRows = rangedTrades.filter((tr) => tr.channel === 'Player Trade');
-      const mRev = mRows.filter((r) => r.action === 'Sold').reduce((s, r) => s + r.amount, 0), mSpend = mRows.filter((r) => r.action === 'Buy').reduce((s, r) => s + Math.abs(r.amount), 0);
-      const pIn = pRows.reduce((s, r) => s + r.cashIn, 0), pOut = pRows.reduce((s, r) => s + r.cashOut, 0);
-      const chanRow = (name, vol, profit, profitCls) => `<tr><td><b>${name}</b></td><td>${fmtMoney(vol)}</td><td class="${profitCls}"><b>${fmtSignedMoney(profit)}</b></td></tr>`;
-      root.innerHTML = `
-        ${a.washCandidates.length ? `<div class="card" style="border:1px solid var(--warn, #f59e0b);"><h3 style="margin-top:0;">⚠ Suspected Wash Trades (${a.washCandidates.length})</h3><div class="muted" style="margin-bottom:8px;">Qty-1 buys at $1/unit — likely fake price shuffles. Confirm to exclude from buy spend &amp; FIFO cost basis.</div>${a.washCandidates.slice(0, 12).map((c) => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(128,128,128,.15);"><span>${c.item}${c.partnerId ? ` <span class="muted">— ID ${c.partnerId}</span>` : ''}</span><button class="secondary" data-wash-id="${c.logId}" style="font-size:11px;padding:4px 8px;">🚫 Confirm wash</button></div>`).join('')}</div>` : ''}
-        <div class="kpi-grid">
-          <div class="card"><div class="muted">Realized P&amp;L (Sold, FIFO)</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Matched lots only</div></div>
-          <div class="card"><div class="muted">Consumption Spend (FIFO)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.consumptionSpendTotal)}</div><div class="muted">${fmtNum(a.consumptionQtyTotal)} items used personally (energy cost, not trading P&amp;L)</div></div>
-          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> · <span class="tag-amber">Consumed −${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
-          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} • FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
-        </div>
-        <div class="card"><h3 style="margin-top:0;">Channel Efficiency Matrix</h3>${renderRangeToolbar('flips', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Channel</th><th>Volume (Cash)</th><th>Realized P&amp;L (FIFO)</th></tr></thead><tbody>
-          ${chanRow('Bazaar', bBuy.reduce((s, t) => s + Math.abs(t.amount), 0) + bSell.reduce((s, t) => s + t.amount, 0), a.bazaarSoldProfitTotal, a.bazaarSoldProfitTotal >= 0 ? 'tag-green' : 'tag-red')}
-          ${chanRow('Item Market', mRev + mSpend, mRev - mSpend, mRev - mSpend >= 0 ? 'tag-green' : 'tag-red')}
-          ${chanRow('Player Trade', pIn + pOut, pIn - pOut, pIn - pOut >= 0 ? 'tag-green' : 'tag-red')}
-        </tbody></table><div class="muted" style="margin-top:6px;">Market/Trader P&amp;L is cash-in minus cash-out (no per-item FIFO for trades); Bazaar uses matched FIFO lots.</div></div>
-        <div class="card"><h3 style="margin-top:0;">Sell-Through Velocity (FIFO lots)</h3><table><thead><tr><th>Item</th><th>Bought</th><th>Sold</th><th>Used</th><th>Sent</th><th>Sell-Through</th></tr></thead><tbody>
-          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet — sync logs first.</td></tr>`}
-        </tbody></table></div>`;
-      root.querySelectorAll('[data-wash-id]').forEach((btn) => btn.addEventListener('click', async () => {
-        const id = btn.dataset.washId, on = !washSet.has(id);
-        if (on) washSet.add(id); else washSet.delete(id);
-        await setWashFlag(id, on);
-        renderPage();
-      }));
-      bindRangeToolbar('flips', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'admin') {
       renderAdmin(root);
     } else if (state.page === 'data') {
