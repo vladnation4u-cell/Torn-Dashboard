@@ -539,10 +539,12 @@
   function parseDonatorPackLog(title, rawData) {
     const t = String(title || '');
     if (!/donator pack/i.test(t)) return null;
-    const text = String(rawData?.text || t);
-    const m = text.match(/(\d+)\s*donator\s*days/i);
-    if (!m) return null;
-    const daysGained = parseInt(m[1], 10);
+    // Torn sends days as data.donator_days; no text field
+    let daysGained = parseInt(rawData?.donator_days, 10);
+    if (!Number.isFinite(daysGained)) {
+      const m = String(rawData?.text || t).match(/(\d+)\s*donator\s*days/i);
+      daysGained = m ? parseInt(m[1], 10) : NaN;
+    }
     if (!Number.isFinite(daysGained) || daysGained <= 0) return null;
     return { daysGained };
   }
