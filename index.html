@@ -787,29 +787,19 @@
 
   function detectEnergyCap(userData, donatorInfo) { return (donatorInfo?.isDonator || Number(userData?.energy?.maximum || 0) >= 150) ? 150 : 100; }
 
-  function loadPropertyOverride() {
-    try {
-      const raw = localStorage.getItem('torn_companion_prop_override_v1');
-      if (!raw) return { mode: 'auto', leaseDaysLeft: '', upkeepDue: '' };
-      const parsed = JSON.parse(raw);
-      return {
-        mode: ['auto', 'leased', 'owned'].includes(parsed?.mode) ? parsed.mode : 'auto',
-        leaseDaysLeft: parsed?.leaseDaysLeft !== undefined && parsed?.leaseDaysLeft !== null ? String(parsed.leaseDaysLeft) : '',
-        upkeepDue: parsed?.upkeepDue !== undefined && parsed?.upkeepDue !== null ? String(parsed.upkeepDue) : ''
-      };
-    } catch {
-      return { mode: 'auto', leaseDaysLeft: '', upkeepDue: '' };
+  function parseUpkeepFromLogs(logs) {
+    if (!Array.isArray(logs) || !logs.length) return { hasUnpaidUpkeep: false, upkeepOwed: 0 };
+    const sorted = logs.slice().sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+    for (const l of sorted) {
+      const txt = String(l.title || l.rawData?.text || l.rawData?.message || '');
+      const low = txt.toLowerCase();
+      if (low.includes('upkeep') && low.includes('paid')) return { hasUnpaidUpkeep: false, upkeepOwed: 0 };
+      if (low.includes('upkeep') && low.includes('bill')) {
+        const owedMatch = txt.match(/\$([\d,]+)/);
+        return { hasUnpaidUpkeep: true, upkeepOwed: owedMatch ? parseCleanNumber(owedMatch[1], 0) : 0 };
+      }
     }
-  }
-
-  function savePropertyOverride(ov) {
-    try {
-      localStorage.setItem('torn_companion_prop_override_v1', JSON.stringify({
-        mode: ['auto', 'leased', 'owned'].includes(ov?.mode) ? ov.mode : 'auto',
-        leaseDaysLeft: ov?.leaseDaysLeft !== undefined && ov?.leaseDaysLeft !== null ? String(ov.leaseDaysLeft).trim() : '',
-        upkeepDue: ov?.upkeepDue !== undefined && ov?.upkeepDue !== null ? String(ov.upkeepDue).trim() : ''
-      }));
-    } catch {}
+    return { hasUnpaidUpkeep: false, upkeepOwed: 0 };
   }
 
   function parseRentalFromLogs(logs) {
@@ -863,27 +853,9 @@
 
     const rentalFromLogs = parseRentalFromLogs(logs);
     const buyFromLogs = parseBuyFromLogs(logs);
-    const ov = loadPropertyOverride();
-    let isRented = Boolean(rentalFromLogs?.isRented);
-    let daysLeft = rentalFromLogs?.daysLeft ?? null;
-    if (ov.mode === 'leased') {
-      isRented = true;
-      if (ov.leaseDaysLeft !== '' && Number.isFinite(parseFloat(ov.leaseDaysLeft))) {
-        daysLeft = Math.max(0, Math.round(parseFloat(ov.leaseDaysLeft)));
-      }
-    } else if (ov.mode === 'owned') {
-      isRented = false;
-      daysLeft = null;
-    } else if (ov.leaseDaysLeft !== '' && Number.isFinite(parseFloat(ov.leaseDaysLeft))) {
-      isRented = true;
-      daysLeft = Math.max(0, Math.round(parseFloat(ov.leaseDaysLeft)));
-    }
-
-    let upkeepOwed = 0;
-    if (ov.upkeepDue !== '') {
-      upkeepOwed = Math.max(0, parseCleanNumber(ov.upkeepDue, 0));
-    }
-    const hasUnpaidUpkeep = upkeepOwed > 0;
+    const isRented = Boolean(rentalFromLogs?.isRented);
+    const daysLeft = rentalFromLogs?.daysLeft ?? null;
+    const upkeep = parseUpkeepFromLogs(logs);
 
     return {
       propertyName: propName || 'Shack',
@@ -893,9 +865,8 @@
       isRented,
       daysLeft,
       ownedFromLogs: !isRented && buyFromLogs,
-      hasUnpaidUpkeep,
-      upkeepOwed,
-      propOverride: ov
+      hasUnpaidUpkeep: upkeep.hasUnpaidUpkeep,
+      upkeepOwed: upkeep.upkeepOwed
     };
   }
 
@@ -1547,9 +1518,8 @@
     }
     const don = formatDonatorDisplay(a.donatorInfo);
     const pi = a.propInfo || detectPropertyInfo(state.user, state.propertyData, state.logs);
-    const ov = pi.propOverride || loadPropertyOverride();
 
-    const propConfirmed = pi.isRented || pi.ownedFromLogs || ov.mode === 'owned';
+    const propConfirmed = pi.isRented || pi.ownedFromLogs;
     // Everyone starts with a Shack (Base Happy 100), so "nothing confirmed" defaults to Shack, not "Not set".
     let propMain = 'Shack • 100H (Default)';
     let propCls = 'tag-blue';
@@ -1585,44 +1555,10 @@
         <div style="font-size:13px;font-weight:700;" class="${medCls}">Medical: ${fmtCd(a.liveMedicalCd)}</div>
       </div>
       <div class="live-pill">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span class="${propCls}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/256/large" class="pill-icon" onerror="this.style.display='none'" />Private island</span>
-          <button id="btnTogglePropEdit" class="secondary" style="padding:2px 6px;font-size:11px;">Edit</button>
-        </div>
-        <div style="font-size:14px;font-weight:700;margin-top:2px;" class="${propCls}">${propMain}</div>
+        <div class="${propCls}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/256/large" class="pill-icon" onerror="this.style.display='none'" />Private island</div>
+        <div style="font-size:18px;font-weight:700;margin-top:8px;" class="${propCls}">${propMain}</div>
         ${upkeepLine}
-        <div id="propEditPanel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <select id="propModeSelect" style="padding:4px 6px;font-size:12px;">
-              <option value="auto" ${ov.mode === 'auto' ? 'selected' : ''}>Auto (Logs + Override)</option>
-              <option value="leased" ${ov.mode === 'leased' ? 'selected' : ''}>Leased / Rented</option>
-              <option value="owned" ${ov.mode === 'owned' ? 'selected' : ''}>Owned</option>
-            </select>
-            <input id="propLeaseDaysInput" type="text" placeholder="Days left (e.g. 2)" value="${ov.leaseDaysLeft}" style="padding:4px 6px;font-size:12px;" />
-            <input id="propUpkeepInput" type="text" placeholder="Upkeep due (e.g. 352500)" value="${ov.upkeepDue}" style="padding:4px 6px;font-size:12px;" />
-            <button id="btnSavePropOverride" style="padding:4px 8px;font-size:12px;">Save</button>
-          </div>
-        </div>
       </div>`;
-
-    const btnEdit = document.getElementById('btnTogglePropEdit');
-    const panel = document.getElementById('propEditPanel');
-    if (btnEdit && panel) {
-      btnEdit.addEventListener('click', () => {
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
-      });
-    }
-    const btnSave = document.getElementById('btnSavePropOverride');
-    if (btnSave) {
-      btnSave.addEventListener('click', () => {
-        savePropertyOverride({
-          mode: document.getElementById('propModeSelect')?.value || 'auto',
-          leaseDaysLeft: document.getElementById('propLeaseDaysInput')?.value || '',
-          upkeepDue: document.getElementById('propUpkeepInput')?.value || ''
-        });
-        renderPage();
-      });
-    }
   }
 
   function renderChartSvg(series, formatter = fmtMoney) {
