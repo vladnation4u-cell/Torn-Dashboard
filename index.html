@@ -8,7 +8,7 @@
     :root {
       --bg: #09090c; --panel: #121217; --panel-2: #181820; --border: #23232f;
       --text: #f8f8fc; --muted: #9494a0; --accent: #38bdf8; --green: #34d399;
-      --amber: #fbbf24; --red: #f87171; --purple: #a78bfa;
+      --amber: #fbbf24; --red: #f87171; --purple: #a78bfa; --yellow: #fde047;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
@@ -46,7 +46,8 @@
     .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
     .controls-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
     .muted { color: var(--muted); font-size: 12px; }
-    .tag-green { color: var(--green); } .tag-amber { color: var(--amber); } .tag-red { color: var(--red); } .tag-blue { color: var(--accent); } .tag-purple { color: var(--purple); }
+    .tag-green { color: var(--green); } .tag-amber { color: var(--amber); } .tag-red { color: var(--red); } .tag-blue { color: var(--accent); } .tag-purple { color: var(--purple); } .tag-yellow { color: var(--yellow); }
+    .pill-icon { width: 16px; height: 16px; vertical-align: middle; margin-right: 6px; object-fit: contain; }
     .progress-track { width: 100%; height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; margin: 8px 0 6px; border: 1px solid var(--border); }
     .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); }
     .proj-3col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 14px 0; }
@@ -1533,8 +1534,9 @@
   }
 
   function formatDonatorDisplay(d) {
-    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, cls: 'muted' };
-    return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, cls: 'tag-green' };
+    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
+    const daysCls = d.daysLeft === null ? 'tag-amber' : d.daysLeft >= 20 ? 'tag-green' : d.daysLeft >= 10 ? 'tag-amber' : d.daysLeft >= 5 ? 'tag-yellow' : 'tag-red';
+    return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, titleCls: 'tag-purple', subCls: 'tag-green', daysCls };
   }
 
   function renderLiveTopStrip(a) {
@@ -1573,18 +1575,18 @@
     const medCls = a.liveMedicalCd > 0 ? 'tag-red' : 'tag-green';
 
     el.innerHTML = `
-      <div class="live-pill"><div class="${don.cls}" style="font-size:12px;font-weight:700;">Donator Status</div><div style="font-size:15px;font-weight:700;margin-top:6px;" class="${don.cls}">${don.main}</div>${don.days !== null ? `<div class="tag-amber" style="font-size:11px;font-weight:600;margin-top:2px;">${don.days} days left</div>` : ''}</div>
-      <div class="live-pill"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max happy</div><div style="font-size:14px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
-      <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:12px;font-weight:700;">Current Energy - Happy</div><div style="font-size:14px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="${don.titleCls}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/283/large" class="pill-icon" onerror="this.style.display='none'" />Donator Status</div><div style="font-size:18px;font-weight:700;margin-top:8px;" class="${don.subCls}">${don.main}</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
+      <div class="live-pill"><div class="tag-purple" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/361/large" class="pill-icon" onerror="this.style.display='none'" />Property - Max happy</div><div style="font-size:18px;font-weight:700;" class="tag-purple">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/303/large" class="pill-icon" onerror="this.style.display='none'" />Current Energy - Happy</div><div style="font-size:18px;font-weight:700;" class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
       <div class="live-pill">
-        <div class="tag-blue" style="font-size:12px;font-weight:700;">Cooldowns</div>
+        <div class="tag-blue" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/313/large" class="pill-icon" onerror="this.style.display='none'" />Cooldowns</div>
         <div style="font-size:13px;font-weight:700;margin-top:2px;" class="${drugCls}">Drug: ${fmtCd(a.liveDrugCd)}</div>
         <div style="font-size:13px;font-weight:700;" class="${boostCls}">Booster: ${fmtCd(a.liveBoosterCd)}</div>
         <div style="font-size:13px;font-weight:700;" class="${medCls}">Medical: ${fmtCd(a.liveMedicalCd)}</div>
       </div>
       <div class="live-pill">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <span class="${propCls}" style="font-size:12px;font-weight:700;">Private island</span>
+          <span class="${propCls}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/256/large" class="pill-icon" onerror="this.style.display='none'" />Private island</span>
           <button id="btnTogglePropEdit" class="secondary" style="padding:2px 6px;font-size:11px;">Edit</button>
         </div>
         <div style="font-size:14px;font-weight:700;margin-top:2px;" class="${propCls}">${propMain}</div>
@@ -1722,7 +1724,7 @@
           </tbody></table>
         </div>
         <div class="split">
-          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div>• Donator Status: <b class="${don.cls}">${don.main}</b> (${don.sub})${don.days !== null ? ` <span class="tag-green">• ${don.days}d left</span>` : ''}</div><div>• Property &amp; Max happy: <b>${a.propertyName} (${fmtNum(a.maxH)}H)</b></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
+          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Donator Status</div><div class="${don.subCls}" style="font-size:14px;font-weight:700;margin-top:4px;">${don.main}${don.days !== null ? ` <span class="${don.daysCls}" style="font-weight:600;">• ${don.days}d left</span>` : ''}</div></div><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property &amp; Max happy</div><div class="tag-blue" style="font-size:14px;font-weight:700;margin-top:4px;">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
           <div class="card"><h3 style="margin-top:0;">Optimized Potential &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
         </div>`;
       document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
@@ -1757,7 +1759,7 @@
           <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
-          <div class="card"><div class="muted" style="font-size:12px;font-weight:700;">Donator &amp; Property Happy</div><div style="font-size:15px;font-weight:700;margin-top:6px;" class="tag-purple">${don.main} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:2px;">${a.propertyName} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="tag-amber" style="font-size:11px;font-weight:600;margin-top:2px;">${don.days} days left</div>` : ''}</div>
+          <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Donator &amp; Property Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="${don.subCls}">${don.main} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${a.propertyName} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Optimized Plan &amp; Focus</h3>
