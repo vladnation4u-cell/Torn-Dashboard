@@ -539,11 +539,14 @@
 
   function parseDonatorPackLog(title, rawData) {
     const t = String(title || '');
-    if (!/donator pack/i.test(t)) return null;
-    // Torn sends days as data.donator_days; no text field
+    const isDonatorPack = /donator pack/i.test(t);
+    const isReferral = /your referral .* reached level 10/i.test(t);
+
+    if (!isDonatorPack && !isReferral) return null;
+
     let daysGained = parseInt(rawData?.donator_days, 10);
     if (!Number.isFinite(daysGained)) {
-      const m = String(rawData?.text || t).match(/(\d+)\s*donator\s*days/i);
+      const m = String(rawData?.text || t).match(/(\d+)\s*(?:days of\s*)?donator\s*(?:days|status)/i);
       daysGained = m ? parseInt(m[1], 10) : NaN;
     }
     if (!Number.isFinite(daysGained) || daysGained <= 0) return null;
@@ -1138,7 +1141,7 @@
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
       const dKey = dateKeyTCT(l.timestamp), dLabel = fmtDateTCT(l.timestamp), tLabel = fmtTimeTCT(l.timestamp);
-      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
+      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, chocolate: 0, candy: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
       const t = String(l.title || '').toLowerCase(), dObj = l.rawData || {};
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
@@ -1165,10 +1168,11 @@
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId); const useLot = consumeItemLot(uKey, usedAmount, 'consumed', 0); consumptionSpendTotal += useLot.costBasis; consumptionQtyTotal += usedAmount;
         const usedName = resolveItemName(uKey).toLowerCase();
-        if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
+        else if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
         else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
-        else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
+        else if (usedName.includes('chocolate')) { dayMap[dKey].chocolate += usedAmount; dayMap[dKey].boosters += usedAmount; }
+        else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('feathery') || usedName.includes('can')) { dayMap[dKey].boosters += usedAmount; }
       } else if (warParsed) {
         dayMap[dKey].warHitCount++;
@@ -1344,8 +1348,9 @@
       if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
       if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
       if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
+      if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`);
       if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
-      if (d.boosters > (d.edvd + d.candy)) drugsBoostersList.push(`${d.boosters - d.edvd - d.candy}x Booster`);
+      if (d.boosters > (d.edvd + d.candy + d.chocolate)) drugsBoostersList.push(`${d.boosters - d.edvd - d.candy - d.chocolate}x Booster`);
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
       const ehParts = []; if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`); if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
