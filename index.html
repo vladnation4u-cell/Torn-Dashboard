@@ -1168,7 +1168,7 @@
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId); const useLot = consumeItemLot(uKey, usedAmount, 'consumed', 0); consumptionSpendTotal += useLot.costBasis; consumptionQtyTotal += usedAmount;
         const usedName = resolveItemName(uKey).toLowerCase();
-        else if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
+        if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
         else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('chocolate')) { dayMap[dKey].chocolate += usedAmount; dayMap[dKey].boosters += usedAmount; }
