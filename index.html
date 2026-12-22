@@ -554,20 +554,30 @@
     const t = String(title || '');
     if (!/referral/i.test(t)) return null;
 
-    // Extract donator days
-    const daysMatch = t.match(/(\d+)\s*days?\s*of\s*donator\s*status/i);
-    const donatorDays = daysMatch ? parseInt(daysMatch[1], 10) : 0;
-
-    // Extract points
-    const pointsMatch = t.match(/(\d+)\s*points/i);
-    const points = pointsMatch ? parseInt(pointsMatch[1], 10) : 0;
-
-    // Extract items (example for Drug Pack, Box of Grenades - need flexible regex)
-    // The sample text: "...rewarding you with 250 points, 31 days of donator status, a Drug Pack, and a Box of Grenades"
+    // Use structured data if available
+    const donatorDays = rawData?.donator_days != null ? Number(rawData.donator_days) : 0;
+    const points = rawData?.points != null ? Number(rawData.points) : 0;
+    
     const items = [];
-    if (t.includes('Drug Pack')) items.push('Drug Pack');
-    if (t.includes('Box of Grenades')) items.push('Box of Grenades');
+    if (rawData?.item) items.push(rawData.item);
+    if (rawData?.item2) items.push(rawData.item2);
 
+    // Fallback to regex if structured data is missing/empty
+    if (donatorDays === 0 && points === 0 && items.length === 0) {
+      const daysMatch = t.match(/(\d+)\s*days?\s*of\s*donator\s*status/i);
+      const extractedDays = daysMatch ? parseInt(daysMatch[1], 10) : 0;
+      const pointsMatch = t.match(/(\d+)\s*points/i);
+      const extractedPoints = pointsMatch ? parseInt(pointsMatch[1], 10) : 0;
+      
+      return { 
+        donatorDays: extractedDays, 
+        points: extractedPoints, 
+        items: [t.includes('Drug Pack') ? 'Drug Pack' : null, t.includes('Box of Grenades') ? 'Box of Grenades' : null].filter(Boolean) 
+      };
+    }
+
+    return { donatorDays, points, items };
+  }
     return { donatorDays, points, items };
   }
 
@@ -691,14 +701,14 @@
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
             donatorDaysGained: (() => {
-              const val = r.donatorDaysGained ?? r.referralDonatorDays ?? r.rawData?.referralDonatorDays;
+              const val = r.donatorDaysGained ?? r.referralDonatorDays ?? r.rawData?.referralDonatorDays ?? (r.rawData?.donator_days ? Number(r.rawData.donator_days) : 0);
               if (val != null && val !== 0) return val;
               const p = parseDonatorPackLog(r.title, r.rawData || r);
               const ref = parseReferralLog(r.title, r.rawData || r);
               return (p ? p.daysGained : 0) + (ref ? ref.donatorDays : 0);
             })(),
-            referralPoints: r.referralPoints || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.points : 0; })(),
-            referralItems: r.referralItems || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.items : []; })(),
+            referralPoints: r.referralPoints || (r.rawData?.points ? Number(r.rawData.points) : (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.points : 0; })()),
+            referralItems: r.referralItems?.length ? r.referralItems : (r.rawData?.item || r.rawData?.item2 ? [r.rawData.item, r.rawData.item2].filter(Boolean) : (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.items : []; })()),
             destination: resolvedDest
           };
         }));
