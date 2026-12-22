@@ -701,14 +701,14 @@
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
             donatorDaysGained: (() => {
-              const val = r.donatorDaysGained ?? r.referralDonatorDays ?? r.rawData?.referralDonatorDays ?? (r.rawData?.donator_days ? Number(r.rawData.donator_days) : 0);
+              const val = r.donatorDaysGained ?? r.referralDonatorDays ?? r.rawData?.referralDonatorDays;
               if (val != null && val !== 0) return val;
               const p = parseDonatorPackLog(r.title, r.rawData || r);
               const ref = parseReferralLog(r.title, r.rawData || r);
               return (p ? p.daysGained : 0) + (ref ? ref.donatorDays : 0);
             })(),
-            referralPoints: r.referralPoints || (r.rawData?.points ? Number(r.rawData.points) : (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.points : 0; })()),
-            referralItems: r.referralItems?.length ? r.referralItems : (r.rawData?.item || r.rawData?.item2 ? [r.rawData.item, r.rawData.item2].filter(Boolean) : (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.items : []; })()),
+            referralPoints: r.referralPoints || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.points : 0; })(),
+            referralItems: r.referralItems || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.items : []; })(),
             destination: resolvedDest
           };
         }));
