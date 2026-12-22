@@ -550,6 +550,27 @@
     return { daysGained };
   }
 
+  function parseReferralLog(title, rawData) {
+    const t = String(title || '');
+    if (!/referral/i.test(t)) return null;
+
+    // Extract donator days
+    const daysMatch = t.match(/(\d+)\s*days?\s*of\s*donator\s*status/i);
+    const donatorDays = daysMatch ? parseInt(daysMatch[1], 10) : 0;
+
+    // Extract points
+    const pointsMatch = t.match(/(\d+)\s*points/i);
+    const points = pointsMatch ? parseInt(pointsMatch[1], 10) : 0;
+
+    // Extract items (example for Drug Pack, Box of Grenades - need flexible regex)
+    // The sample text: "...rewarding you with 250 points, 31 days of donator status, a Drug Pack, and a Box of Grenades"
+    const items = [];
+    if (t.includes('Drug Pack')) items.push('Drug Pack');
+    if (t.includes('Box of Grenades')) items.push('Box of Grenades');
+
+    return { donatorDays, points, items };
+  }
+
   function normalizeLogEntry(id, raw) {
     const d = (raw && typeof raw.data === 'object' && raw.data) ? raw.data : {};
     const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
@@ -560,6 +581,7 @@
     const combatParsed = parseCombatLogEntry(title, d, category);
     const jobParsed = parseJobLogEntry(title, d, category);
     const donatorPackParsed = parseDonatorPackLog(title, d);
+    const referralParsed = parseReferralLog(title, d);
     return {
       id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
       cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
@@ -588,7 +610,9 @@
       jobStatName: jobParsed?.statName || null,
       jobNewStatTotal: jobParsed ? jobParsed.newStatTotal : 0,
       destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
-      donatorDaysGained: donatorPackParsed ? donatorPackParsed.daysGained : 0,
+      donatorDaysGained: (donatorPackParsed ? donatorPackParsed.daysGained : 0) + (referralParsed ? referralParsed.donatorDays : 0),
+      referralPoints: referralParsed ? referralParsed.points : 0,
+      referralItems: referralParsed ? referralParsed.items : [],
       rawData: d
     };
   }
@@ -626,7 +650,13 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            donatorDaysGained: r.donatorDaysGained || (() => { const p = parseDonatorPackLog(r.title, r.rawData || r); return p ? p.daysGained : 0; })(),
+            donatorDaysGained: r.donatorDaysGained || (() => {
+              const p = parseDonatorPackLog(r.title, r.rawData || r);
+              const ref = parseReferralLog(r.title, r.rawData || r);
+              return (p ? p.daysGained : 0) + (ref ? ref.donatorDays : 0);
+            })(),
+            referralPoints: r.referralPoints || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.points : 0; })(),
+            referralItems: r.referralItems || (() => { const ref = parseReferralLog(r.title, r.rawData || r); return ref ? ref.items : []; })(),
             destination: resolvedDest
           };
         }));
