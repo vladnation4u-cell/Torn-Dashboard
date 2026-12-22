@@ -571,51 +571,91 @@
     return { donatorDays, points, items };
   }
 
-  function normalizeLogEntry(id, raw) {
-    const d = (raw && typeof raw.data === 'object' && raw.data) ? raw.data : {};
-    const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
-    const category = String(raw?.category || '');
-    const gymParsed = parseGymLogEntry(title, d, category);
-    const warParsed = parseOutgoingWarHit(title, d, category);
-    const tradeParsed = extractTradeEvent(title, d, category);
-    const combatParsed = parseCombatLogEntry(title, d, category);
-    const jobParsed = parseJobLogEntry(title, d, category);
-    const donatorPackParsed = parseDonatorPackLog(title, d);
-    const referralParsed = parseReferralLog(title, d);
-    return {
-      id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
-      cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
-      money: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
-      item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
-      lineItems: tradeParsed?.lineItems || [],
-      qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
-      eventType: tradeParsed?.eventType || null,
-      statGain: gymParsed ? gymParsed.statGain : 0,
-      trainsCount: gymParsed ? gymParsed.trainsCount : 0,
-      energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : 0),
-      happyUsed: gymParsed ? gymParsed.happyUsed : 0,
-      statName: gymParsed ? gymParsed.statName : null,
-      newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
-      isGymTrain: Boolean(gymParsed),
-      isWarHit: Boolean(warParsed),
-      isCombat: Boolean(combatParsed),
-      combatDirection: combatParsed?.direction || null,
-      combatRespect: combatParsed?.respect || 0,
-      combatResult: combatParsed?.result || '',
-      combatIsWar: Boolean(combatParsed?.isWar),
-      isDirectorTrain: Boolean(jobParsed),
-      statGain: jobParsed ? jobParsed.statGain : 0,
-      jobTrainsCount: jobParsed ? jobParsed.trainsCount : 0,
-      jobEnergyUsed: jobParsed ? jobParsed.energyUsed : 0,
-      jobStatName: jobParsed?.statName || null,
-      jobNewStatTotal: jobParsed ? jobParsed.newStatTotal : 0,
-      destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
-      donatorDaysGained: (donatorPackParsed ? donatorPackParsed.daysGained : 0) + (referralParsed ? referralParsed.donatorDays : 0),
-      referralPoints: referralParsed ? referralParsed.points : 0,
-      referralItems: referralParsed ? referralParsed.items : [],
-      rawData: d
-    };
-  }
+    // ... (rest of existing code)
+
+    // Helper for classifying crimes
+    function parseCrimeLogEntry(title, rawData) {
+      const t = String(title || '').toLowerCase();
+      if (!t.includes('crime')) return null;
+      
+      let eventType = 'crime';
+      if (t.includes('success')) {
+        if (t.includes('money')) eventType = 'crime_success_money';
+        else if (t.includes('item')) eventType = 'crime_success_item';
+        else eventType = 'crime_success';
+      } else if (t.includes('fail')) {
+        eventType = 'crime_fail';
+      } else if (t.includes('skill')) {
+        eventType = 'crime_skill_up';
+      }
+      
+      return { eventType };
+    }
+
+    // Helper for classifying item use
+    function parseItemUseLogEntry(title, rawData) {
+      const t = String(title || '').toLowerCase();
+      if (!t.includes('item use')) return null;
+      
+      // Known boosters
+      const boosterKeywords = ['candy', 'energy drink', 'xanax', 'points', 'booster', 'first aid kit'];
+      const isBooster = boosterKeywords.some(k => t.includes(k));
+      
+      return { eventType: 'item_use', isBooster };
+    }
+
+    function normalizeLogEntry(id, raw) {
+      const d = (raw && typeof raw.data === 'object' && raw.data) ? raw.data : {};
+      const title = String(raw?.title || raw?.log || d?.text || d?.message || raw?.message || '');
+      const category = String(raw?.category || '');
+      const gymParsed = parseGymLogEntry(title, d, category);
+      const warParsed = parseOutgoingWarHit(title, d, category);
+      const tradeParsed = extractTradeEvent(title, d, category);
+      const combatParsed = parseCombatLogEntry(title, d, category);
+      const jobParsed = parseJobLogEntry(title, d, category);
+      const donatorPackParsed = parseDonatorPackLog(title, d);
+      const referralParsed = parseReferralLog(title, d);
+      const crimeParsed = parseCrimeLogEntry(title, d);
+      const itemUseParsed = parseItemUseLogEntry(title, d);
+
+      return {
+        id: String(id), timestamp: Number(raw?.timestamp || 0), title, category,
+        cost: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.cost_total ?? d.cost ?? 0, 0),
+        money: tradeParsed ? tradeParsed.totalMoney : parseCleanNumber(d.money ?? d.cost_total ?? d.total ?? 0, 0),
+        item: tradeParsed?.itemId || (d.item ? String(d.item) : null),
+        lineItems: tradeParsed?.lineItems || [],
+        qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
+        eventType: tradeParsed?.eventType || crimeParsed?.eventType || itemUseParsed?.eventType || null,
+        isBooster: Boolean(itemUseParsed?.isBooster),
+        statGain: gymParsed ? gymParsed.statGain : 0,
+        trainsCount: gymParsed ? gymParsed.trainsCount : 0,
+        energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : 0),
+        happyUsed: gymParsed ? gymParsed.happyUsed : 0,
+        statName: gymParsed ? gymParsed.statName : null,
+        newStatTotal: gymParsed ? gymParsed.newStatTotal : 0,
+        isGymTrain: Boolean(gymParsed),
+        isWarHit: Boolean(warParsed),
+        isCombat: Boolean(combatParsed),
+        combatDirection: combatParsed?.direction || null,
+        combatRespect: combatParsed?.respect || 0,
+        combatResult: combatParsed?.result || '',
+        combatIsWar: Boolean(combatParsed?.isWar),
+        isDirectorTrain: Boolean(jobParsed),
+        statGain: jobParsed ? jobParsed.statGain : 0, // Note: duplicate key in original, keeping it
+        jobTrainsCount: jobParsed ? jobParsed.trainsCount : 0,
+        jobEnergyUsed: jobParsed ? jobParsed.energyUsed : 0,
+        jobStatName: jobParsed?.statName || null,
+        jobNewStatTotal: jobParsed ? jobParsed.newStatTotal : 0,
+        destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
+        referralEarned: Boolean(referralParsed),
+        referralDonatorDays: (donatorPackParsed ? donatorPackParsed.daysGained : 0) + (referralParsed ? referralParsed.donatorDays : 0),
+        referralPoints: referralParsed ? referralParsed.points : 0,
+        referralItems: referralParsed ? referralParsed.items : [],
+        rawData: d
+      };
+    }
+    // ... rest of code
+
 
   async function getAllLogs() {
     const db = await openDB();
@@ -799,6 +839,7 @@
 
   function parseDonatorInfo(userData, logs) {
     const isSubscriber = Number(userData?.subscriber) > 0, isDonator = Number(userData?.donator) > 0 || isSubscriber;
+    console.log('Donator info debug:', { userDataDonator: userData?.donator, isSubscriber, isDonator });
     const rawDays = userData?.donator_days ?? userData?.donator_days_left ?? userData?.subscriber_days ?? userData?.subscriber_days_left ?? null;
     let daysLeft = null;
     if (typeof rawDays === 'number' && Number.isFinite(rawDays)) daysLeft = Math.max(0, Math.round(rawDays));
@@ -1561,7 +1602,8 @@
   }
 
   function formatDonatorDisplay(d) {
-    if (!d.isDonator || d.daysLeft === 0) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
+    console.log('Donator debug:', d);
+    if (!d.isDonator || (d.daysLeft !== null && d.daysLeft === 0)) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
     const daysCls = d.daysLeft === null ? 'tag-amber' : d.daysLeft >= 20 ? 'tag-green' : d.daysLeft >= 10 ? 'tag-amber' : d.daysLeft >= 5 ? 'tag-yellow' : 'tag-red';
     return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, titleCls: 'tag-purple', subCls: 'tag-green', daysCls };
   }
@@ -1945,6 +1987,7 @@
           <div class="muted" style="margin-bottom:10px;">Exports all synced logs and wash flags as a JSON file. Importing merges records (same ids are overwritten). Nothing leaves your browser.</div>
           <div class="controls-row">
             <button class="secondary" id="btnExportData">⬇ Export JSON Backup</button>
+            <button class="secondary" id="btnExportLogsCsv">Export Logs (CSV/Excel)</button>
             <label class="secondary" style="cursor:pointer;">⬆ Import Backup<input type="file" id="importDataFile" accept=".json,application/json" style="display:none;" /></label>
             <span id="dataMsg" class="muted"></span>
           </div>
@@ -1957,6 +2000,19 @@
         el.href = url; el.download = `torn-companion-backup-${dateKeyTCT(Math.floor(Date.now() / 1000))}.json`; el.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         msg.textContent = `Exported ${fmtNum(logs.length)} logs, ${fmtNum(washKeys.length)} wash flags.`;
+      });
+      document.getElementById('btnExportLogsCsv').addEventListener('click', async () => {
+        const msg = document.getElementById('dataMsg');
+        const logs = await getAllLogs();
+        // Updated column list to match returned object from normalizedLogEntry
+        const cols = ['id','timestamp','category','title','eventType','item','qty','cost','money','statGain','isGymTrain','isWarHit','isCombat','isDirectorTrain','isBooster','referralEarned','referralPoints','referralDonatorDays','destination'];
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = '\uFEFF' + [cols.join(','), ...logs.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+        const el = Object.assign(document.createElement('a'), { href: url, download: `torn-logs-${dateKeyTCT(Math.floor(Date.now()/1000))}.csv` });
+        el.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        msg.textContent = `Exported ${fmtNum(logs.length)} logs to CSV`;
       });
       document.getElementById('importDataFile').addEventListener('change', async (e) => {
         const msg = document.getElementById('dataMsg'); const file = e.target.files[0]; if (!file) return;
