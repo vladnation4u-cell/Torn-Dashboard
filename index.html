@@ -1531,7 +1531,7 @@
   }
 
   function formatDonatorDisplay(d) {
-    if (!d.isDonator) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
+    if (!d.isDonator || d.daysLeft === 0) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
     const daysCls = d.daysLeft === null ? 'tag-amber' : d.daysLeft >= 20 ? 'tag-green' : d.daysLeft >= 10 ? 'tag-amber' : d.daysLeft >= 5 ? 'tag-yellow' : 'tag-red';
     return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, titleCls: 'tag-purple', subCls: 'tag-green', daysCls };
   }
