@@ -648,7 +648,7 @@
         jobNewStatTotal: jobParsed ? jobParsed.newStatTotal : 0,
         destination: tradeParsed?.destination || resolveLogDestination(title, d, raw, ''),
         referralEarned: Boolean(referralParsed),
-        referralDonatorDays: (donatorPackParsed ? donatorPackParsed.daysGained : 0) + (referralParsed ? referralParsed.donatorDays : 0),
+        donatorDaysGained: (donatorPackParsed ? donatorPackParsed.daysGained : 0) + (referralParsed ? referralParsed.donatorDays : 0),
         referralPoints: referralParsed ? referralParsed.points : 0,
         referralItems: referralParsed ? referralParsed.items : [],
         rawData: d
@@ -690,7 +690,9 @@
             qty: tradeParsed?.qty || r.qty || 1,
             cost: tradeParsed ? tradeParsed.totalMoney : (r.cost || 0),
             money: tradeParsed ? tradeParsed.totalMoney : (r.money || 0),
-            donatorDaysGained: r.donatorDaysGained || (() => {
+            donatorDaysGained: (() => {
+              const val = r.donatorDaysGained ?? r.referralDonatorDays ?? r.rawData?.referralDonatorDays;
+              if (val != null && val !== 0) return val;
               const p = parseDonatorPackLog(r.title, r.rawData || r);
               const ref = parseReferralLog(r.title, r.rawData || r);
               return (p ? p.daysGained : 0) + (ref ? ref.donatorDays : 0);
@@ -2005,7 +2007,7 @@
         const msg = document.getElementById('dataMsg');
         const logs = await getAllLogs();
         // Updated column list to match returned object from normalizedLogEntry
-        const cols = ['id','timestamp','category','title','eventType','item','qty','cost','money','statGain','isGymTrain','isWarHit','isCombat','isDirectorTrain','isBooster','referralEarned','referralPoints','referralDonatorDays','destination'];
+        const cols = ['id','timestamp','category','title','eventType','item','qty','cost','money','statGain','isGymTrain','isWarHit','isCombat','isDirectorTrain','isBooster','referralEarned','referralPoints','donatorDaysGained','destination'];
         const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
         const csv = '\uFEFF' + [cols.join(','), ...logs.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
