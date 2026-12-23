@@ -218,6 +218,10 @@ const GYM_TIERS = [
     let gymName = null;
     const gymMatch = String(title || '').match(/training your [a-z]+ [\d,]+ times in (.+?)(?:[.,]|$)/i);
     if (gymMatch) gymName = gymMatch[1].trim();
+    if (!gymName && d.gym != null) {
+      const gNum = Number(d.gym);
+      gymName = TORN_GYM_IDS[gNum] || GYM_TIERS[gNum - 1]?.name || null;
+    }
 
     let skMatch = null;
     for (const sk of STAT_KEYS) {
@@ -622,7 +626,7 @@ const GYM_TIERS = [
       const t = String(title || '').toLowerCase();
       const rawItem = String(d.item || d.item_name || '').toLowerCase();
       const hay = `${t} ${rawItem}`.trim();
-      const bonBons = hay.includes('bag of bon bons');
+      const bonBons = hay.includes('bag of bon bons') || String(d.item ?? d.item_id ?? '') === '37' || resolveTornItemName(d, title).includes('bon bons');
       const boxChoc = hay.includes('box of chocolates');
       const isChocolate = bonBons || boxChoc || /\bchocolate\b/.test(hay);
       const isCandy = isChocolate || /\b(candy|lollipop|donut|cupcake|truffles?|fudge|bon bons?)\b/.test(hay);
@@ -727,7 +731,7 @@ const GYM_TIERS = [
               return iu ? {
                 isBooster: Boolean(iu.isBooster || r.isBooster),
                 isCandy: Boolean(iu.isCandy || r.isCandy),
-                isChocolate: Boolean(iu.isChocolate || r.isChocolate),
+                isChocolate: Boolean(iu.isChocolate),
                 isEdvd: Boolean(iu.isEdvd || r.isEdvd),
                 candyName: iu.candyName || r.candyName || null
               } : {};
@@ -1129,7 +1133,7 @@ const GYM_TIERS = [
         if (signupTs && toTs <= signupTs) break;
         await sleep(SYNC_SETTINGS.batchDelayMs);
       }
-      state.logs = await getAllLogs();
+      state.logs = await getAllLogs(); if (state.logs.length) { await saveLogsBatch(state.logs); }
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
       const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
       statusEl.innerHTML = `✅ <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> • Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
@@ -1410,7 +1414,7 @@ const GYM_TIERS = [
     for (const d of chrono) {
       const f = tagByKey[d.key];
       if (f.isHappyJumpBurst || f.isHappyJumpStack) continue;
-      if (d.gymTrains > 0 && d.ecstasy > 0 && (d.chocolate > 0 || d.candy >= 2)) {
+      if (d.gymTrains > 0 && d.ecstasy > 0 && (d.chocolate > 0 || d.candy > 0)) {
         f.isChocoJumpBurst = true;
       } else if (d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) {
         f.isCandyJumpBurst = true;
