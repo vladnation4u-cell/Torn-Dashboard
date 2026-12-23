@@ -1223,7 +1223,7 @@ const GYM_TIERS = [
     }
   }
 
-  function getGymProgression(curStats, latestGymId = null) {
+  function getGymProgression(curStats, latestGymId = null, activeUserId = null) {
     let idx = 0;
     const gNum = Number(latestGymId);
     if (Number.isFinite(gNum) && gNum >= 1) {
@@ -1234,15 +1234,26 @@ const GYM_TIERS = [
     }
     const currentGym = GYM_TIERS[idx], nextGym = GYM_TIERS[idx + 1] || null;
     if (!nextGym) return { currentGym, nextGym: null, pctToNext: 100, statsNeeded: 0 };
+    const uid = String(activeUserId ?? "").trim();
     let bridge = null;
-    try {
-      const saved = JSON.parse(localStorage.getItem('torn_gym_progress_override') || 'null');
-      if (saved && Number(saved.currentGymId) === Number(currentGym.id) && Number(saved.requiredE) > 0) bridge = saved;
-    } catch (_) {}
+    if (uid) {
+      try {
+        const byUser = JSON.parse(localStorage.getItem("torn_gym_progress_by_user") || "{}");
+        const mapSaved = byUser?.[uid]?.[String(currentGym.id)];
+        if (mapSaved && String(mapSaved.userId ?? uid) === uid && Number(mapSaved.requiredE) > 0) {
+          bridge = mapSaved;
+        } else {
+          const legacy = JSON.parse(localStorage.getItem("torn_gym_progress_override") || "null");
+          if (legacy && String(legacy.userId || "") === uid && Number(legacy.currentGymId) === Number(currentGym.id) && Number(legacy.requiredE) > 0) {
+            bridge = legacy;
+          }
+        }
+      } catch (_) {}
+    }
     if (bridge) {
       const curE = Math.max(0, Number(bridge.currentE) || 0);
       const reqE = Math.max(1, Number(bridge.requiredE) || 1);
-      return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE };
+      return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE, ownerUserId: uid };
     }
     return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats) };
   }
@@ -1493,7 +1504,7 @@ const GYM_TIERS = [
       return { dKey: b.dKey, day: b.day, time: b.time, dest: b.dest, item: `${qty}x ${b.itemName}`, spent: b.spent, statusLabel, statusKind };
     });
 
-    const latestGymId = logs.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).map((l)=>Number(l?.rawData?.gym ?? l?.rawData?.gym_id ?? l?.gym)).find((n)=>Number.isFinite(n)&&n>=1) ?? null; const gymProg = getGymProgression(curStats, latestGymId), chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
+    const latestGymId = logs.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).map((l)=>Number(l?.rawData?.gym ?? l?.rawData?.gym_id ?? l?.gym)).find((n)=>Number.isFinite(n)&&n>=1) ?? null; const gymProg = getGymProgression(curStats, latestGymId, u.player_id), chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
     let realGainSum = 0, realEnergySum = 0;
     for (const d of chrono) if (d.gymGain > 0 && d.gymEnergy > 0) { realGainSum += d.gymGain; realEnergySum += d.gymEnergy; }
     const happyFactor = Math.max(0.5, maxH / 2500);
