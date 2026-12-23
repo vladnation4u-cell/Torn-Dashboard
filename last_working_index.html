@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -212,12 +212,6 @@
   function parseGymLogEntry(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
     const tLow = String(title || '').toLowerCase(), cLow = String(category || '').toLowerCase();
-    
-    // Gym name extraction
-    let gymName = null;
-    const gymMatch = String(title || '').match(/training your [a-z]+ [\d,]+ times in (.+?)(?:[.,]|$)/i);
-    if (gymMatch) gymName = gymMatch[1].trim();
-
     let skMatch = null;
     for (const sk of STAT_KEYS) {
       if (d[`${sk}_increased`] !== undefined || d[`${sk}_after`] !== undefined || d[`${sk}_before`] !== undefined || tLow.includes(sk)) { skMatch = sk; break; }
@@ -226,7 +220,6 @@
     let statGain = 0;
     if (skMatch && d[`${skMatch}_increased`] !== undefined) statGain = parseCleanNumber(d[`${skMatch}_increased`], 0);
     else if (skMatch && d[`${skMatch}_after`] !== undefined && d[`${skMatch}_before`] !== undefined) statGain = Math.max(0, parseCleanNumber(d[`${skMatch}_after`], 0) - parseCleanNumber(d[`${skMatch}_before`], 0));
-    
     return {
       isGymTrain: true,
       statName: skMatch ? (skMatch.charAt(0).toUpperCase() + skMatch.slice(1)) : null,
@@ -234,8 +227,7 @@
       energyUsed: parseCleanNumber(d.energy_used ?? d.energy ?? 0, 0),
       happyUsed: parseCleanNumber(d.happy_used ?? d.happy ?? 0, 0),
       statGain,
-      newStatTotal: skMatch && d[`${skMatch}_after`] !== undefined ? parseCleanNumber(d[`${skMatch}_after`], 0) : 0,
-      gymName
+      newStatTotal: skMatch && d[`${skMatch}_after`] !== undefined ? parseCleanNumber(d[`${skMatch}_after`], 0) : 0
     };
   }
 
@@ -613,17 +605,11 @@
       const t = String(title || '').toLowerCase();
       if (!t.includes('item use')) return null;
       
-      let candyName = null, isChocolate = false, isEdvd = false, isBooster = false;
-      const chocolatePatterns = ['bag of bon bons', 'box of chocolates', 'chocolate'];
-      if (chocolatePatterns.some(p => t.includes(p))) { candyName = 'Candy/Chocolate'; isChocolate = true; }
-      else if (t.includes('candy') || t.includes('lollipop') || t.includes('donut') || t.includes('cupcake')) { candyName = 'Candy'; }
+      // Known boosters
+      const boosterKeywords = ['candy', 'energy drink', 'xanax', 'points', 'booster', 'first aid kit'];
+      const isBooster = boosterKeywords.some(k => t.includes(k));
       
-      if (t.includes('edvd') || t.includes('digital videodisc')) { isEdvd = true; }
-      
-      const boosterKeywords = ['energy drink', 'xanax', 'points', 'booster', 'first aid kit'];
-      isBooster = boosterKeywords.some(k => t.includes(k)) || isChocolate || isEdvd;
-      
-      return { eventType: 'item_use', isBooster, candyName, isChocolate, isEdvd };
+      return { eventType: 'item_use', isBooster };
     }
 
     function normalizeLogEntry(id, raw) {
@@ -648,7 +634,7 @@
         lineItems: tradeParsed?.lineItems || [],
         qty: tradeParsed?.qty || parseCleanInt(d.quantity ?? d.qty ?? d.amount ?? 1, 1),
         eventType: tradeParsed?.eventType || crimeParsed?.eventType || itemUseParsed?.eventType || null,
-        isBooster: Boolean(itemUseParsed?.isBooster), isCandy: Boolean(itemUseParsed?.isCandy), isChocolate: Boolean(itemUseParsed?.isChocolate), isEdvd: Boolean(itemUseParsed?.isEdvd), candyName: itemUseParsed?.candyName || null, gymName: gymParsed?.gymName || null,
+        isBooster: Boolean(itemUseParsed?.isBooster),
         statGain: gymParsed ? gymParsed.statGain : 0,
         trainsCount: gymParsed ? gymParsed.trainsCount : 0,
         energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : 0),
@@ -706,17 +692,6 @@
             energyUsed: gymParsed ? gymParsed.energyUsed : (warParsed ? warParsed.energyUsed : (r.energyUsed || 0)),
             happyUsed: gymParsed ? gymParsed.happyUsed : (r.happyUsed || 0),
             newStatTotal: gymParsed ? gymParsed.newStatTotal : (r.newStatTotal || 0),
-                        gymName: gymParsed?.gymName || r.gymName || null,
-            ...(() => {
-              const iu = parseItemUseLogEntry(r.title, r.rawData || r);
-              return iu ? {
-                isBooster: Boolean(iu.isBooster || r.isBooster),
-                isCandy: Boolean(iu.isCandy || r.isCandy),
-                isChocolate: Boolean(iu.isChocolate || r.isChocolate),
-                isEdvd: Boolean(iu.isEdvd || r.isEdvd),
-                candyName: iu.candyName || r.candyName || null
-              } : {};
-            })(),
             eventType: tradeParsed?.eventType || r.eventType || null,
             item: tradeParsed?.itemId || r.item || null,
             lineItems: tradeParsed?.lineItems?.length ? tradeParsed.lineItems : (r.lineItems || []),
@@ -1379,7 +1354,7 @@
     const spikeThreshold = Math.max(maxE * estGainPerE * 2.5, 250);
 
     const tagByKey = {};
-    for (const d of chrono) tagByKey[d.key] = { isApiWarDay: state.warDateKeys.has(d.key), isWarStack: false, isHappyJumpStack: false, isHappyJumpBurst: false, isChocoJumpBurst: false, isCandyJumpBurst: false, isXanStack: false, isNaturalERegen: false };
+    for (const d of chrono) tagByKey[d.key] = { isApiWarDay: state.warDateKeys.has(d.key), isWarStack: false, isHappyJumpStack: false, isHappyJumpBurst: false, isCandyJumpBurst: false, isXanStack: false, isNaturalERegen: false };
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       if (d.gymTrains > 0 && d.gymGain >= spikeThreshold && d.edvd >= 5 && d.ecstasy >= 1 && (d.gymEnergy + d.xanaxEnergy) >= 900) {
@@ -1827,7 +1802,7 @@
       const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
+          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
           <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="tag-blue">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${don.main} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
