@@ -117,7 +117,61 @@
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
   const SYNC_SETTINGS = { quickSyncBatches: 12, fullSyncMaxBatches: 250, batchDelayMs: 350, rateLimitWaitSec: 32, maxRetries: 3 };
 
-  const TORN_GYM_IDS = { 1: "Premier Fitness", 2: "Average Joes", 3: "Woody's Workout Club", 4: "Beach Bums", 5: "Deep Burn", 6: "Apollo Gym", 7: "Gunrange", 8: "Total Fitness", 9: "Arnold's", 10: "George's", 11: "Punching Bag", 12: "Balboas' Gym", 13: "Frontline Fitness", 14: "Fission Fitness", 15: "Aegis", 16: "ESSENTIALS", 17: "REBOUND", 18: "ELITE" };
+  const TORN_GYM_IDS = {
+  1: "Premier Fitness", 2: "Average Joes", 3: "Woody's Workout Club", 4: "Beach Bods",
+  5: "Silver Gym", 6: "Pour Femme", 7: "Davies Den", 8: "Global Gym",
+  9: "Knuckle Heads", 10: "Pioneer Fitness", 11: "Anabolic Anomalies", 12: "Core",
+  13: "Racing Fitness", 14: "Complete Cardio", 15: "Legs, Bums and Tums", 16: "Deep Burn",
+  17: "Apollo Gym", 18: "Gun Shop", 19: "Force Training", 20: "Cha Cha's",
+  21: "Atlas", 22: "Last Round", 23: "The Edge", 24: "George's",
+  25: "Balboas Gym", 26: "Frontline Fitness", 27: "Gym 3000", 28: "Mr. Isoyamas",
+  29: "Total Rebound", 30: "Elites", 31: "The Sports Science Lab", 32: "Unknown",
+  33: "The Jail Gym"
+};
+
+const TORN_FLIGHT_IDS = {
+  1: "Torn",
+  2: "Mexico",
+  3: "Cayman Islands",
+  4: "Canada",
+  5: "Japan",
+  6: "Hawaii",
+  7: "United Kingdom",
+  8: "Argentina",
+  9: "Switzerland",
+  10: "China",
+  11: "United Arab Emirates",
+  12: "South Africa"
+};
+
+const TORN_FLIGHT_DESTINATIONS = {
+  torn: "Torn",
+  mexico: "Mexico",
+  "cayman islands": "Cayman Islands", cayman: "Cayman Islands", "george town": "Cayman Islands",
+  canada: "Canada",
+  hawaii: "Hawaii", honolulu: "Hawaii",
+  "united kingdom": "United Kingdom", uk: "United Kingdom", london: "United Kingdom",
+  argentina: "Argentina", "buenos aires": "Argentina",
+  switzerland: "Switzerland", zurich: "Switzerland",
+  japan: "Japan", tokyo: "Japan",
+  china: "China",
+  "united arab emirates": "United Arab Emirates", uae: "United Arab Emirates", dubai: "United Arab Emirates",
+  "south africa": "South Africa"
+};
+
+function resolveFlightDestination(input) {
+  if (input == null || input === "") return null;
+  if (typeof input === "number" || /^\d+$/.test(String(input).trim())) {
+    const id = Number(input);
+    return TORN_FLIGHT_IDS[id] || ("Area #" + id);
+  }
+  const cleaned = String(input).trim().toLowerCase().replace(/^(in|to|from)\s+/i, "").replace(/\s+/g, " ");
+  if (TORN_FLIGHT_DESTINATIONS[cleaned]) return TORN_FLIGHT_DESTINATIONS[cleaned];
+  for (const [k, v] of Object.entries(TORN_FLIGHT_DESTINATIONS)) {
+    if (cleaned.includes(k)) return v;
+  }
+  return String(input).trim();
+}
 const GYM_TIERS = [
     { name: 'Premier Fitness', reqStats: 0 }, { name: 'Low Cost Gym', reqStats: 200 }, { name: 'Average Joes', reqStats: 500 },
     { name: 'Woody’s Workout Club', reqStats: 1000 }, { name: 'Beach Workout', reqStats: 2000 }, { name: 'Pour Homme', reqStats: 2800 },
