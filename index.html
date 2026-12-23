@@ -1373,7 +1373,7 @@ const GYM_TIERS = [
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
       const dKey = dateKeyTCT(l.timestamp), dLabel = fmtDateTCT(l.timestamp), tLabel = fmtTimeTCT(l.timestamp);
-      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymName: null, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, refills: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, jumpWindows: {}, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
+      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymName: null, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, refills: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, jumpWindows: {}, candyItems: {}, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
       const t = String(l.title || '').toLowerCase(), dObj = l.rawData || {};
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
@@ -1406,7 +1406,8 @@ const GYM_TIERS = [
         dayMap[dKey].ods++; odEvents.push({ day: dLabel, time: tLabel, dKey, title: l.title });
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId); const useLot = consumeItemLot(uKey, usedAmount, 'consumed', 0); consumptionSpendTotal += useLot.costBasis; consumptionQtyTotal += usedAmount;
-        const usedName = resolveItemName(uKey).toLowerCase();
+        const rawUsedName = resolveItemName(uKey);
+        const usedName = rawUsedName.toLowerCase();
         const isChocName = /\b(chocolate|bon bons?|box of chocolates)\b/.test(usedName) || /\b(chocolate|bon bons?|box of chocolates)\b/.test(t);
         const isCandyName = isChocName || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(usedName) || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(t);
         const isEdvdName = /\b(e-?dvd|dvd)\b/.test(usedName) || /\b(e-?dvd|dvd)\b/.test(t);
@@ -1414,8 +1415,17 @@ const GYM_TIERS = [
         if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
         else if (isEdvdName) { dayMap[dKey].edvd += usedAmount; }
-        else if (isChocName) { dayMap[dKey].chocolate += usedAmount; dayMap[dKey].candy += usedAmount; }
-        else if (isCandyName) { dayMap[dKey].candy += usedAmount; }
+        else if (isChocName) {
+          dayMap[dKey].chocolate += usedAmount;
+          dayMap[dKey].candy += usedAmount;
+          const _cLabel = (rawUsedName && !/^item\s*#?\d+$/i.test(rawUsedName)) ? rawUsedName : 'Chocolate';
+          dayMap[dKey].candyItems[_cLabel] = (dayMap[dKey].candyItems[_cLabel] || 0) + usedAmount;
+        }
+        else if (isCandyName) {
+          dayMap[dKey].candy += usedAmount;
+          const _cLabel = (rawUsedName && !/^item\s*#?\d+$/i.test(rawUsedName)) ? rawUsedName : 'Candy';
+          dayMap[dKey].candyItems[_cLabel] = (dayMap[dKey].candyItems[_cLabel] || 0) + usedAmount;
+        }
         else if (isBoosterName) { dayMap[dKey].boosters += usedAmount; }
         const _jwA = toTctQuarterWindow(dKey, tLabel);
         if (_jwA) { const _w = dayMap[dKey].jumpWindows[_jwA] || (dayMap[dKey].jumpWindows[_jwA] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) _w.xanax += usedAmount; else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) _w.ecstasy += usedAmount; else if (isEdvdName) _w.edvd += usedAmount; else if (isChocName) { _w.chocolate += usedAmount; _w.candy += usedAmount; } else if (isCandyName) _w.candy += usedAmount; else if (isBoosterName) _w.boosters += usedAmount; _w.ts.push(tLabel); }
@@ -1618,7 +1628,12 @@ const GYM_TIERS = [
       if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
       if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
       if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
-      if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`); else if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
+      const candyEntries = Object.entries(d.candyItems || {}).filter(([, c]) => c > 0);
+      if (candyEntries.length) {
+        for (const [cName, cQty] of candyEntries) drugsBoostersList.push(`${cQty}x ${cName}`);
+      } else {
+        if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`); else if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
+      }
       if (d.boosters > 0) drugsBoostersList.push(`${d.boosters}x Booster`);
       if ((d.refills || 0) > 0) drugsBoostersList.push(`${d.refills}x Refill`);
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
