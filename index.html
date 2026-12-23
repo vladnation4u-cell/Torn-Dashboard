@@ -117,7 +117,8 @@
   const STAT_KEYS = ['strength', 'defense', 'speed', 'dexterity'];
   const SYNC_SETTINGS = { quickSyncBatches: 12, fullSyncMaxBatches: 250, batchDelayMs: 350, rateLimitWaitSec: 32, maxRetries: 3 };
 
-  const GYM_TIERS = [
+  const TORN_GYM_IDS = { 1: "Premier Fitness", 2: "Average Joes", 3: "Woody's Workout Club", 4: "Beach Bums", 5: "Deep Burn", 6: "Apollo Gym", 7: "Gunrange", 8: "Total Fitness", 9: "Arnold's", 10: "George's", 11: "Punching Bag", 12: "Balboas' Gym", 13: "Frontline Fitness", 14: "Fission Fitness", 15: "Aegis", 16: "ESSENTIALS", 17: "REBOUND", 18: "ELITE" };
+const GYM_TIERS = [
     { name: 'Premier Fitness', reqStats: 0 }, { name: 'Low Cost Gym', reqStats: 200 }, { name: 'Average Joes', reqStats: 500 },
     { name: 'Woody’s Workout Club', reqStats: 1000 }, { name: 'Beach Workout', reqStats: 2000 }, { name: 'Pour Homme', reqStats: 2800 },
     { name: 'Total Fitness', reqStats: 4800 }, { name: 'Frontline Fitness', reqStats: 7200 }, { name: 'Gym 3000', reqStats: 10000 },
@@ -609,6 +610,13 @@
     }
 
     // Helper for classifying item use
+    function resolveTornItemName(rawData, title) {
+      const d = (rawData && typeof rawData === 'object') ? rawData : {};
+      const id = d.item ?? d.item_id ?? null;
+      const idStr = id != null ? String(id) : '';
+      const catName = idStr && state.itemsCatalog?.[idStr]?.name ? String(state.itemsCatalog[idStr].name) : '';
+      return (d.item_name || catName || title || '').toString().toLowerCase();
+    }
     function parseItemUseLogEntry(title, rawData = {}) {
       const d = (rawData && typeof rawData === 'object') ? rawData : {};
       const t = String(title || '').toLowerCase();
@@ -1851,7 +1859,7 @@
       const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
+          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.dailyRows.find(r => r.gymName)?.gymName || a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
           <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="tag-blue">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${don.main} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
