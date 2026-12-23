@@ -1234,7 +1234,17 @@ const GYM_TIERS = [
     }
     const currentGym = GYM_TIERS[idx], nextGym = GYM_TIERS[idx + 1] || null;
     if (!nextGym) return { currentGym, nextGym: null, pctToNext: 100, statsNeeded: 0 };
-    return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, ((Math.max(0, curStats - currentGym.reqStats)) / Math.max(1, nextGym.reqStats - currentGym.reqStats)) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats) };
+    let bridge = null;
+    try {
+      const saved = JSON.parse(localStorage.getItem('torn_gym_progress_override') || 'null');
+      if (saved && Number(saved.currentGymId) === Number(currentGym.id) && Number(saved.requiredE) > 0) bridge = saved;
+    } catch (_) {}
+    if (bridge) {
+      const curE = Math.max(0, Number(bridge.currentE) || 0);
+      const reqE = Math.max(1, Number(bridge.requiredE) || 1);
+      return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE };
+    }
+    return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats) };
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
@@ -1611,7 +1621,7 @@ const GYM_TIERS = [
       gainDiffText: `Pace: ~${fmtGain(estGainPerE)} stats/E (${gainPerESource}, ${maxE}E cap • ${propInfo.propertyName} ${fmtNum(maxH)}H).`,
       actionHeadline, actionDetail
     };
-    const unlockSuggestion = gymProg.nextGym ? `Train ${activeTrainStat} in ${gymProg.currentGym.name} toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} stats left; ${gymProg.pctToNext.toFixed(1)}% done).` : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
+    const unlockSuggestion = gymProg.nextGym ? `Train ${activeTrainStat} in ${gymProg.currentGym.name} toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} stats left; ${gymProg.pctToNext == null ? "energy sync needed" : `${gymProg.pctToNext.toFixed(1)}% done`}).` : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
 
     const odRatePct = totalXanax > 0 ? (odEvents.length / totalXanax) * 100 : 0;
     const odSurvivalFactor = Math.max(0.75, 1 - (odRatePct / 100) * 0.5);
@@ -1892,7 +1902,7 @@ const GYM_TIERS = [
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
+          <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "—" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Current Path (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Optimized Potential (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
@@ -1952,7 +1962,7 @@ const GYM_TIERS = [
       const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.dailyRows.find(r => r.gymName)?.gymName || a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext.toFixed(1)}% to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
+          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.dailyRows.find(r => r.gymName)?.gymName || a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "—" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
           <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="tag-blue">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${don.main} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
