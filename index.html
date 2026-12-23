@@ -1223,6 +1223,12 @@ const GYM_TIERS = [
     }
   }
 
+  function toTctQuarterWindow(dKey, tLabel) {
+    const m = String(tLabel || '').match(/^(\d{2}):(\d{2}):(\d{2})/);
+    if (!m || !dKey) return null;
+    const q = Math.floor(Number(m[2]) / 15) * 15;
+    return `${dKey}T${m[1]}:${String(q).padStart(2, '0')}`;
+  }
   function getGymProgression(curStats, latestGymId = null, activeUserId = null) {
     let idx = 0;
     const gNum = Number(latestGymId);
@@ -1367,7 +1373,7 @@ const GYM_TIERS = [
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
       const dKey = dateKeyTCT(l.timestamp), dLabel = fmtDateTCT(l.timestamp), tLabel = fmtTimeTCT(l.timestamp);
-      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymName: null, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
+      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymName: null, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, refills: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, jumpWindows: {}, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
       const t = String(l.title || '').toLowerCase(), dObj = l.rawData || {};
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
@@ -1382,6 +1388,11 @@ const GYM_TIERS = [
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
       const isItemUseLog = t.startsWith('item use') || t.startsWith('drug use') || (t.includes('use') && !t.includes('refill') && !t.includes('energy') && usedItemId !== undefined);
+      if (!isItemUseLog && /\b(refill|points?\s*refill|energy\s*refill)\b/.test(t)) {
+        dayMap[dKey].refills += usedAmount;
+        const _jwRef = toTctQuarterWindow(dKey, tLabel);
+        if (_jwRef) { const _w = dayMap[dKey].jumpWindows[_jwRef] || (dayMap[dKey].jumpWindows[_jwRef] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); _w.refills += usedAmount; _w.ts.push(tLabel); }
+      }
 
       if (gymParsed) {
         const gain = Number(gymParsed.statGain) || 0;
@@ -1389,27 +1400,38 @@ const GYM_TIERS = [
         dayMap[dKey].gymLogEntries++; dayMap[dKey].gymGain += gain;
         dayMap[dKey].gymEnergy += Number(gymParsed.energyUsed) || 0; dayMap[dKey].happyUsed += Number(gymParsed.happyUsed) || 0;
         if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) dayMap[dKey].statBreakdown[gymParsed.statName] += gain; if (gymParsed.gymName) dayMap[dKey].gymName = gymParsed.gymName;
+        const _jwGym = toTctQuarterWindow(dKey, tLabel);
+        if (_jwGym) { const _w = dayMap[dKey].jumpWindows[_jwGym] || (dayMap[dKey].jumpWindows[_jwGym] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); _w.trains += Math.max(1, Number(gymParsed.trainsCount) || 1); _w.energy += Number(gymParsed.energyUsed) || 0; _w.ts.push(tLabel); }
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++; odEvents.push({ day: dLabel, time: tLabel, dKey, title: l.title });
       } else if (isItemUseLog && usedItemId) {
         const uKey = String(usedItemId); const useLot = consumeItemLot(uKey, usedAmount, 'consumed', 0); consumptionSpendTotal += useLot.costBasis; consumptionQtyTotal += usedAmount;
         const usedName = resolveItemName(uKey).toLowerCase();
+        const isChocName = /\b(chocolate|bon bons?|box of chocolates)\b/.test(usedName) || /\b(chocolate|bon bons?|box of chocolates)\b/.test(t);
+        const isCandyName = isChocName || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(usedName) || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(t);
+        const isEdvdName = /\b(e-?dvd|dvd)\b/.test(usedName) || /\b(e-?dvd|dvd)\b/.test(t);
+        const isBoosterName = /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon|first aid)\b/.test(usedName) || /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon|first aid)\b/.test(t);
         if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
-        else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
-        else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
-        else if (usedName.includes('feathery') || usedName.includes('can')) { dayMap[dKey].boosters += usedAmount; }
+        else if (isEdvdName) { dayMap[dKey].edvd += usedAmount; }
+        else if (isChocName) { dayMap[dKey].chocolate += usedAmount; dayMap[dKey].candy += usedAmount; }
+        else if (isCandyName) { dayMap[dKey].candy += usedAmount; }
+        else if (isBoosterName) { dayMap[dKey].boosters += usedAmount; }
+        const _jwA = toTctQuarterWindow(dKey, tLabel);
+        if (_jwA) { const _w = dayMap[dKey].jumpWindows[_jwA] || (dayMap[dKey].jumpWindows[_jwA] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) _w.xanax += usedAmount; else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) _w.ecstasy += usedAmount; else if (isEdvdName) _w.edvd += usedAmount; else if (isChocName) { _w.chocolate += usedAmount; _w.candy += usedAmount; } else if (isCandyName) _w.candy += usedAmount; else if (isBoosterName) _w.boosters += usedAmount; _w.ts.push(tLabel); }
       } else if (l.eventType === 'item_use' || l.isEdvd || l.isCandy || l.isChocolate || l.isBooster || t.startsWith('item use') || t.startsWith('drug use')) {
         const qty = Math.max(1, Number(l.qty || usedAmount || 1));
-        const isBon = l.isChocolate || l.candyName === 'Bag of Bon Bons' || l.candyName === 'Box of Chocolates' || t.includes('bon bons') || t.includes('chocolate');
-        const isEd  = l.isEdvd || t.includes('e-dvd') || t.includes('edvd') || t.includes('dvd');
-        const isCnd = l.isCandy || isBon || t.includes('candy') || t.includes('lollipop') || t.includes('donut') || t.includes('cupcake');
-        const isBst = l.isBooster || isEd || isCnd || t.includes('booster') || t.includes('energy drink') || t.includes('can of ') || t.includes('feathery');
+        const isBon = Boolean(l.isChocolate || l.candyName === 'Bag of Bon Bons' || l.candyName === 'Box of Chocolates' || /\b(bon bons?|chocolate)\b/.test(t));
+        const isEd  = Boolean(l.isEdvd || /\b(e-?dvd|dvd)\b/.test(t));
+        const isCnd = Boolean(l.isCandy || isBon || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(t));
+        const isBst = Boolean(l.isBooster || /\b(booster|energy drink|can of [a-z]+|feathery)\b/.test(t));
         if (t.includes('xanax')) { dayMap[dKey].xanax += qty; dayMap[dKey].xanaxEnergy += 250 * qty; totalXanax += qty; }
         if (t.includes('ecstasy')) { dayMap[dKey].ecstasy += qty; totalEcstasy += qty; }
-        if (isEd) { dayMap[dKey].edvd += qty; dayMap[dKey].boosters += qty; }
-        if (isBon) { dayMap[dKey].chocolate += qty; dayMap[dKey].candy += qty; dayMap[dKey].boosters += qty; }
-        else if (isCnd) { dayMap[dKey].candy += qty; dayMap[dKey].boosters += qty; }
+        if (isEd) { dayMap[dKey].edvd += qty; }
+        if (isBon) { dayMap[dKey].chocolate += qty; dayMap[dKey].candy += qty; }
+        const _jwB = toTctQuarterWindow(dKey, tLabel);
+        if (_jwB) { const _w = dayMap[dKey].jumpWindows[_jwB] || (dayMap[dKey].jumpWindows[_jwB] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (t.includes('xanax')) _w.xanax += qty; if (t.includes('ecstasy')) _w.ecstasy += qty; if (isEd) _w.edvd += qty; if (isBon) { _w.chocolate += qty; _w.candy += qty; } else if (isCnd) _w.candy += qty; if (isBst) _w.boosters += qty; _w.ts.push(tLabel); }
+        else if (isCnd) { dayMap[dKey].candy += qty; }
         else if (isBst) { dayMap[dKey].boosters += qty; }
       } else if (warParsed) {
         dayMap[dKey].warHitCount++;
@@ -1555,7 +1577,7 @@ const GYM_TIERS = [
     }
 
     const dailyRows = chrono.slice().reverse().map((d) => {
-      const flags = tagByKey[d.key], totalEnergyTracked = d.gymEnergy + d.xanaxEnergy, usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters) > 0;
+      const flags = tagByKey[d.key], totalEnergyTracked = d.gymEnergy + d.xanaxEnergy, usedDrugOrBooster = (d.xanax + d.ecstasy + d.boosters + (d.refills || 0)) > 0;
       const usedCandyOrEcstasyWithoutStack = !flags.isHappyJumpStack && !flags.isHappyJumpBurst && !flags.isCandyJumpBurst && !flags.isXanStack && !flags.isWarStack && (d.candy > 0 || d.ecstasy > 0);
       let stackState = flags.isWarStack ? 'war_stack' : ((flags.isHappyJumpStack || flags.isHappyJumpBurst) ? 'hj_stack' : (flags.isCandyJumpBurst ? 'cj_jump' : (flags.isXanStack ? 'xan_stack' : 'none')));
       let bucket = 'on_target', statusType = 'matched', statusText = 'On target for suggestions';
@@ -1597,7 +1619,7 @@ const GYM_TIERS = [
       if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
       if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
       if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`); else if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
-      if (d.boosters > (d.edvd + d.candy)) drugsBoostersList.push(`${d.boosters - d.edvd - d.candy}x Booster`);
+      if (d.boosters > 0) drugsBoostersList.push(`${d.boosters}x Booster`);
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
       const ehParts = []; if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`); if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
