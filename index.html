@@ -609,21 +609,28 @@
     }
 
     // Helper for classifying item use
-    function parseItemUseLogEntry(title, rawData) {
+    function parseItemUseLogEntry(title, rawData = {}) {
+      const d = (rawData && typeof rawData === 'object') ? rawData : {};
       const t = String(title || '').toLowerCase();
-      if (!t.includes('item use')) return null;
-      
-      let candyName = null, isChocolate = false, isEdvd = false, isBooster = false;
-      const chocolatePatterns = ['bag of bon bons', 'box of chocolates', 'chocolate'];
-      if (chocolatePatterns.some(p => t.includes(p))) { candyName = 'Candy/Chocolate'; isChocolate = true; }
-      else if (t.includes('candy') || t.includes('lollipop') || t.includes('donut') || t.includes('cupcake')) { candyName = 'Candy'; }
-      
-      if (t.includes('edvd') || t.includes('digital videodisc')) { isEdvd = true; }
-      
-      const boosterKeywords = ['energy drink', 'xanax', 'points', 'booster', 'first aid kit'];
-      isBooster = boosterKeywords.some(k => t.includes(k)) || isChocolate || isEdvd;
-      
-      return { eventType: 'item_use', isBooster, candyName, isChocolate, isEdvd };
+      const rawItem = String(d.item || d.item_name || '').toLowerCase();
+      const hay = `${t} ${rawItem}`.trim();
+      const bonBons = hay.includes('bag of bon bons');
+      const boxChoc = hay.includes('box of chocolates');
+      const isChocolate = bonBons || boxChoc || /\bchocolate\b/.test(hay);
+      const isCandy = isChocolate || /\b(candy|lollipop|donut|cupcake|truffles?|fudge|bon bons?)\b/.test(hay);
+      const isEdvd = /\b(e-?dvd|dvd|digital videodisc)\b/.test(hay);
+      const isEcstasy = /\b(ecstasy|xtc)\b/.test(t) && /\b(took|used|ate|consumed)\b/.test(t);
+      const isXanax = /\bxanax\b/.test(hay);
+      const boosterKeywords = ['energy drink', 'can of ', 'feathery hotel coupon', 'booster', 'first aid kit', 'cd ', 'cooldown'];
+      const isBooster = isChocolate || isEdvd || boosterKeywords.some(k => hay.includes(k));
+      const isItemUse = t.includes('item use') || /\b(ate|used|consumed|watched)\b/.test(t) || isCandy || isEdvd || isBooster;
+      if (!isItemUse && !isXanax && !isEcstasy) return null;
+      let candyName = null;
+      if (bonBons) candyName = 'Bag of Bon Bons';
+      else if (boxChoc) candyName = 'Box of Chocolates';
+      else if (isChocolate) candyName = 'Chocolate';
+      else if (isCandy) candyName = 'Candy';
+      return { eventType: 'item_use', isBooster, isCandy, isChocolate, isEdvd, isEcstasy, isXanax, candyName };
     }
 
     function normalizeLogEntry(id, raw) {
@@ -1244,7 +1251,7 @@
 
     for (const l of logs.slice().sort((a, b) => a.timestamp - b.timestamp)) {
       const dKey = dateKeyTCT(l.timestamp), dLabel = fmtDateTCT(l.timestamp), tLabel = fmtTimeTCT(l.timestamp);
-      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
+      if (!dayMap[dKey]) dayMap[dKey] = { key: dKey, day: dLabel, gymName: null, gymTrains: 0, gymLogEntries: 0, gymGain: 0, gymEnergy: 0, happyUsed: 0, xanaxEnergy: 0, xanax: 0, ecstasy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, ods: 0, warEnergySpent: 0, warHitCount: 0, statBreakdown: { Strength: 0, Defense: 0, Speed: 0, Dexterity: 0 } };
       const t = String(l.title || '').toLowerCase(), dObj = l.rawData || {};
       const gymParsed = parseGymLogEntry(l.title, dObj, l.category);
       const warParsed = parseOutgoingWarHit(l.title, dObj, l.category);
@@ -1265,7 +1272,7 @@
         dayMap[dKey].gymTrains += Math.max(1, Number(gymParsed.trainsCount) || 1);
         dayMap[dKey].gymLogEntries++; dayMap[dKey].gymGain += gain;
         dayMap[dKey].gymEnergy += Number(gymParsed.energyUsed) || 0; dayMap[dKey].happyUsed += Number(gymParsed.happyUsed) || 0;
-        if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) dayMap[dKey].statBreakdown[gymParsed.statName] += gain;
+        if (gymParsed.statName && dayMap[dKey].statBreakdown[gymParsed.statName] !== undefined) dayMap[dKey].statBreakdown[gymParsed.statName] += gain; if (gymParsed.gymName) dayMap[dKey].gymName = gymParsed.gymName;
       } else if (t.includes('overdose') || /\bod\b/.test(t)) {
         dayMap[dKey].ods++; odEvents.push({ day: dLabel, time: tLabel, dKey, title: l.title });
       } else if (isItemUseLog && usedItemId) {
@@ -1276,6 +1283,12 @@
         else if (usedName.includes('edvd') || usedName.includes('dvd')) { dayMap[dKey].edvd += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('candy') || usedName.includes('lollipop') || usedName.includes('donut') || usedName.includes('cupcake') || usedName.includes('chocolate')) { dayMap[dKey].candy += usedAmount; dayMap[dKey].boosters += usedAmount; }
         else if (usedName.includes('feathery') || usedName.includes('can')) { dayMap[dKey].boosters += usedAmount; }
+      } else if (l.isEdvd || l.isCandy || l.isChocolate || l.isBooster) {
+        const qty = Math.max(1, Number(l.qty || 1));
+        if (l.isEdvd) { dayMap[dKey].edvd += qty; dayMap[dKey].boosters += qty; }
+        if (l.isChocolate) { dayMap[dKey].chocolate += qty; dayMap[dKey].candy += qty; dayMap[dKey].boosters += qty; }
+        else if (l.isCandy) { dayMap[dKey].candy += qty; dayMap[dKey].boosters += qty; }
+        else if (l.isBooster) { dayMap[dKey].boosters += qty; }
       } else if (warParsed) {
         dayMap[dKey].warHitCount++;
         dayMap[dKey].warEnergySpent += warParsed.energyUsed;
@@ -1386,7 +1399,15 @@
         tagByKey[d.key].isHappyJumpBurst = true;
       }
     }
-    for (const d of chrono) if (!tagByKey[d.key].isHappyJumpBurst && !tagByKey[d.key].isHappyJumpStack && d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) tagByKey[d.key].isCandyJumpBurst = true;
+    for (const d of chrono) {
+      const f = tagByKey[d.key];
+      if (f.isHappyJumpBurst || f.isHappyJumpStack) continue;
+      if (d.gymTrains > 0 && d.ecstasy > 0 && (d.chocolate > 0 || d.candy >= 2)) {
+        f.isChocoJumpBurst = true;
+      } else if (d.candy > 0 && (d.ecstasy > 0 || d.gymEnergy >= 500 || d.xanax > 0)) {
+        f.isCandyJumpBurst = true;
+      }
+    }
     for (let i = 0; i < chrono.length; i++) {
       const d = chrono[i];
       const hasWarActivity = d.warEnergySpent > 0 || d.warHitCount >= 3 || tagByKey[d.key].isApiWarDay;
@@ -1422,6 +1443,9 @@
       } else if (flags.isWarStack) {
         statusType = 'war';
         statusText = `On target — War stack (${d.xanax}x Xan, ${fmtNum(totalEnergyTracked)}E tracked)`;
+      } else if (flags.isChocoJumpBurst) {
+        statusType = 'cj';
+        statusText = `On target — Choco Jump (${d.chocolate || d.candy}x Choc/Candy, ${d.ecstasy}x Ecstasy, ${fmtNum(d.gymEnergy)}E)`;
       } else if (flags.isCandyJumpBurst) {
         statusText = `On target — Candy Jump (${d.candy}x Candy, ${d.ecstasy}x Ecstasy, ${fmtNum(d.gymEnergy)}E)`;
       } else if (flags.isXanStack && d.gymTrains === 0) {
@@ -1436,7 +1460,7 @@
       } else if (usedCandyOrEcstasyWithoutStack) {
         bucket = 'missed_gains';
         statusType = 'suggest';
-        statusText = 'Used Candy/Ecstasy without stacking — stack Xanax/energy first for higher gains';
+        statusText = 'Candy/Ecstasy logged without a Xanax stack — check booster CD & happy cap before next jump';
       } else if (d.gymTrains > 0 && !usedDrugOrBooster && !hasCdNow) {
         bucket = 'missed_gains';
         statusType = 'suggest';
@@ -1450,7 +1474,7 @@
       if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
       if (d.ecstasy > 0) drugsBoostersList.push(`${d.ecstasy}x Ecstasy`);
       if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
-      if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
+      if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`); else if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
       if (d.boosters > (d.edvd + d.candy)) drugsBoostersList.push(`${d.boosters - d.edvd - d.candy}x Booster`);
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
@@ -1874,9 +1898,11 @@
             let badges = '';
             if (r.isWarStack) badges += `<span class="badge badge-war">War Stack</span>`;
             if (r.isHappyJumpStack || r.isHappyJumpBurst) badges += `<span class="badge badge-hj">Happy Jump</span>`;
+            if (r.isChocoJumpBurst) badges += `<span class="badge badge-cj">Choco Jump</span>`;
             if (r.isCandyJumpBurst) badges += `<span class="badge badge-cj">Candy Jump</span>`;
             if (r.isNaturalERegen) badges += `<span class="badge badge-regen">Natural E Regen</span>`;
             if (r.isXanStack) badges += `<span class="badge badge-blue">Xan Stack</span>`;
+            if (r.gymName) badges += `<span class="muted" style="font-size:11px;">${r.gymName}</span>`;
 
             let primaryAction = `Train ${a.statAdvice.recommendedStat}`;
             if (r.isHappyJumpBurst) {
@@ -1890,7 +1916,7 @@
             } else if (r.stackState !== 'none') {
               primaryAction = `On target (${r.xanax}x Xan, ${fmtNum(r.totalEnergyTracked)}E)`;
             } else if (a.hasBoosterCdNow) {
-              primaryAction = `Wait Booster CD (${fmtCd(a.liveBoosterCd)})`;
+              primaryAction = `Train ${a.statAdvice.recommendedStat} (Booster CD ${fmtCd(a.liveBoosterCd)})`;
             }
 
             const statusCls = r.statusType === 'matched' ? 'tag-green' : (r.statusType === 'war' ? 'tag-amber' : (r.statusType === 'hj' ? 'tag-purple' : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
@@ -2227,6 +2253,25 @@
     }
 
     renderPage();
+
+    const pollLiveVitals = async () => {
+      if (document.hidden || state.stopRequested) return;
+      const key = document.getElementById('apiKey')?.value?.trim();
+      if (!key || !state.user) return;
+      try {
+        const res = await fetch(`https://api.torn.com/user/?selections=bars,cooldowns&key=${encodeURIComponent(key)}`, { cache: 'no-store' });
+        if (!res.ok || res.status === 429) return;
+        const d = await res.json();
+        if (d?.error) return;
+        if (d.energy) state.user.energy = d.energy;
+        if (d.happy) state.user.happy = d.happy;
+        if (d.life) state.user.life = d.life;
+        if (d.cooldowns) state.user.cooldowns = d.cooldowns;
+        renderLiveTopStrip(computeAnalytics());
+      } catch {}
+    };
+    setInterval(pollLiveVitals, 45000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLiveVitals(); });
   })();
 })();
 </script>
