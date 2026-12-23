@@ -1620,10 +1620,17 @@ const GYM_TIERS = [
       if (d.edvd > 0) drugsBoostersList.push(`${d.edvd}x eDVD`);
       if (d.chocolate > 0) drugsBoostersList.push(`${d.chocolate}x Chocolate`); else if (d.candy > 0) drugsBoostersList.push(`${d.candy}x Candy`);
       if (d.boosters > 0) drugsBoostersList.push(`${d.boosters}x Booster`);
+      if ((d.refills || 0) > 0) drugsBoostersList.push(`${d.refills}x Refill`);
       if (d.ods > 0) drugsBoostersList.push(`${d.ods}x OD`);
+      const jwEntries = Object.entries(d.jumpWindows || {}).sort((a, b) => a[0].localeCompare(b[0]));
+      const jumpWindowParts = jwEntries.map(([wk, w]) => {
+        const winLabel = wk.slice(11);
+        const hasJump = (w.edvd + w.candy + w.chocolate) > 0 && (w.ecstasy > 0 || w.trains > 0);
+        return hasJump ? `${winLabel} (jump)` : `${winLabel} (${w.trains || 0}t)`;
+      });
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
       const ehParts = []; if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`); if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
-      return { ...d, ...flags, stackState, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None', ehLabel: ehParts.join(' • '), statBreakdownLabel: statParts.join(' • '), bucket, statusType, statusText };
+      return { ...d, ...flags, stackState, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None', jumpWindowSummary: jumpWindowParts.join(' • '), ehLabel: ehParts.join(' • '), statBreakdownLabel: statParts.join(' • '), bucket, statusType, statusText };
     });
 
     const lastDayRow = dailyRows[0] || null, lastDayStackState = lastDayRow ? lastDayRow.stackState : 'none';
