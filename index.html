@@ -2071,7 +2071,7 @@ const GYM_TIERS = [
             }
 
             const statusCls = r.statusType === 'matched' ? 'tag-green' : (r.statusType === 'war' ? 'tag-amber' : (r.statusType === 'hj' ? 'tag-purple' : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
-            return `<tr><td><b>${r.day}</b></td><td><b>${fmtNum(r.gymTrains)}</b>${badges ? `<div>${badges}</div>` : ''}</td><td><span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}</td><td>${r.drugsBoostersSummary}</td><td><div class="${statusCls}"><b>${primaryAction}</b></div><div class="${statusCls}" style="margin-top:2px;">${r.statusText}</div></td></tr>`;
+            return `<tr><td><b>${r.day}</b></td><td><b>${fmtNum(r.gymTrains)}</b>${badges ? `<div>${badges}</div>` : ''}</td><td><span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}</td><td>${r.drugsBoostersSummary}${r.jumpWindowSummary ? `<div class="muted">${r.jumpWindowSummary}</div>` : ``}</td><td><div class="${statusCls}"><b>${primaryAction}</b></div><div class="${statusCls}" style="margin-top:2px;">${r.statusText}</div></td></tr>`;
           }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
           </tbody></table>
         </div>
