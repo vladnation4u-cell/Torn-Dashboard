@@ -1438,10 +1438,10 @@ const GYM_TIERS = [
         if (t.includes('xanax')) { dayMap[dKey].xanax += qty; dayMap[dKey].xanaxEnergy += 250 * qty; totalXanax += qty; }
         if (t.includes('ecstasy')) { dayMap[dKey].ecstasy += qty; totalEcstasy += qty; }
         if (isEd) { dayMap[dKey].edvd += qty; }
-        if (isBon) { dayMap[dKey].chocolate += qty; dayMap[dKey].candy += qty; }
+        if (isBon) { dayMap[dKey].chocolate += qty; dayMap[dKey].candy += qty; const _bLabel = (typeof resolveItemName === 'function' && l && l.item) ? resolveItemName(String(l.item)) : 'Bag of Bon Bons'; const _bName = (_bLabel && !/^item\s*#?\d+$/i.test(_bLabel)) ? _bLabel : 'Bag of Bon Bons'; dayMap[dKey].candyItems[_bName] = (dayMap[dKey].candyItems[_bName] || 0) + qty; }
         const _jwB = toTctQuarterWindow(dKey, tLabel);
         if (_jwB) { const _w = dayMap[dKey].jumpWindows[_jwB] || (dayMap[dKey].jumpWindows[_jwB] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (t.includes('xanax')) _w.xanax += qty; if (t.includes('ecstasy')) _w.ecstasy += qty; if (isEd) _w.edvd += qty; if (isBon) { _w.chocolate += qty; _w.candy += qty; } else if (isCnd) _w.candy += qty; if (isBst) _w.boosters += qty; _w.ts.push(tLabel); }
-        else if (isCnd) { dayMap[dKey].candy += qty; }
+        else if (isCnd) { dayMap[dKey].candy += qty; const _cLabel2 = (typeof resolveItemName === 'function' && l && l.item) ? resolveItemName(String(l.item)) : (l && l.candyName) || 'Candy'; const _cName2 = (_cLabel2 && !/^item\s*#?\d+$/i.test(_cLabel2)) ? _cLabel2 : 'Candy'; dayMap[dKey].candyItems[_cName2] = (dayMap[dKey].candyItems[_cName2] || 0) + qty; }
         else if (isBst) { dayMap[dKey].boosters += qty; }
       } else if (warParsed) {
         dayMap[dKey].warHitCount++;
