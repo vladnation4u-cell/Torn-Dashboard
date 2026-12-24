@@ -2966,7 +2966,7 @@ function resolveItemName(itemId) {
           const _cLabel = (TORN_CANDY_NAMES[String(uKey)] || (rawUsedName && !/^item\s*#?\d+$|^candy$/i.test(rawUsedName) ? rawUsedName : 'Candy'));
           dayMap[dKey].candyItems[_cLabel] = (dayMap[dKey].candyItems[_cLabel] || 0) + usedAmount;
         }
-        else if (isBoosterName) { dayMap[dKey].boosters += usedAmount; const _bLabel = (rawUsedName && !/^item\s*#?\d+$/i.test(rawUsedName)) ? rawUsedName : 'Booster'; dayMap[dKey].boosterItems[_bLabel] = (dayMap[dKey].boosterItems[_bLabel] || 0) + usedAmount; }
+        else if (isBoosterName) { dayMap[dKey].boosters += usedAmount; const _bRaw = (uKey && TORN_CATALOG_NAMES[String(uKey)]) || ((typeof resolveItemName === 'function' && uKey) ? resolveItemName(String(uKey)) : '') || rawUsedName || ''; const _bClean = String(_bRaw).replace(/^(item\s*use[:\s]*|used\s+|consumed\s+)/i, '').trim(); const _bLabel = (_bClean && !/^item\s*#?\d+$|^booster$/i.test(_bClean)) ? _bClean : 'Booster'; dayMap[dKey].boosterItems[_bLabel] = (dayMap[dKey].boosterItems[_bLabel] || 0) + usedAmount; }
         const _jwA = toTctQuarterWindow(dKey, tLabel);
         if (_jwA) { const _w = dayMap[dKey].jumpWindows[_jwA] || (dayMap[dKey].jumpWindows[_jwA] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) _w.xanax += usedAmount; else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) _w.ecstasy += usedAmount; else if (isEdvdName) _w.edvd += usedAmount; else if (isChocName) { _w.chocolate += usedAmount; _w.candy += usedAmount; } else if (isCandyName) _w.candy += usedAmount; else if (isBoosterName) _w.boosters += usedAmount; _w.ts.push(tLabel); }
       } else if (l.eventType === 'item_use' || l.isEdvd || l.isCandy || l.isChocolate || l.isBooster || t.startsWith('item use') || t.startsWith('drug use')) {
@@ -2982,7 +2982,7 @@ function resolveItemName(itemId) {
         const _jwB = toTctQuarterWindow(dKey, tLabel);
         if (_jwB) { const _w = dayMap[dKey].jumpWindows[_jwB] || (dayMap[dKey].jumpWindows[_jwB] = { trains: 0, energy: 0, edvd: 0, candy: 0, chocolate: 0, boosters: 0, xanax: 0, ecstasy: 0, refills: 0, ts: [] }); if (t.includes('xanax')) _w.xanax += qty; if (t.includes('ecstasy')) _w.ecstasy += qty; if (isEd) _w.edvd += qty; if (isBon) { _w.chocolate += qty; _w.candy += qty; } else if (isCnd) _w.candy += qty; if (isBst) _w.boosters += qty; _w.ts.push(tLabel); }
         else if (isCnd) { dayMap[dKey].candy += qty; const _cLabel2 = (l && l.item && TORN_CANDY_NAMES[String(l.item)]) || ((typeof resolveItemName === 'function' && l && l.item) ? resolveItemName(String(l.item)) : (l && l.candyName) || 'Candy'); const _cName2 = (_cLabel2 && !/^item\s*#?\d+$/i.test(_cLabel2)) ? _cLabel2 : 'Candy'; dayMap[dKey].candyItems[_cName2] = (dayMap[dKey].candyItems[_cName2] || 0) + qty; }
-        else if (isBst) { dayMap[dKey].boosters += qty; const _bLabel2 = (l && l.item && TORN_CATALOG_NAMES[String(l.item)]) || ((typeof resolveItemName === 'function' && l && l.item) ? resolveItemName(String(l.item)) : (l && (l.itemName || l.title)) || 'Booster'); const _bName2 = (_bLabel2 && !/^item\s*#?\d+$/i.test(_bLabel2)) ? _bLabel2.replace(/^(item use:\s*|used\s+|consumed\s+)/i, '') : 'Booster'; dayMap[dKey].boosterItems[_bName2] = (dayMap[dKey].boosterItems[_bName2] || 0) + qty; }
+        else if (isBst) { dayMap[dKey].boosters += qty; const _bLabel2 = (l && l.item && TORN_CATALOG_NAMES[String(l.item)]) || ((typeof resolveItemName === 'function' && l && l.item) ? resolveItemName(String(l.item)) : '') || (l && (l.itemName || l.title)) || ''; const _bClean2 = String(_bLabel2).replace(/^(item\s*use[:\s]*|used\s+|consumed\s+)/i, '').trim(); const _bName2 = (_bClean2 && !/^item\s*#?\d+$|^booster$/i.test(_bClean2)) ? _bClean2 : 'Booster'; dayMap[dKey].boosterItems[_bName2] = (dayMap[dKey].boosterItems[_bName2] || 0) + qty; }
       } else if (warParsed) {
         dayMap[dKey].warHitCount++;
         dayMap[dKey].warEnergySpent += warParsed.energyUsed;
@@ -3988,6 +3988,7 @@ function resolveItemName(itemId) {
 </script>
 </body>
 </html>
+
 
 
 
