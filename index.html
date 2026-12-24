@@ -2921,7 +2921,7 @@ function resolveItemName(itemId) {
 
       if (tradeParsed?.eventType === 'travel') {
         const arrDest = extractDestinationFromTextOrData(l.title, dObj, false, l), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true, l);
-        const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest) ? `${depOrigin} ? ${arrDest}` : (arrDest || depOrigin || l.title);
+        const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest) ? `${depOrigin} → ${arrDest}` : (arrDest || depOrigin || l.title);
         const durLabel = fmtDurationSec(dObj.duration), methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
         flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` &middot; ${methodLabel}` : ''})` : routeLabel });
       }
@@ -3588,7 +3588,7 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? " &middot; " : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Current Path (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Optimized Potential (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
-          <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> ? <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
+          <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> → <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
           <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : ' &middot; '}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
           <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (est.)` : 'Check OC slots')}</div></div>
           <div class="card"><div class="muted">Combat</div><div style="font-size:16px;font-weight:700;" class="${a.combatStats.respectGained - a.combatStats.respectLost >= 0 ? 'tag-green' : 'tag-red'}">${fmtNum(a.combatStats.respectGained - a.combatStats.respectLost)} respect net</div><div class="muted">${fmtNum(a.combatStats.attackCount)} attacks &middot; ${fmtNum(a.combatStats.defendCount)} defends &middot; ${fmtNum(a.combatStats.attackWarHits + a.combatStats.defendWarHits)} war hits</div></div>
@@ -3603,7 +3603,7 @@ function resolveItemName(itemId) {
             </div>
           </div>
           ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
-          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) &middot; Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
+          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) &middot; Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Projected Gym Stats &amp; Networth by Cycle (TCT)</h3>
@@ -3695,11 +3695,11 @@ function resolveItemName(itemId) {
             return `
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
             <div><b>Current Steadfast:</b> <span class="${activeSfStats.length ? 'tag-green' : 'muted'}">${sfSummary}</span></div>
-            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${lowestAlignedStat}</span> &middot; Lowest stat aligned with current Steadfast <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
+            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${lowestAlignedStat}</span> <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
           </div>
           <div class="proj-3col">
             <div class="proj-box">
-              <div class="tag-blue" style="font-size:13px;">Stats Gained (Filter)</div>
+              <div class="tag-blue" style="font-size:13px;">Stats Gained</div>
               <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(winGain)}</div>
               <div class="muted">${fmtNum(winTrains)} trains &middot; ${fmtNum(winEnergy)}E${winGainPerE ? ` &middot; ~${winGainPerE}/E` : ''}</div>
             </div>
@@ -3789,7 +3789,7 @@ function resolveItemName(itemId) {
         <div class="kpi-grid">
           <div class="card"><div class="muted">Current Location</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${ts.activeDestination}</div><div class="muted">${ts.hasAirstrip ? 'PI Airstrip Active' : 'No PI Airstrip'}</div></div>
           <div class="card"><div class="muted">Flight Inventory Capacity</div><div style="font-size:16px;font-weight:700;" class="tag-purple">${ts.currentCapacity} / ${ts.targetCapacity} items</div><div class="muted">${ts.hasLargeSuitcase ? 'Large Suitcase detected' : 'Upgrade gear toward 28'}</div></div>
-          <div class="card"><div class="muted">Flights / Day (Habit vs Opt)</div><div style="font-size:16px;font-weight:700;" class="tag-green">${a.avgFlightsDay.toFixed(2)} ? ${a.optFlightsDay.toFixed(2)}</div><div class="muted">Over ${a.spanDays.toFixed(1)} synced days</div></div>
+          <div class="card"><div class="muted">Flights / Day (Habit vs Opt)</div><div style="font-size:16px;font-weight:700;" class="tag-green">${a.avgFlightsDay.toFixed(2)} / ${a.optFlightsDay.toFixed(2)}</div><div class="muted">Over ${a.spanDays.toFixed(1)} synced days</div></div>
           <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">${a.flightRows.length} abroad purchase batches</div></div>
         </div>
         <div class="card">
@@ -3962,7 +3962,7 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks + a.curBazaar)}</div><div class="muted">Stocks ${fmtMoney(a.curStocks)} &middot; Bazaar ${fmtMoney(a.curBazaar)}</div></div>
           <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per TCT day</div></div>
         </div>
-        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) &middot; Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
+        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) &middot; Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
         <div class="card"><h3 style="margin-top:0;">Networth History (Actual Snapshots)</h3>${renderNetworthHistory()}</div>
         <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle (TCT)</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
       bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
