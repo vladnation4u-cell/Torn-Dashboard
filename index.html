@@ -3730,8 +3730,8 @@ function resolveItemName(itemId) {
           <h3 style="margin-top:0;">Logged Overdoses (ODs)</h3>
           ${a.odEvents.length ? `<table><thead><tr><th>Date &amp; Time (TCT)</th><th>Log Event</th></tr></thead><tbody>${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b> <span class="muted">${o.time || ''}</span></td><td>${o.title}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No overdose events found in synced logs.</div>`}
         </div>`;
-      document.getElementById('gymPlanSelect').addEventListener('change', (e) => { state.buildType = e.target.value; saveConfig(); renderPage(); });
-      document.getElementById('statFocusSelect').addEventListener('change', (e) => { state.statFocus = e.target.value; saveConfig(); renderPage(); });
+      const gymPlanEl = document.getElementById('gymPlanSelect'); if (gymPlanEl) gymPlanEl.addEventListener('change', (e) => { state.buildType = e.target.value; saveConfig(); renderPage(); });
+      const statFocusEl = document.getElementById('statFocusSelect'); if (statFocusEl) statFocusEl.addEventListener('change', (e) => { state.statFocus = e.target.value; saveConfig(); renderPage(); });
       document.getElementById('gymViewSelect').addEventListener('change', (e) => { state.gymFilter = e.target.value; saveConfig(); renderPage(); });
       document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { state.gymPreset = b.dataset.preset; saveConfig(); renderPage(); }));
       const btnApplyRange = document.getElementById('btnApplyRange');
