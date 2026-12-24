@@ -1,4 +1,4 @@
-ï»¿?<!DOCTYPE html>
+?<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -208,7 +208,7 @@ const GYM_TIERS = [
 
   const COUNTRY_ID_MAP = { 1:'MEXICO', 2:'CAYMAN ISLANDS', 3:'CANADA', 4:'HAWAII', 5:'UNITED KINGDOM', 6:'ARGENTINA', 7:'SWITZERLAND', 8:'JAPAN', 9:'CHINA', 10:'UAE', 11:'SOUTH AFRICA' };
   const KNOWN_COUNTRIES = ['torn', 'mexico', 'cayman islands', 'cayman', 'canada', 'hawaii', 'united kingdom', 'argentina', 'switzerland', 'japan', 'china', 'uae', 'south africa'];
-  // Fictional illustrative OC archetypes for the projection model â€” NOT real Torn organized crimes; success scores are invented placeholders
+  // Fictional illustrative OC archetypes for the projection model — NOT real Torn organized crimes; success scores are invented placeholders
   const OC_TEMPLATES = [
     { name: 'Planned Robbery / Warehouse Raid', baseScore: 78, minStats: 25000, role: 'Hustler / Muscle', reqItems: ['Crowbar', 'Lockpick'] },
     { name: 'Armored Car / Bank Heist', baseScore: 72, minStats: 150000, role: 'Driver / Enforcer', reqItems: ['Smoke Grenade', 'C4 / Explosives'] },
@@ -235,9 +235,9 @@ const GYM_TIERS = [
     const mins = Math.floor(s / 60), rem = Math.floor(s % 60);
     return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : (rem > 0 ? `${mins}m ${rem}s` : `${mins}m`);
   }
-  function fmtDateTCT(ts) { if (!ts) return 'â€”'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCDate()).padStart(2, '0')}${MONTHS[d.getUTCMonth()]}${String(d.getUTCFullYear()).slice(-2)}`; }
-  function fmtTimeTCT(ts) { if (!ts) return 'â€”'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`; }
-  function fmtDateTimeTCT(ts) { return !ts ? 'â€”' : `${fmtDateTCT(ts)} ${fmtTimeTCT(ts)}`; }
+  function fmtDateTCT(ts) { if (!ts) return '—'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCDate()).padStart(2, '0')}${MONTHS[d.getUTCMonth()]}${String(d.getUTCFullYear()).slice(-2)}`; }
+  function fmtTimeTCT(ts) { if (!ts) return '—'; const d = new Date(Number(ts) * 1000); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}:${String(d.getUTCSeconds()).padStart(2, '0')}`; }
+  function fmtDateTimeTCT(ts) { return !ts ? '—' : `${fmtDateTCT(ts)} ${fmtTimeTCT(ts)}`; }
   function dateKeyTCT(ts) { if (!ts) return '00000000'; const d = new Date(Number(ts) * 1000); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; }
   function shiftDateKeyTCT(key, deltaDays) {
     if (!key || key.length !== 8) return key;
@@ -633,7 +633,7 @@ const GYM_TIERS = [
     "735":  "Blood Bag : B-",
     "475":  "Yellow Easter Egg",
     "456":  "Companion Script : Ubay",
-    "498":  "Ãƒ?agoutte 10-6",
+    "498":  "Ã?agoutte 10-6",
     "1250":  "Anchor",
     "206":  "Xanax",
     "1503":  "Chalcedony Point",
@@ -847,7 +847,7 @@ const GYM_TIERS = [
     "222":  "Flash Grenade",
     "721":  "Coin : Race Track",
     "1359":  "Vanguard Gloves",
-    "501":  "StÃƒÂ¥lhÃƒÂ¶g 860",
+    "501":  "StÃ¥lhÃ¶g 860",
     "124":  "Toy Reactor",
     "883":  "Bank Statement",
     "710":  "Bronze Rosette",
@@ -1230,7 +1230,7 @@ const GYM_TIERS = [
     "395":  "Metal Nunchaku",
     "376":  "Christmas Present",
     "141":  "Spammer Doll",
-    "90":  "Edomondo LocalÃƒÂ©",
+    "90":  "Edomondo LocalÃ©",
     "1548":  "Resupply Box",
     "1034":  "Dong : Jeremy",
     "1216":  "Clippers",
@@ -1596,7 +1596,7 @@ const GYM_TIERS = [
     "880":  "Stale Bread",
     "164":  "Leukaemia Teddy Bear",
     "145":  "Xbox 360",
-    "1324":  "RhinoÃ¢??s Horn",
+    "1324":  "Rhinoâ??s Horn",
     "209":  "Box of Sweet Hearts",
     "1535":  "Medical License",
     "757":  "Book : Get Hard Or Go Home",
@@ -1765,7 +1765,7 @@ const GYM_TIERS = [
     "734":  "Blood Bag : B+",
     "80":  "Bavaria M5",
     "683":  "EOD Boots",
-    "499":  "Papani ColÃƒÂ©",
+    "499":  "Papani ColÃ©",
     "808":  "Ginger Kid Mask",
     "1569":  "Hate_Train\u0027s Keepsake",
     "1320":  "Blowtorch",
@@ -2030,7 +2030,7 @@ function resolveItemName(itemId) {
     return {
       name: name || (id ? `User ${id}` : 'Unknown'),
       id: id ? String(id) : 'unknown',
-      display: name && id ? `${name} [${id}]` : (id ? `[${id}]` : (name || 'â€”'))
+      display: name && id ? `${name} [${id}]` : (id ? `[${id}]` : (name || '—'))
     };
   }
 
@@ -2497,7 +2497,7 @@ function resolveItemName(itemId) {
       const ocName = c.name || c.crime_name || c.title || `OC #${c.crime_id || c.id || ''}`;
       if (joined) signedUpOc = { name: ocName, timeReady: Number(c.time_ready || c.time_left || 0), status: c.initiated ? 'Initiated' : 'Recruiting / Ready' };
       if (!c.initiated && !c.completed) {
-        // Heuristic estimate of OC fit from stat level â€” NOT a Torn game value; real success rates are faction-internal
+        // Heuristic estimate of OC fit from stat level — NOT a Torn game value; real success rates are faction-internal
         const score = Math.min(99, Math.max(50, 62 + Math.min(30, Math.floor(Math.log10(Math.max(100, curStats)) * 6))));
         if (score >= 60) {
           availableOcs.push({ name: ocName, score, role: 'Assigned Slot', reqItems: Array.isArray(c.required_items) && c.required_items.length ? c.required_items.map((ri) => resolveItemName(ri.id || ri)) : ['Standard Gear'] });
@@ -2658,7 +2658,7 @@ function resolveItemName(itemId) {
       extractToCountryPhrase(userData?.status?.description || '') ||
       extractDestinationFromTextOrData(userData?.status?.description || '', travelData || {}, false)
     ) || 'TORN';
-    let agencyStatus = 'unlocked', agencyHeadline = `Current flight inventory: ${currentCapacity} items`, agencyDetail = `Level ${level} â€¢ Target: ${targetCapacity} items.`;
+    let agencyStatus = 'unlocked', agencyHeadline = `Current flight inventory: ${currentCapacity} items`, agencyDetail = `Level ${level} • Target: ${targetCapacity} items.`;
     if (level < 15) { agencyStatus = 'locked'; agencyHeadline = 'Travel agency is not unlocked yet'; agencyDetail = `You are Level ${level}. Travel Agency unlocks at Level 15.`; }
     else if (!hasAirstrip) { agencyStatus = 'no_airstrip'; agencyHeadline = 'Recommend getting a Private Island (PI) with an airstrip'; agencyDetail = `Level ${level} unlocked, no PI airstrip detected. Current: ${currentCapacity} items.`; }
     else if (currentCapacity < targetCapacity) { agencyStatus = 'upgrade_gear'; agencyHeadline = `Current flight inventory: ${currentCapacity} items (Target: ${targetCapacity})`; agencyDetail = `Airstrip active. Large Suitcase (+3) and faction travel/Excursion perks bring capacity up to ${targetCapacity}.`; }
@@ -2737,7 +2737,7 @@ function resolveItemName(itemId) {
       while (batches < maxBatches && !state.stopRequested) {
         batches++;
         const currentCount = (await getAllLogs()).length;
-        statusEl.innerHTML = `? <b>${fullMode ? 'Full Sync' : 'Sync Latest'} (TCT):</b> Batch ${batches}/${maxBatches} â€¢ Stored logs: <b>${fmtNum(currentCount)}</b> â€¢ Oldest: <b>${fmtDateTCT(toTs)}</b>`;
+        statusEl.innerHTML = `? <b>${fullMode ? 'Full Sync' : 'Sync Latest'} (TCT):</b> Batch ${batches}/${maxBatches} • Stored logs: <b>${fmtNum(currentCount)}</b> • Oldest: <b>${fmtDateTCT(toTs)}</b>`;
         const logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toTs ? `&to=${toTs - 1}` : ''}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
         if (!logResp) break;
         const entries = Object.entries(logResp.log || {});
@@ -2753,7 +2753,7 @@ function resolveItemName(itemId) {
       state.logs = await getAllLogs(); if (state.logs.length) { await saveLogsBatch(state.logs); }
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
       const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
-      statusEl.innerHTML = `? <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs â€¢ Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> â€¢ Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
+      statusEl.innerHTML = `? <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs • Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> • Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
       recordNetworthSnapshot(userData);
       renderPage();
     } catch (err) {
@@ -2906,7 +2906,7 @@ function resolveItemName(itemId) {
           remaining -= take;
         }
       }
-      // shortcut: unmatched sales show profit "unknown" (null), not fake profit â€” crime/free items have no cost lot. Upgrade if a cost snapshot (bazaar stock value) becomes available.
+      // shortcut: unmatched sales show profit "unknown" (null), not fake profit — crime/free items have no cost lot. Upgrade if a cost snapshot (bazaar stock value) becomes available.
       if (disposition === 'sold') { const matched = remaining <= 0; const profit = matched ? saleRevenue - matchedCost : null; if (matched) realizedProfitTotal += profit; return { costBasis: matchedCost, profit, matched }; }
       return { costBasis: matchedCost, profit: 0, matched: remaining <= 0 };
     };
@@ -2923,7 +2923,7 @@ function resolveItemName(itemId) {
         const arrDest = extractDestinationFromTextOrData(l.title, dObj, false, l), depOrigin = extractDestinationFromTextOrData(l.title, dObj, true, l);
         const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest) ? `${depOrigin} ? ${arrDest}` : (arrDest || depOrigin || l.title);
         const durLabel = fmtDurationSec(dObj.duration), methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
-        flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` â€¢ ${methodLabel}` : ''})` : routeLabel });
+        flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` • ${methodLabel}` : ''})` : routeLabel });
       }
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
@@ -3002,7 +3002,7 @@ function resolveItemName(itemId) {
           abroadBuyEntries.push(buyEntry);
           pushBuyLot(tradeParsed.itemId, qty, cost, destLabel, buyEntry);
           if (tradeParsed.itemId && itemInventoryQueue[tradeParsed.itemId]) { const q = itemInventoryQueue[tradeParsed.itemId]; buyEntry.lotRef = q[q.length - 1]; }
-          flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: 'Item abroad buy', routeOrDetail: `${destLabel} â€¢ ${qty}x ${itemLabel}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}` });
+          flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: 'Item abroad buy', routeOrDetail: `${destLabel} • ${qty}x ${itemLabel}${cost > 0 ? ` (${fmtMoney(cost)})` : ''}` });
         } else if (et === 'bazaar_list') {
           bazaarListCount++; bazaarListQty += qty;
           bazaarTiles.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, action: 'Listed', item: `${qty}x ${itemLabel}`, amount: tradeParsed.totalMoney, profit: null, qty });
@@ -3206,6 +3206,10 @@ function resolveItemName(itemId) {
       } else if (isNewest && hasCdNow) {
         statusType = 'cd';
         statusText = `${d.xanax}x Xan${cdSuffix}`;
+      } else if ((d.gymTrains || 0) === 0 && !usedDrugOrBooster) {
+        bucket = 'missed_gains';
+        statusType = 'suggest';
+        statusText = `No trains logged — idle day / unused E window${cdSuffix}`;
       }
       const drugsBoostersList = [];
       if (d.xanax > 0) drugsBoostersList.push(`${d.xanax}x Xanax`);
@@ -3233,7 +3237,7 @@ function resolveItemName(itemId) {
       });
       const sb = d.statBreakdown || {}, statParts = ['Strength', 'Defense', 'Speed', 'Dexterity'].filter((k) => sb[k] > 0).map((k) => `${k.slice(0, 3).toUpperCase()} +${fmtGain(sb[k])}`);
       const ehParts = []; if (d.gymEnergy > 0) ehParts.push(`${fmtNum(d.gymEnergy)}E`); if (d.happyUsed > 0) ehParts.push(`${fmtNum(d.happyUsed)}H`);
-      return { ...d, ...flags, stackState, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' â€¢ ') : 'None', jumpWindowSummary: jumpWindowParts.join(' â€¢ '), ehLabel: ehParts.join(' â€¢ '), statBreakdownLabel: statParts.join(' â€¢ '), bucket, statusType, statusText };
+      return { ...d, ...flags, stackState, totalEnergyTracked, usedCandyOrEcstasyWithoutStack, drugsBoostersSummary: drugsBoostersList.length ? drugsBoostersList.join(' • ') : 'None', jumpWindowSummary: jumpWindowParts.join(' • '), ehLabel: ehParts.join(' • '), statBreakdownLabel: statParts.join(' • '), bucket, statusType, statusText };
     });
 
     const lastDayRow = dailyRows[0] || null, lastDayStackState = lastDayRow ? lastDayRow.stackState : 'none';
@@ -3254,14 +3258,14 @@ function resolveItemName(itemId) {
     const activeSf = Number(steadfast[activeTrainStat]) || 0, sfMult = 1 + activeSf / 100;
 
     const stackEnergy = Math.max(maxE * 2, 500), candyHappyMult = Math.min(2.2, 1 + (250 / Math.max(maxH, 100)) * 0.65), ecstasyHappyMult = Math.min(3.5, 1 + (maxH / 2500) * 1.35), ecstasyEnergy = Math.max(maxE, 250);
-    const actionHeadline = lastDayHasStack ? (hasBoosterCdNow ? `Active stack from ${lastDayRow.day} â€¢ Booster CD ${fmtCd(liveBoosterCd)}` : `Active stack from ${lastDayRow.day} â€¢ Booster Ready`) : (hasBoosterCdNow ? `No prior stack â€¢ Booster CD ${fmtCd(liveBoosterCd)}` : `No prior stack â€¢ Booster Ready`);
+    const actionHeadline = lastDayHasStack ? (hasBoosterCdNow ? `Active stack from ${lastDayRow.day} • Booster CD ${fmtCd(liveBoosterCd)}` : `Active stack from ${lastDayRow.day} • Booster Ready`) : (hasBoosterCdNow ? `No prior stack • Booster CD ${fmtCd(liveBoosterCd)}` : `No prior stack • Booster Ready`);
     const actionDetail = lastDayHasStack
       ? (hasBoosterCdNow ? `Booster CD active (${fmtCd(liveBoosterCd)}); train ${activeTrainStat} (+${activeSf}% Steadfast in ${gymProg.currentGym.name}).` : `Last day (${lastDayRow.day}) has an active stack (${lastDayRow.xanax}x Xanax); train ${activeTrainStat} on stack release.`)
       : (hasBoosterCdNow ? `Booster CD running (${fmtCd(liveBoosterCd)}); train ${activeTrainStat}.` : `Stack Xanax/energy or use Candy/Ecstasy before training ${activeTrainStat} (+${activeSf}% Steadfast in ${gymProg.currentGym.name}).`);
     const statAdvice = {
       recommendedStat: activeTrainStat,
       note: (state.statFocus !== 'auto' && chosenSf <= 0 && maxSf > 0) ? `Faction Steadfast isn't active on ${chosenFocusStat} (0%). Train ${maxStatsCandidate} (+${maxSf}%).` : `${activeTrainStat} in ${gymProg.currentGym.name} (${activeSf > 0 ? `+${activeSf}%` : '0%'} Steadfast).`,
-      gainDiffText: `Pace: ~${fmtGain(estGainPerE)} stats/E (${gainPerESource}, ${maxE}E cap â€¢ ${propInfo.propertyName} ${fmtNum(maxH)}H).`,
+      gainDiffText: `Pace: ~${fmtGain(estGainPerE)} stats/E (${gainPerESource}, ${maxE}E cap • ${propInfo.propertyName} ${fmtNum(maxH)}H).`,
       actionHeadline, actionDetail
     };
     const unlockSuggestion = gymProg.nextGym ? `Train ${activeTrainStat} in ${gymProg.currentGym.name} toward ${gymProg.nextGym.name} (${fmtNum(gymProg.statsNeeded)} stats left; ${gymProg.pctToNext == null ? "energy sync needed" : `${gymProg.pctToNext.toFixed(1)}% done`}).` : `Top gym tier (${gymProg.currentGym.name}) unlocked.`;
@@ -3375,6 +3379,38 @@ function resolveItemName(itemId) {
     return out;
   }
 
+  const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function keyToIsoDate(key) {
+    const m = String(key || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+  }
+  function isoDateToShort(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return '';
+    const mon = MONTHS_SHORT[Number(m[2]) - 1];
+    return mon ? `${m[3]}${mon}${m[1].slice(-2)}` : iso;
+  }
+  function flexibleToIsoDate(str) {
+    const k = parseFlexibleDateToKey(str);
+    return k ? keyToIsoDate(k) : '';
+  }
+  function syncDatePair(textId, pickerId, onChange) {
+    const txt = document.getElementById(textId);
+    const cal = document.getElementById(pickerId);
+    if (!txt || !cal) return;
+    const initIso = flexibleToIsoDate(txt.value);
+    if (initIso) cal.value = initIso;
+    cal.addEventListener('change', () => {
+      if (!cal.value) return;
+      const shortVal = isoDateToShort(cal.value);
+      txt.value = shortVal;
+      if (onChange) onChange(shortVal, cal.value);
+    });
+    txt.addEventListener('change', () => {
+      const iso = flexibleToIsoDate(txt.value.trim());
+      if (iso) cal.value = iso;
+    });
+  }
   function renderRangeToolbar(prefix, rangeVal, startVal, endVal) {
     return `
       <div class="controls-row">
@@ -3384,9 +3420,11 @@ function resolveItemName(itemId) {
         <button class="secondary range-btn ${rangeVal === 'all' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="all">All Synced</button>
         <button class="secondary range-btn ${rangeVal === 'custom' ? 'active' : ''}" data-range-prefix="${prefix}" data-range-val="custom">Date Range</button>
         <span id="${prefix}CustomRangeBox" style="display:${rangeVal === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-          <input id="${prefix}StartInput" type="text" placeholder="Start (05Dec26)" value="${startVal}" style="width:112px;" />
+          <input id="${prefix}StartInput" type="text" placeholder="Start (05Dec26)" value="${startVal}" style="width:104px;" />
+          <input id="${prefix}StartCal" type="date" aria-label="Start date calendar" style="width:34px;padding:2px;" />
           <span class="muted">to</span>
-          <input id="${prefix}EndInput" type="text" placeholder="End (07Dec26)" value="${endVal}" style="width:112px;" />
+          <input id="${prefix}EndInput" type="text" placeholder="End (07Dec26)" value="${endVal}" style="width:104px;" />
+          <input id="${prefix}EndCal" type="date" aria-label="End date calendar" style="width:34px;padding:2px;" />
           <button id="btnApply_${prefix}" class="secondary">Apply</button>
         </span>
       </div>`;
@@ -3394,6 +3432,8 @@ function resolveItemName(itemId) {
 
   function bindRangeToolbar(prefix, onRangeChange, onCustomApply) {
     document.querySelectorAll(`.range-btn[data-range-prefix="${prefix}"]`).forEach((btn) => btn.addEventListener('click', () => { onRangeChange(btn.dataset.rangeVal); saveConfig(); renderPage(); }));
+    syncDatePair(`${prefix}StartInput`, `${prefix}StartCal`);
+    syncDatePair(`${prefix}EndInput`, `${prefix}EndCal`);
     const applyBtn = document.getElementById(`btnApply_${prefix}`);
     if (applyBtn) applyBtn.addEventListener('click', () => { onCustomApply(document.getElementById(`${prefix}StartInput`).value.trim(), document.getElementById(`${prefix}EndInput`).value.trim()); saveConfig(); renderPage(); });
   }
@@ -3416,15 +3456,15 @@ function resolveItemName(itemId) {
 
   function formatDonatorDisplay(d) {
     console.log('Donator debug:', d);
-    if (!d.isDonator || (d.daysLeft !== null && d.daysLeft === 0)) return { main: 'No â€¢ 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
+    if (!d.isDonator || (d.daysLeft !== null && d.daysLeft === 0)) return { main: 'No • 100E Cap', sub: '100E Standard Cap', days: null, titleCls: 'tag-purple', subCls: 'tag-red' };
     const daysCls = d.daysLeft === null ? 'tag-amber' : d.daysLeft >= 20 ? 'tag-green' : d.daysLeft >= 10 ? 'tag-amber' : d.daysLeft >= 5 ? 'tag-yellow' : 'tag-red';
-    return { main: `Yes â€¢ 150E Cap`, sub: `${d.labelType} â€¢ 150E Cap`, days: d.daysLeft, titleCls: 'tag-purple', subCls: 'tag-green', daysCls };
+    return { main: `Yes • 150E Cap`, sub: `${d.labelType} • 150E Cap`, days: d.daysLeft, titleCls: 'tag-purple', subCls: 'tag-green', daysCls };
   }
 
   function renderLiveTopStrip(a) {
     const el = document.getElementById('liveTopStrip');
     if (!state.user) {
-      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">â€”</div></div><div class="live-pill"><div class="muted">Property - Max happy</div><div style="font-size:15px;font-weight:700;">â€”</div></div><div class="live-pill"><div class="muted">Current Energy - Happy</div><div style="font-size:15px;font-weight:700;">â€”</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">â€”</div></div><div class="live-pill"><div class="muted">Private island</div><div style="font-size:15px;font-weight:700;">â€”</div></div>`;
+      el.innerHTML = `<div class="live-pill"><div class="muted">Donator Status</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Property - Max happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Current Energy - Happy</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Cooldowns</div><div style="font-size:15px;font-weight:700;">—</div></div><div class="live-pill"><div class="muted">Private island</div><div style="font-size:15px;font-weight:700;">—</div></div>`;
       return;
     }
     const don = formatDonatorDisplay(a.donatorInfo);
@@ -3434,14 +3474,14 @@ function resolveItemName(itemId) {
 
     const propConfirmed = pi.isRented || pi.ownedFromLogs;
     // Everyone starts with a Shack (Base Happy 100), so "nothing confirmed" defaults to Shack, not "Not set".
-    let propMain = 'Shack â€¢ 100H (Default)';
+    let propMain = 'Shack • 100H (Default)';
     let propCls = 'tag-blue';
     if (pi.isRented) {
       propMain = pi.daysLeft !== null ? `${pi.daysLeft}d left (Leased)` : 'Leased';
       propCls = (pi.daysLeft !== null && pi.daysLeft <= 3) ? 'tag-red' : 'tag-blue';
     } else if (propConfirmed) {
       if (pi.hasUnpaidUpkeep) {
-        propMain = 'Owned â€¢ Upkeep Due';
+        propMain = 'Owned • Upkeep Due';
         propCls = 'tag-amber';
       } else {
         propMain = 'Owned';
@@ -3459,8 +3499,8 @@ function resolveItemName(itemId) {
 
     el.innerHTML = `
       <div class="live-pill"><div class="${don.titleCls}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/283/large" class="pill-icon" onerror="this.style.display='none'" />Donator Status</div><div style="font-size:18px;font-weight:700;margin-top:8px;" class="${don.subCls}">${don.main}</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
-      <div class="live-pill"><div class="tag-purple" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/361/large" class="pill-icon" onerror="this.style.display='none'" />Property - Max happy</div><div style="font-size:18px;font-weight:700;margin-top:2px;" class="tag-blue">${a.propertyName} â€¢ ${fmtNum(a.maxH)}H</div></div>
-      <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/303/large" class="pill-icon" onerror="this.style.display='none'" />Current Energy - Happy</div><div style="font-size:18px;font-weight:700;margin-top:2px;" class="${energySubCls}">${fmtNum(a.curE)}/${a.maxE}E â€¢ ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="tag-purple" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/361/large" class="pill-icon" onerror="this.style.display='none'" />Property - Max happy</div><div style="font-size:18px;font-weight:700;margin-top:2px;" class="tag-blue">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div>
+      <div class="live-pill"><div class="${a.curE > a.maxE || a.curH > a.maxH ? 'tag-blue' : 'tag-green'}" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/303/large" class="pill-icon" onerror="this.style.display='none'" />Current Energy - Happy</div><div style="font-size:18px;font-weight:700;margin-top:2px;" class="${energySubCls}">${fmtNum(a.curE)}/${a.maxE}E • ${fmtNum(a.curH)}/${fmtNum(a.maxH)}H</div></div>
       <div class="live-pill">
         <div class="tag-blue" style="font-size:14px;font-weight:700;"><img src="https://www.torn.com/images/items/313/large" class="pill-icon" onerror="this.style.display='none'" />Cooldowns</div>
         <div style="font-size:13px;font-weight:700;margin-top:2px;" class="${drugCls}">Drug: ${fmtCd(a.liveDrugCd)}</div>
@@ -3501,13 +3541,13 @@ function resolveItemName(itemId) {
   function renderNetworthHistory() {
     let hist = [];
     try { hist = JSON.parse(localStorage.getItem(NW_HISTORY_KEY) || '[]'); } catch {}
-    if (hist.length < 2) return `<div class="muted" style="margin-top:6px;">Snapshots build from each sync â€” one per TCT day. ${hist.length} so far (2 needed for a chart).</div>`;
+    if (hist.length < 2) return `<div class="muted" style="margin-top:6px;">Snapshots build from each sync — one per TCT day. ${hist.length} so far (2 needed for a chart).</div>`;
     const w = 860, h = 210, pad = 32;
     const vals = hist.map((p) => p.total), maxV = Math.max(...vals), minV = Math.min(...vals), span = Math.max(maxV - minV, 1);
     const x = (i) => pad + (i / (hist.length - 1)) * (w - pad * 2), y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
     const path = hist.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.total).toFixed(1)}`).join(' ');
     const last = hist[hist.length - 1], first = hist[0], delta = last.total - first.total;
-    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${path}" fill="none" stroke="#60a5fa" stroke-width="2.5" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(first.ts)} (${fmtMoney(first.total)})</text><text x="${w - pad - 210}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(last.ts)} (${fmtMoney(last.total)})</text><text x="${pad + 6}" y="${pad + 12}" fill="#60a5fa" font-size="11">Peak: ${fmtMoney(maxV)}</text></svg><div class="muted" style="margin-top:6px;">${hist.length} sync snapshots â€¢ Recorded change since first snapshot: <b class="${delta >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(delta)}</b></div>`;
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${path}" fill="none" stroke="#60a5fa" stroke-width="2.5" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(first.ts)} (${fmtMoney(first.total)})</text><text x="${w - pad - 210}" y="${h - 10}" fill="#a1a1aa" font-size="11">${fmtDateTCT(last.ts)} (${fmtMoney(last.total)})</text><text x="${pad + 6}" y="${pad + 12}" fill="#60a5fa" font-size="11">Peak: ${fmtMoney(maxV)}</text></svg><div class="muted" style="margin-top:6px;">${hist.length} sync snapshots • Recorded change since first snapshot: <b class="${delta >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(delta)}</b></div>`;
   }
 
   function renderAdmin(root) {
@@ -3545,13 +3585,13 @@ function resolveItemName(itemId) {
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "â€”" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
+          <div class="card"><div class="muted">Current Gym Stats</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "—" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div></div>
           <div class="card"><div class="muted">Current Path (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtNum(targetPt.hS)}</div><div class="muted">Pace: ~${fmtNum(a.habitDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Optimized Potential (${a.horizonDays}d Stats)</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtNum(targetPt.oS)}</div><div class="muted">Pace: ~${fmtNum(a.optDailyStats)}/day</div></div>
           <div class="card"><div class="muted">Projected ${a.horizonDays}d NW (${targetPt.tctDate})</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtMoney(targetPt.hNW)}</span> ? <span class="tag-green">${fmtMoney(targetPt.oNW)}</span></div><div class="muted">Net/day: ${fmtMoney(a.habitDailyCash)} vs ${fmtMoney(a.optDailyCash)}</div></div>
-          <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : 'â€”'}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
+          <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div><div class="muted">${f.factionName || 'No Faction'}</div></div>
           <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : (f.suggestedOcs.length ? `${f.suggestedOcs.length} OCs available (est.)` : 'Check OC slots')}</div></div>
-          <div class="card"><div class="muted">Combat</div><div style="font-size:16px;font-weight:700;" class="${a.combatStats.respectGained - a.combatStats.respectLost >= 0 ? 'tag-green' : 'tag-red'}">${fmtNum(a.combatStats.respectGained - a.combatStats.respectLost)} respect net</div><div class="muted">${fmtNum(a.combatStats.attackCount)} attacks â€¢ ${fmtNum(a.combatStats.defendCount)} defends â€¢ ${fmtNum(a.combatStats.attackWarHits + a.combatStats.defendWarHits)} war hits</div></div>
+          <div class="card"><div class="muted">Combat</div><div style="font-size:16px;font-weight:700;" class="${a.combatStats.respectGained - a.combatStats.respectLost >= 0 ? 'tag-green' : 'tag-red'}">${fmtNum(a.combatStats.respectGained - a.combatStats.respectLost)} respect net</div><div class="muted">${fmtNum(a.combatStats.attackCount)} attacks • ${fmtNum(a.combatStats.defendCount)} defends • ${fmtNum(a.combatStats.attackWarHits + a.combatStats.defendWarHits)} war hits</div></div>
         </div>
         <div class="card">
           <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
@@ -3563,7 +3603,7 @@ function resolveItemName(itemId) {
             </div>
           </div>
           ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
-          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> â€¢ Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) â€¢ Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
+          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> • Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) • Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Projected Gym Stats &amp; Networth by Cycle (TCT)</h3>
@@ -3573,8 +3613,8 @@ function resolveItemName(itemId) {
           </tbody></table>
         </div>
         <div class="split">
-          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Donator Status</div><div class="${don.subCls}" style="font-size:14px;font-weight:700;margin-top:4px;">${don.main}${don.days !== null ? ` <span class="${don.daysCls}" style="font-weight:600;">â€¢ ${don.days}d left</span>` : ''}</div></div><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property &amp; Max happy</div><div class="tag-blue" style="font-size:14px;font-weight:700;margin-top:4px;">${a.propertyName} â€¢ ${fmtNum(a.maxH)}H</div></div><div>â€¢ Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> â€¢ Location: <b>${a.travelSetup.activeDestination}</b> â€¢ Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>â€¢ ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
-          <div class="card"><h3 style="margin-top:0;">Optimized Potential &amp; Next Gym Focus</h3><div>â€¢ Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>â€¢ Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>â€¢ Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
+          <div class="card"><h3 style="margin-top:0;">Account &amp; Path Snapshot</h3><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Donator Status</div><div class="${don.subCls}" style="font-size:14px;font-weight:700;margin-top:4px;">${don.main}${don.days !== null ? ` <span class="${don.daysCls}" style="font-weight:600;">• ${don.days}d left</span>` : ''}</div></div><div style="margin-bottom:10px;"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property &amp; Max happy</div><div class="tag-blue" style="font-size:14px;font-weight:700;margin-top:4px;">${a.propertyName} • ${fmtNum(a.maxH)}H</div></div><div>• Flight Inventory: <b>${a.travelSetup.currentCapacity} items</b> • Location: <b>${a.travelSetup.activeDestination}</b> • Flights/Day: <b>${a.avgFlightsDay.toFixed(2)}</b></div><div>• ODs Logged: <b>${a.odEvents.length}</b> (${a.odRatePct.toFixed(2)}% OD rate)</div></div>
+          <div class="card"><h3 style="margin-top:0;">Optimized Potential &amp; Next Gym Focus</h3><div>• Suggested Train Focus: <b class="tag-green">${a.statAdvice.recommendedStat}</b></div><div>• Travel Setup: <b>${a.travelSetup.agencyHeadline}</b></div><div>• Realized Bazaar/Market Profit: <b class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</b></div></div>
         </div>`;
       document.querySelectorAll('.chart-mode-btn').forEach((b) => b.addEventListener('click', () => { state.overviewChartMode = b.dataset.mode; saveConfig(); renderPage(); }));
       document.querySelectorAll('.cycle-btn').forEach((b) => b.addEventListener('click', () => { state.trajectoryHorizon = b.dataset.days; saveConfig(); renderPage(); }));
@@ -3596,7 +3636,7 @@ function resolveItemName(itemId) {
           <table>
             <thead><tr><th>Time</th><th>Stat</th><th>Gain</th><th>Trains</th><th>Energy</th></tr></thead>
             <tbody>
-              ${a.jobStats.recent.map(r => `<tr><td>${fmtDateTimeTCT(r.timestamp)}</td><td>${r.statName || 'â€”'}</td><td>+${fmtGain(r.statGain)}</td><td>${r.trainsCount}</td><td>${r.energyUsed}E</td></tr>`).join('')}
+              ${a.jobStats.recent.map(r => `<tr><td>${fmtDateTimeTCT(r.timestamp)}</td><td>${r.statName || '—'}</td><td>+${fmtGain(r.statGain)}</td><td>${r.trainsCount}</td><td>${r.energyUsed}E</td></tr>`).join('')}
             </tbody>
           </table>
         </div>
@@ -3605,10 +3645,10 @@ function resolveItemName(itemId) {
       const filteredRows = filterGymRows(a.dailyRows), sf = a.steadfast;
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.dailyRows.find(r => r.gymName)?.gymName || a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "â€”" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
+          <div class="card"><div class="muted">Current Gym &amp; Next Unlock</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${a.dailyRows.find(r => r.gymName)?.gymName || a.gymProg.currentGym.name}</div><div class="progress-track"><div class="progress-fill" style="width:${a.gymProg.pctToNext == null ? 0 : a.gymProg.pctToNext.toFixed(1)}%;"></div></div><div class="muted">${a.gymProg.pctToNext == null ? "—" : `${a.gymProg.pctToNext.toFixed(1)}%`} to ${a.gymProg.nextGym ? a.gymProg.nextGym.name : 'Max Gym'}</div>${(a.dailyRows[0]?.gymName && a.dailyRows[0].gymName !== a.gymProg.currentGym.name) ? `<div class="muted" style="margin-top:4px;">Latest log gym: ${a.dailyRows[0].gymName}</div>` : ''}</div>
           <div class="card"><div class="muted">Exact Stats Gained (Synced)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtGain(a.totalLoggedGainAll)}</div><div class="muted">Across ${fmtNum(a.totalLoggedTrainsAll)} trains (~${fmtGain(a.estGainPerE)}/E)</div></div>
           <div class="card"><div class="muted">OD Tracker</div><div style="font-size:17px;font-weight:700;" class="tag-red">${a.odEvents.length} ODs (${a.odRatePct.toFixed(2)}%)</div><div class="muted">Across ${fmtNum(a.totalXanax)} Xanax logged</div></div>
-          <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="tag-blue">${a.propertyName} â€¢ ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${don.main} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
+          <div class="card"><div class="tag-purple" style="font-size:12px;font-weight:700;">Property - Max Happy</div><div style="font-size:15px;font-weight:700;margin-top:8px;" class="tag-blue">${a.propertyName} • ${fmtNum(a.maxH)}H</div><div class="muted" style="margin-top:6px;">${don.main} (${a.maxE}E cap)</div>${don.days !== null ? `<div class="${don.daysCls}" style="font-size:11px;font-weight:600;margin-top:6px;">${don.days} days left</div>` : ''}</div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Optimized Plan &amp; Focus</h3>
@@ -3617,7 +3657,7 @@ function resolveItemName(itemId) {
             const shortMap = { Strength: 'STR', Defense: 'DEF', Speed: 'SPD', Dexterity: 'DEX' };
             const activeSfStats = statOrder.filter((s) => (sf[s] || 0) > 0);
             const sfSummary = activeSfStats.length
-              ? activeSfStats.map((s) => `${s} +${sf[s]}%`).join(' â€¢ ')
+              ? activeSfStats.map((s) => `${s} +${sf[s]}%`).join(' • ')
               : 'None active (0%)';
 
             const currentMap = Object.fromEntries((a.targets || []).map((t) => [t.name, Number(t.current) || 0]));
@@ -3642,7 +3682,7 @@ function resolveItemName(itemId) {
               const val = winStats[k];
               const cls = val > 0 ? '' : 'muted';
               return `<span class="${cls}"><b>${shortMap[k]}</b> +${fmtGain(val)}</span>`;
-            }).join(' â€¢ ');
+            }).join(' • ');
 
             const trainedStats = statOrder.filter((k) => winStats[k] > 0);
             const greenStats = trainedStats.filter((k) => (sf[k] || 0) > 0);
@@ -3655,13 +3695,13 @@ function resolveItemName(itemId) {
             return `
           <div style="background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
             <div><b>Current Steadfast:</b> <span class="${activeSfStats.length ? 'tag-green' : 'muted'}">${sfSummary}</span></div>
-            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${lowestAlignedStat}</span> â€” Lowest stat aligned with current Steadfast <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
+            <div style="margin-top:6px;"><b>Suggested Train:</b> <span class="tag-green">${lowestAlignedStat}</span> — Lowest stat aligned with current Steadfast <span class="muted">(${a.statAdvice.gainDiffText})</span></div>
           </div>
           <div class="proj-3col">
             <div class="proj-box">
               <div class="tag-blue" style="font-size:13px;">Stats Gained (Filter)</div>
               <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(winGain)}</div>
-              <div class="muted">${fmtNum(winTrains)} trains â€¢ ${fmtNum(winEnergy)}E${winGainPerE ? ` â€¢ ~${winGainPerE}/E` : ''}</div>
+              <div class="muted">${fmtNum(winTrains)} trains • ${fmtNum(winEnergy)}E${winGainPerE ? ` • ~${winGainPerE}/E` : ''}</div>
             </div>
             <div class="proj-box">
               <div class="tag-amber" style="font-size:13px;">Stat Breakdown</div>
@@ -3670,7 +3710,7 @@ function resolveItemName(itemId) {
             </div>
             <div class="proj-box">
               <div class="tag-purple" style="font-size:13px;">Steadfast Alignment</div>
-              <div style="font-size:13px;margin-top:6px;line-height:1.5;">${alignParts.length ? alignParts.join(' â€¢ ') : '<span class="muted">No gains in filter</span>'}</div>
+              <div style="font-size:13px;margin-top:6px;line-height:1.5;">${alignParts.length ? alignParts.join(' • ') : '<span class="muted">No gains in filter</span>'}</div>
               <div class="muted" style="margin-top:2px;">${trainedStats.length ? (redStats.length === 0 ? '100% Steadfast-aligned' : `${greenStats.length}/${trainedStats.length} stats supported`) : 'Awaiting logged gains'}</div>
             </div>
           </div>`;
@@ -3689,9 +3729,11 @@ function resolveItemName(itemId) {
             <button class="secondary preset-btn ${state.gymPreset === 'all' ? 'active' : ''}" data-preset="all">All Synced</button>
             <button class="secondary preset-btn ${state.gymPreset === 'custom' ? 'active' : ''}" data-preset="custom">Date Range</button>
             <span id="customRangeBox" style="display:${state.gymPreset === 'custom' ? 'inline-flex' : 'none'}; gap:6px; align-items:center;">
-              <input id="gymStartInput" type="text" placeholder="Start (05Dec26)" value="${state.gymStartStr}" style="width:112px;" />
+              <input id="gymStartInput" type="text" placeholder="Start (05Dec26)" value="${state.gymStartStr}" style="width:104px;" />
+              <input id="gymStartCal" type="date" aria-label="Gym start date calendar" style="width:34px;padding:2px;" />
               <span class="muted">to</span>
-              <input id="gymEndInput" type="text" placeholder="End (07Dec26)" value="${state.gymEndStr}" style="width:112px;" />
+              <input id="gymEndInput" type="text" placeholder="End (07Dec26)" value="${state.gymEndStr}" style="width:104px;" />
+              <input id="gymEndCal" type="date" aria-label="Gym end date calendar" style="width:34px;padding:2px;" />
               <button id="btnApplyRange" class="secondary">Apply</button>
             </span>
           </div>
@@ -3712,7 +3754,7 @@ function resolveItemName(itemId) {
             } else if (r.isXanStack && r.gymTrains === 0) {
               primaryAction = `Stacking Xanax (${r.xanax}x Xan, ${fmtNum(r.xanaxEnergy)}E)`;
             } else if (r.isXanStack && r.isNaturalERegen) {
-              primaryAction = a.hasBoosterCdNow ? `Natural E + Xan Stack â€¢ Boost CD (${fmtCd(a.liveBoosterCd)})` : `Natural E + Xan Stack`;
+              primaryAction = a.hasBoosterCdNow ? `Natural E + Xan Stack • Boost CD (${fmtCd(a.liveBoosterCd)})` : `Natural E + Xan Stack`;
             } else if (r.isXanStack) {
               primaryAction = `Xan Stack (${r.xanax}x Xan, ${fmtNum(r.totalEnergyTracked)}E)`;
             } else if (r.stackState !== 'none') {
@@ -3722,7 +3764,7 @@ function resolveItemName(itemId) {
             }
 
             const statusCls = r.statusType === 'matched' ? 'tag-green' : (r.statusType === 'war' ? 'tag-amber' : (r.statusType === 'hj' ? 'tag-purple' : (r.statusType === 'blue' ? 'tag-blue' : 'tag-amber')));
-            return `<tr><td><b>${r.day}</b></td><td><b>${fmtNum(r.gymTrains)}</b>${badges ? `<div>${badges}</div>` : ''}</td><td><span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : 'â€”'}</span>${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}</td><td>${r.drugsBoostersSummary}</td><td><div class="${statusCls}"><b>${primaryAction}</b></div><div class="${statusCls}" style="margin-top:2px;">${r.statusText}</div></td></tr>`;
+            return `<tr><td><b>${r.day}</b></td><td><b>${fmtNum(r.gymTrains)}</b>${badges ? `<div>${badges}</div>` : ''}</td><td><span class="${r.gymGain > 0 ? 'tag-green' : 'muted'}">${r.gymGain > 0 ? `+${fmtGain(r.gymGain)}` : '—'}</span>${r.ehLabel ? `<div class="muted">${r.ehLabel}</div>` : ''}${r.statBreakdownLabel ? `<div class="muted">${r.statBreakdownLabel}</div>` : ''}</td><td>${r.drugsBoostersSummary}</td><td><div class="${statusCls}"><b>${primaryAction}</b></div><div class="${statusCls}" style="margin-top:2px;">${r.statusText}</div></td></tr>`;
           }).join('') || `<tr><td colspan="5" class="muted">No days match this filter.</td></tr>`}
           </tbody></table>
         </div>
@@ -3734,6 +3776,8 @@ function resolveItemName(itemId) {
       const statFocusEl = document.getElementById('statFocusSelect'); if (statFocusEl) statFocusEl.addEventListener('change', (e) => { state.statFocus = e.target.value; saveConfig(); renderPage(); });
       document.getElementById('gymViewSelect').addEventListener('change', (e) => { state.gymFilter = e.target.value; saveConfig(); renderPage(); });
       document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => { state.gymPreset = b.dataset.preset; saveConfig(); renderPage(); }));
+      syncDatePair('gymStartInput', 'gymStartCal', (val) => { state.gymStartStr = val; });
+      syncDatePair('gymEndInput', 'gymEndCal', (val) => { state.gymEndStr = val; });
       const btnApplyRange = document.getElementById('btnApplyRange');
       if (btnApplyRange) btnApplyRange.addEventListener('click', () => { state.gymStartStr = document.getElementById('gymStartInput').value.trim(); state.gymEndStr = document.getElementById('gymEndInput').value.trim(); state.gymPreset = 'custom'; saveConfig(); renderPage(); });
     } else if (state.page === 'flights') {
@@ -3752,7 +3796,7 @@ function resolveItemName(itemId) {
           <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status (TCT)</h3>
           ${renderRangeToolbar('flights', state.flightRange, state.flightStartStr, state.flightEndStr)}
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought</th><th>Spend</th><th>Current Status</th></tr></thead><tbody>
-          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${r.item}</td><td>${r.spent > 0 ? fmtMoney(r.spent) : 'â€”'}</td><td class="${cls}"><b>${r.statusLabel}</b></td></tr>`; }).join('') || `<tr><td colspan="5" class="muted">No abroad purchases in selected range.</td></tr>`}
+          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${r.item}</td><td>${r.spent > 0 ? fmtMoney(r.spent) : '—'}</td><td class="${cls}"><b>${r.statusLabel}</b></td></tr>`; }).join('') || `<tr><td colspan="5" class="muted">No abroad purchases in selected range.</td></tr>`}
           </tbody></table>
         </div>
         <div class="card">
@@ -3780,14 +3824,14 @@ function resolveItemName(itemId) {
         <div class="kpi-grid">
           <div class="card"><div class="muted">Realized P&amp;L (Sold, FIFO)</div><div style="font-size:17px;font-weight:700;" class="${a.realizedProfitTotal >= 0 ? 'tag-green' : 'tag-red'}">${fmtSignedMoney(a.realizedProfitTotal)}</div><div class="muted">Matched lots only</div></div>
           <div class="card"><div class="muted">Consumption Spend (FIFO)</div><div style="font-size:17px;font-weight:700;" class="tag-amber">${fmtMoney(a.consumptionSpendTotal)}</div><div class="muted">${fmtNum(a.consumptionQtyTotal)} items used personally (energy cost, not trading P&amp;L)</div></div>
-          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> Â· <span class="tag-amber">Consumed -${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
-          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} â€¢ FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
+          <div class="card"><div class="muted">P&amp;L Split</div><div style="font-size:15px;font-weight:700;"><span class="tag-green">Realized ${fmtSignedMoney(a.realizedProfitTotal)}</span> · <span class="tag-amber">Consumed -${fmtMoney(a.consumptionSpendTotal)}</span></div><div class="muted">Realized trading vs personal boosters/cans/drugs</div></div>
+          <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} • FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Trading & Market Log (TCT)</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
-          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || 'â€”'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : 'â€”'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? 'â€”' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
+          ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || '—'}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : '—'}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? '—' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
         </div>
         <div class="card"><h3 style="margin-top:0;">Channel Efficiency Matrix</h3><table><thead><tr><th>Channel</th><th>Volume (Cash)</th><th>Realized P&amp;L (FIFO)</th></tr></thead><tbody>
@@ -3796,7 +3840,7 @@ function resolveItemName(itemId) {
           ${chanRow('Player Trade', pIn + pOut, pIn - pOut, pIn - pOut >= 0 ? 'tag-green' : 'tag-red')}
         </tbody></table><div class="muted" style="margin-top:6px;">Market/Trader P&amp;L is cash-in minus cash-out (no per-item FIFO for trades); Bazaar uses matched FIFO lots.</div></div>
         <div class="card"><h3 style="margin-top:0;">Sell-Through Velocity (FIFO lots)</h3><table><thead><tr><th>Item</th><th>Bought</th><th>Sold</th><th>Used</th><th>Sent</th><th>Sell-Through</th></tr></thead><tbody>
-          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet â€” sync logs first.</td></tr>`}
+          ${a.sellThroughRows.map((r) => `<tr><td>${resolveItemIcon(r.itemId)}${r.name}</td><td>${fmtNum(r.buyQty)}</td><td class="tag-green">${fmtNum(r.soldQty)}</td><td class="tag-amber">${fmtNum(r.usedQty)}</td><td>${fmtNum(r.sentQty)}</td><td><div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, r.sellThroughPct).toFixed(1)}%;"></div></div><span class="muted">${r.sellThroughPct.toFixed(0)}%</span></td></tr>`).join('') || `<tr><td colspan="6" class="muted">No buy lots tracked yet — sync logs first.</td></tr>`}
         </tbody></table></div>`;
       bindRangeToolbar('trading', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'bazaar') {
@@ -3835,7 +3879,7 @@ function resolveItemName(itemId) {
               const profitHtml = tl.profit !== null ? `<div class="${tl.profit >= 0 ? 'tag-green' : 'tag-red'}" style="font-size:12px;">Profit: <b>${fmtSignedMoney(tl.profit)}</b></div>` : '';
               const itemId = matchItemIdByName(tl.item);
               const washBadge = tl.isWash ? ' <span class="badge badge-hj">wash</span>' : '';
-              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${resolveItemIcon(itemId)}${tl.item}${washBadge}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerDisplay || tl.partnerId || 'â€”'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
+              return `<div class="bazaar-tile"><div class="bazaar-tile-head"><span class="badge ${badgeCls}">${tl.action}</span><span class="muted">${tl.day} ${tl.time}</span></div><div class="bazaar-tile-item">${resolveItemIcon(itemId)}${tl.item}${washBadge}</div><div class="bazaar-tile-meta"><span class="muted">${tl.partnerDisplay || tl.partnerId || '—'}</span><span class="${amtCls}"><b>${amtText}</b></span></div>${profitHtml}</div>`;
             }).join('') || `<div class="muted">No bazaar activity in selected range.</div>`}
           </div>
         </div>`;
@@ -3903,22 +3947,22 @@ function resolveItemName(itemId) {
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Faction</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${f.factionName}</div><div class="muted">${f.factionId ? `ID #${f.factionId}` : 'Not in a faction'}</div></div>
-          <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : 'â€”'}</div></div>
+          <div class="card"><div class="muted">Personal Faction Balance</div><div style="font-size:16px;font-weight:700;" class="${f.balance !== null ? 'tag-green' : 'muted'}">${f.balance !== null ? fmtMoney(f.balance) : '—'}</div></div>
           <div class="card"><div class="muted">Organized Crime (OC) Status</div><div style="font-size:15px;font-weight:700;" class="${f.signedUpOc ? 'tag-green' : 'tag-amber'}">${f.signedUpOc ? `Signed Up: ${f.signedUpOc.name}` : 'Not Signed Up'}</div><div class="muted">${f.signedUpOc ? f.signedUpOc.status : 'Check OC slots'}</div></div>
-          <div class="card"><div class="muted">Gym Steadfast Perks</div><div style="font-size:14px;font-weight:700;" class="tag-purple">STR +${a.steadfast.Strength}% â€¢ DEF +${a.steadfast.Defense}%</div><div class="muted">SPD +${a.steadfast.Speed}% â€¢ DEX +${a.steadfast.Dexterity}%</div></div>
+          <div class="card"><div class="muted">Gym Steadfast Perks</div><div style="font-size:14px;font-weight:700;" class="tag-purple">STR +${a.steadfast.Strength}% • DEF +${a.steadfast.Defense}%</div><div class="muted">SPD +${a.steadfast.Speed}% • DEX +${a.steadfast.Dexterity}%</div></div>
         </div>
-        <div class="card"><h3 style="margin-top:0;">Suggested Organized Crimes (OCs)</h3><div class="muted" style="margin-bottom:8px;">Match scores are rough estimates from your stat level, not Torn game data â€” real OC success rates are internal to your faction.</div><table><thead><tr><th>Crime / Role</th><th>Est. Match</th><th>Required Items</th></tr></thead><tbody>${f.suggestedOcs.length ? f.suggestedOcs.map((oc) => `<tr><td><b>${oc.name}</b> <span class="muted">(${oc.role})</span></td><td class="tag-green"><b>~${oc.score}%</b></td><td>${oc.reqItems.join(', ')}</td></tr>`).join('') : `<tr><td colspan="3" class="muted">No OCs matching your stats found.</td></tr>`}</tbody></table></div>
-        <div class="card"><h3 style="margin-top:0;">Active Faction Perks (${f.perks.length})</h3>${f.perks.length ? f.perks.map((p) => `<div>â€¢ ${p}</div>`).join('') : `<div class="muted">No faction perks found.</div>`}</div>`;
+        <div class="card"><h3 style="margin-top:0;">Suggested Organized Crimes (OCs)</h3><div class="muted" style="margin-bottom:8px;">Match scores are rough estimates from your stat level, not Torn game data — real OC success rates are internal to your faction.</div><table><thead><tr><th>Crime / Role</th><th>Est. Match</th><th>Required Items</th></tr></thead><tbody>${f.suggestedOcs.length ? f.suggestedOcs.map((oc) => `<tr><td><b>${oc.name}</b> <span class="muted">(${oc.role})</span></td><td class="tag-green"><b>~${oc.score}%</b></td><td>${oc.reqItems.join(', ')}</td></tr>`).join('') : `<tr><td colspan="3" class="muted">No OCs matching your stats found.</td></tr>`}</tbody></table></div>
+        <div class="card"><h3 style="margin-top:0;">Active Faction Perks (${f.perks.length})</h3>${f.perks.length ? f.perks.map((p) => `<div>• ${p}</div>`).join('') : `<div class="muted">No faction perks found.</div>`}</div>`;
     } else if (state.page === 'networth') {
       const rangedMilestones = applyRangeFilter(a.cycleMilestones.map((m) => ({ ...m, dKey: a.series[m.day]?.tctKey || '99999999' })), state.sectionRange, state.sectionStartStr, state.sectionEndStr);
       root.innerHTML = `
         <div class="kpi-grid">
           <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)}</div></div>
           <div class="card"><div class="muted">Bank Balance</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">Assumes 65% APR via manual term-deposit reinvestment</div></div>
-          <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks + a.curBazaar)}</div><div class="muted">Stocks ${fmtMoney(a.curStocks)} â€¢ Bazaar ${fmtMoney(a.curBazaar)}</div></div>
+          <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks + a.curBazaar)}</div><div class="muted">Stocks ${fmtMoney(a.curStocks)} • Bazaar ${fmtMoney(a.curBazaar)}</div></div>
           <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per TCT day</div></div>
         </div>
-        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> â€¢ Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) â€¢ Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
+        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> • Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} ? ${targetPt.tctDate} TCT) • Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
         <div class="card"><h3 style="margin-top:0;">Networth History (Actual Snapshots)</h3>${renderNetworthHistory()}</div>
         <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle (TCT)</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
       bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
@@ -3927,7 +3971,7 @@ function resolveItemName(itemId) {
       const warBadge = '<span class="tag-amber">? WAR</span>';
       root.innerHTML = `
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Respect</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtNum(c.currentRespect)}</div><div class="muted">${fmtNum(c.attacks)} attacked â€¢ ${fmtNum(c.attacked)} attacked you</div></div>
+          <div class="card"><div class="muted">Current Respect</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtNum(c.currentRespect)}</div><div class="muted">${fmtNum(c.attacks)} attacked • ${fmtNum(c.attacked)} attacked you</div></div>
           <div class="card"><div class="muted">Respect Gained (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtNum(c.respectGained)}</div><div class="muted">Biggest single gain: ${fmtNum(c.biggestGain)}</div></div>
           <div class="card"><div class="muted">Respect Lost (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-red">-${fmtNum(c.respectLost)}</div><div class="muted">Lost fights: ${fmtNum(c.lostAttacks)}</div></div>
           <div class="card"><div class="muted">Logged Attacks / Defends</div><div style="font-size:15px;font-weight:700;" class="tag-blue">${fmtNum(c.attackCount)} / ${fmtNum(c.defendCount)}</div><div class="muted">${fmtNum(c.attackWarHits + c.defendWarHits)} war hits in synced logs</div></div>
@@ -3935,11 +3979,11 @@ function resolveItemName(itemId) {
         <div class="card">
           <h3 style="margin-top:0;">Attack &amp; Defend Breakdown (Synced Logs)</h3>
           <table><thead><tr><th>Side</th><th>Count</th><th>Respect Gained</th><th>Respect Lost</th><th>War Hits</th></tr></thead><tbody>
-            <tr><td><span class="tag-blue">Outgoing attacks</span></td><td>${fmtNum(c.attackCount)}</td><td class="tag-green">${fmtNum(c.attackRespectIn)}</td><td class="muted">â€”</td><td>${c.attackWarHits ? warBadge + ' ' : ''}${fmtNum(c.attackWarHits)}</td></tr>
-            <tr><td><span class="tag-purple">Incoming defends</span></td><td>${fmtNum(c.defendCount)}</td><td class="muted">â€”</td><td class="tag-red">${fmtNum(c.defendRespectIn)}</td><td>${c.defendWarHits ? warBadge + ' ' : ''}${fmtNum(c.defendWarHits)}</td></tr>
+            <tr><td><span class="tag-blue">Outgoing attacks</span></td><td>${fmtNum(c.attackCount)}</td><td class="tag-green">${fmtNum(c.attackRespectIn)}</td><td class="muted">—</td><td>${c.attackWarHits ? warBadge + ' ' : ''}${fmtNum(c.attackWarHits)}</td></tr>
+            <tr><td><span class="tag-purple">Incoming defends</span></td><td>${fmtNum(c.defendCount)}</td><td class="muted">—</td><td class="tag-red">${fmtNum(c.defendRespectIn)}</td><td>${c.defendWarHits ? warBadge + ' ' : ''}${fmtNum(c.defendWarHits)}</td></tr>
             <tr><td><b>Total</b></td><td><b>${fmtNum(c.attackCount + c.defendCount)}</b></td><td class="tag-green"><b>${fmtNum(c.attackRespectIn)}</b></td><td class="tag-red"><b>${fmtNum(c.defendRespectIn)}</b></td><td><b>${fmtNum(c.attackWarHits + c.defendWarHits)}</b></td></tr>
           </tbody></table>
-          <div class="muted" style="margin-top:6px;">Per-event respect comes from log titles; lifetime figures come from Torn battlestats â€” they won't match if logs predate the sync window.</div>
+          <div class="muted" style="margin-top:6px;">Per-event respect comes from log titles; lifetime figures come from Torn battlestats — they won't match if logs predate the sync window.</div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Recent Combat Log (Last ${c.recent.length})</h3>
@@ -3966,7 +4010,7 @@ function resolveItemName(itemId) {
           if (res?.error) break;
           const entries = Object.entries(res?.log || {}); if (!entries.length) break;
           const tx = db.transaction('logs', 'readwrite');
-          // Store the raw entry data too â€” buildLots() below reads d.quantity/cost/item from it
+          // Store the raw entry data too — buildLots() below reads d.quantity/cost/item from it
           for (const [id, e] of entries) tx.objectStore('logs').put({ id: String(id), timestamp: e.timestamp, title: e.log || e.title || '', category: e.category || '', rawData: (e.data && typeof e.data === 'object') ? e.data : {} });
           await new Promise((r2) => { tx.oncomplete = r2; tx.onerror = r2; });
           added += entries.length; to = Math.min(...entries.map(([, e]) => e.timestamp), to) - 1;
@@ -3995,7 +4039,7 @@ function resolveItemName(itemId) {
         const box = document.createElement('div');
         box.id = 'tcdOverlay';
         box.style.cssText = 'position:fixed;bottom:12px;right:12px;z-index:99999;background:#12141c;color:#e6e8ef;border:1px solid #2c3040;border-radius:10px;padding:10px 14px;font:12px/1.5 sans-serif;max-width:320px;box-shadow:0 4px 18px rgba(0,0,0,.5);';
-        box.innerHTML = '<b style="font-size:13px;">?? Torn Companion FIFO</b><div id="tcdOverlayBody" style="margin-top:6px;">Loadingâ€¦</div>';
+        box.innerHTML = '<b style="font-size:13px;">?? Torn Companion FIFO</b><div id="tcdOverlayBody" style="margin-top:6px;">Loading…</div>';
         document.body.appendChild(box);
         (async () => {
           const key = getKey();
