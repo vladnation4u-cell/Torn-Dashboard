@@ -2251,7 +2251,7 @@ function resolveItemName(itemId) {
       const isEdvd = /\b(e-?dvd|dvd|digital videodisc)\b/.test(hay);
       const isEcstasy = /\b(ecstasy|xtc)\b/.test(t) && /\b(took|used|ate|consumed)\b/.test(t);
       const isXanax = /\bxanax\b/.test(hay);
-      const boosterKeywords = ['energy drink', 'can of ', 'feathery hotel coupon', 'booster', 'first aid kit', 'cd ', 'cooldown'];
+      const boosterKeywords = ['energy drink', 'can of ', 'feathery hotel coupon', 'booster'];
       const isBooster = isChocolate || isEdvd || boosterKeywords.some(k => hay.includes(k));
       const isItemUse = t.includes('item use') || /\b(ate|used|consumed|watched)\b/.test(t) || isCandy || isEdvd || isBooster;
       if (!isItemUse && !isXanax && !isEcstasy) return null;
@@ -2951,7 +2951,7 @@ function resolveItemName(itemId) {
         const isChocName = /\b(chocolate|bon bons?|box of chocolates)\b/.test(usedName) || /\b(chocolate|bon bons?|box of chocolates)\b/.test(t);
         const isCandyName = isChocName || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(usedName) || /\b(candy|lollipop|donut|cupcake|truffles?|fudge)\b/.test(t);
         const isEdvdName = /\b(e-?dvd|dvd)\b/.test(usedName) || /\b(e-?dvd|dvd)\b/.test(t);
-        const isBoosterName = /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon|first aid)\b/.test(usedName) || /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon|first aid)\b/.test(t);
+        const isBoosterName = /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon)\b/.test(usedName) || /\b(booster|energy drink|can of [a-z]+|feathery hotel coupon)\b/.test(t);
         if (uKey === '206' || usedName.includes('xanax') || t.includes('xanax')) { dayMap[dKey].xanax += usedAmount; dayMap[dKey].xanaxEnergy += 250 * usedAmount; totalXanax += usedAmount; }
         else if (uKey === '197' || usedName.includes('ecstasy') || t.includes('ecstasy')) { dayMap[dKey].ecstasy += usedAmount; totalEcstasy += usedAmount; }
         else if (isEdvdName) { dayMap[dKey].edvd += usedAmount; }
@@ -3988,6 +3988,7 @@ function resolveItemName(itemId) {
 </script>
 </body>
 </html>
+
 
 
 
