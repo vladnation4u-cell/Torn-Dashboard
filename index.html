@@ -3678,9 +3678,18 @@ function resolveItemName(itemId) {
               for (const k of statOrder) winStats[k] += Number(sb[k]) || 0;
             }
 
+            const rankedStats = statOrder
+              .map((k) => ({ k, val: Number(winStats[k]) || 0 }))
+              .filter((x) => x.val > 0)
+              .sort((a, b) => b.val - a.val);
+            const rankClassByStat = {};
+            if (rankedStats.length >= 1) rankClassByStat[rankedStats[0].k] = 'tag-green';
+            if (rankedStats.length >= 2) rankClassByStat[rankedStats[1].k] = 'tag-amber';
+            const winGainCls = rankedStats.length >= 1 ? rankClassByStat[rankedStats[0].k] : 'muted';
+
             const breakdownChips = statOrder.map((k) => {
               const val = winStats[k];
-              const cls = val > 0 ? '' : 'muted';
+              const cls = rankClassByStat[k] || 'muted';
               return `<span class="${cls}"><b>${shortMap[k]}</b> +${fmtGain(val)}</span>`;
             }).join(' &middot; ');
 
@@ -3700,7 +3709,7 @@ function resolveItemName(itemId) {
           <div class="proj-3col">
             <div class="proj-box">
               <div class="tag-blue" style="font-size:13px;">Stats Gained</div>
-              <div style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(winGain)}</div>
+              <div class="${winGainCls}" style="font-size:16px;font-weight:700;margin-top:4px;">+${fmtGain(winGain)}</div>
               <div class="muted">${fmtNum(winTrains)} trains &middot; ${fmtNum(winEnergy)}E${winGainPerE ? ` &middot; ~${winGainPerE}/E` : ''}</div>
             </div>
             <div class="proj-box">
