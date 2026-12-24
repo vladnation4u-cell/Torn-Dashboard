@@ -2705,7 +2705,7 @@ function resolveItemName(itemId) {
     const cfg = saveConfig();
     const statusEl = document.getElementById('syncStatus');
     if (!cfg.apiKey) {
-      if (statusEl) statusEl.innerHTML = '?? <b>API key required:</b> Please enter your Torn API key and try again.';
+      if (statusEl) statusEl.innerHTML = '&bull; <b>API key required:</b> Please enter your Torn API key and try again.';
       return;
     }
     state.stopRequested = false;
@@ -4080,7 +4080,7 @@ function resolveItemName(itemId) {
   }));
   document.getElementById('btnQuickSync').addEventListener('click', () => runSync(false));
   document.getElementById('btnFullSync').addEventListener('click', () => runSync(true));
-  document.getElementById('btnStopSync').addEventListener('click', () => { state.stopRequested = true; document.getElementById('syncStatus').innerHTML = '? <b>Stopping sync...</b>'; });
+  document.getElementById('btnStopSync').addEventListener('click', () => { state.stopRequested = true; document.getElementById('syncStatus').innerHTML = '&bull; <b>Stopping sync...</b>'; });
 
   (async function init() {
     loadCachedItems(); if (!Object.keys(state.itemsCatalog || {}).length) { for (const [k,v] of Object.entries(TORN_CATALOG_NAMES)) state.itemsCatalog[k] = { name: v }; } loadConfig();
