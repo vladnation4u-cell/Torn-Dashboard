@@ -2415,7 +2415,7 @@ function resolveItemName(itemId) {
       if (!res.ok) {
         retries++;
         if (retries > SYNC_SETTINGS.maxRetries) { if (ignoreErrors) return null; throw new Error(`HTTP ${res.status}`); }
-        statusEl.innerHTML = `? <b>Network hiccup (HTTP ${res.status}).</b> Retrying...`;
+        statusEl.innerHTML = `&bull; <b>Network hiccup (HTTP ${res.status}).</b> Retrying...`;
         await sleep(1500);
         continue;
       }
@@ -2423,7 +2423,7 @@ function resolveItemName(itemId) {
       if (data.error) {
         if (data.error.code === 5) {
           for (let sec = SYNC_SETTINGS.rateLimitWaitSec; sec > 0 && !state.stopRequested; sec--) {
-            statusEl.innerHTML = `? <b>Rate limit (Code 5).</b> Waiting <b>${sec}s</b>...`;
+            statusEl.innerHTML = `&bull; <b>Rate limit (Code 5).</b> Waiting <b>${sec}s</b>...`;
             await sleep(1000);
           }
           continue;
@@ -2712,7 +2712,7 @@ function resolveItemName(itemId) {
     const stopBtn = document.getElementById('btnStopSync');
     stopBtn.style.display = 'inline-block';
     try {
-      statusEl.innerHTML = DRACULA_SVG + '<span>? Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...</span>';
+      statusEl.innerHTML = DRACULA_SVG + '<span>&bull; Fetching profile, travel, bars, stats, cooldowns, property, faction, OCs, and wars...</span>';
       const userData = await fetchTornWithWait(`https://api.torn.com/user/?selections=profile,travel,bars,battlestats,gym,cooldowns,networth,money,perks,properties&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
       if (!userData) return;
       state.user = userData;
@@ -2737,7 +2737,7 @@ function resolveItemName(itemId) {
       while (batches < maxBatches && !state.stopRequested) {
         batches++;
         const currentCount = (await getAllLogs()).length;
-        statusEl.innerHTML = `? <b>${fullMode ? 'Full Sync' : 'Sync Latest'} (TCT):</b> Batch ${batches}/${maxBatches} &middot; Stored logs: <b>${fmtNum(currentCount)}</b> &middot; Oldest: <b>${fmtDateTCT(toTs)}</b>`;
+        statusEl.innerHTML = `&bull; <b>${fullMode ? 'Full Sync' : 'Sync Latest'} (TCT):</b> Batch ${batches}/${maxBatches} &middot; Stored logs: <b>${fmtNum(currentCount)}</b> &middot; Oldest: <b>${fmtDateTCT(toTs)}</b>`;
         const logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toTs ? `&to=${toTs - 1}` : ''}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
         if (!logResp) break;
         const entries = Object.entries(logResp.log || {});
@@ -2753,11 +2753,11 @@ function resolveItemName(itemId) {
       state.logs = await getAllLogs(); if (state.logs.length) { await saveLogsBatch(state.logs); }
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
       const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
-      statusEl.innerHTML = `? <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs &middot; Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> &middot; Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
+      statusEl.innerHTML = `&bull; <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs &middot; Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> &middot; Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
       recordNetworthSnapshot(userData);
       renderPage();
     } catch (err) {
-      statusEl.innerHTML = `? <b>Sync Error:</b> ${err.message}`;
+      statusEl.innerHTML = `&bull; <b>Sync Error:</b> ${err.message}`;
     } finally {
       stopBtn.style.display = 'none';
     }
