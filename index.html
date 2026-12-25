@@ -2882,6 +2882,23 @@ function resolveItemName(itemId) {
     const cd = u.cooldowns || {}, liveDrugCd = Number(cd.drug || 0), liveBoosterCd = Number(cd.booster || 0), liveMedicalCd = Number(cd.medical || 0);
     const hasDrugCdNow = liveDrugCd > 0, hasBoosterCdNow = liveBoosterCd > 0, hasCdNow = hasDrugCdNow || hasBoosterCdNow;
     const steadfast = parseFactionSteadfast(u);
+    try {
+      const sfHistKey = 'torn_steadfast_history_v1';
+      const sfHist = JSON.parse(localStorage.getItem(sfHistKey) || '{}');
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (Object.values(steadfast).some((v) => Number(v) > 0)) {
+        sfHist[todayKey] = {
+          Strength: Math.max(Number(sfHist[todayKey]?.Strength || 0), Number(steadfast.Strength || 0)),
+          Defense:  Math.max(Number(sfHist[todayKey]?.Defense  || 0), Number(steadfast.Defense  || 0)),
+          Speed:    Math.max(Number(sfHist[todayKey]?.Speed    || 0), Number(steadfast.Speed    || 0)),
+          Dexterity:Math.max(Number(sfHist[todayKey]?.Dexterity|| 0), Number(steadfast.Dexterity|| 0))
+        };
+        const keys = Object.keys(sfHist).sort().slice(-120);
+        const pruned = {};
+        for (const k of keys) pruned[k] = sfHist[k];
+        localStorage.setItem(sfHistKey, JSON.stringify(pruned));
+      }
+    } catch {}
 
     const rawStats = { Strength: Number(u.strength || 0), Defense: Number(u.defense || 0), Speed: Number(u.speed || 0), Dexterity: Number(u.dexterity || 0) };
     const statsSorted = Object.entries(rawStats).sort((a, b) => b[1] - a[1]);
@@ -3702,9 +3719,19 @@ function resolveItemName(itemId) {
               return `<span class="${cls}"><b>${shortMap[k]}</b> +${fmtGain(val)}</span>`;
             }).join(' &middot; ');
 
+            const sfHistMap = (() => { try { return JSON.parse(localStorage.getItem('torn_steadfast_history_v1') || '{}'); } catch { return {}; } })();
+            const rowDayKeys = new Set((filteredRows || []).map((r) => String(r.dKey || r.day || '').slice(0, 10)).filter(Boolean));
+            const isStatSupportedInWindow = (k) => {
+              if ((sf[k] || 0) > 0) return true;
+              for (const [dayKey, snap] of Object.entries(sfHistMap)) {
+                if (rowDayKeys.size && !rowDayKeys.has(dayKey)) continue;
+                if (Number(snap?.[k] || 0) > 0) return true;
+              }
+              return false;
+            };
             const trainedStats = statOrder.filter((k) => winStats[k] > 0);
-            const greenStats = trainedStats.filter((k) => (sf[k] || 0) > 0);
-            const redStats = trainedStats.filter((k) => !((sf[k] || 0) > 0));
+            const greenStats = trainedStats.filter((k) => isStatSupportedInWindow(k));
+            const redStats = trainedStats.filter((k) => !isStatSupportedInWindow(k));
             const alignParts = [
               ...greenStats.map((k) => `<span class="tag-green">${shortMap[k]} +${fmtGain(winStats[k])}</span>`),
               ...redStats.map((k) => `<span style="color:#f87171;font-weight:600;">${shortMap[k]} +${fmtGain(winStats[k])}</span>`)
