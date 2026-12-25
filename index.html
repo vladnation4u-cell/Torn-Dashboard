@@ -2668,7 +2668,24 @@ function resolveItemName(itemId) {
     if (level < 15) { agencyStatus = 'locked'; agencyHeadline = 'Travel agency is not unlocked yet'; agencyDetail = `You are Level ${level}. Travel Agency unlocks at Level 15.`; }
     else if (!hasAirstrip) { agencyStatus = 'no_airstrip'; agencyHeadline = 'Recommend getting a Private Island (PI) with an airstrip'; agencyDetail = `Level ${level} unlocked, no PI airstrip detected. Current: ${currentCapacity} items.`; }
     else if (currentCapacity < targetCapacity) { agencyStatus = 'upgrade_gear'; agencyHeadline = `Current flight inventory: ${currentCapacity} items (Target: ${targetCapacity})`; agencyDetail = `Airstrip active. Large Suitcase (+3) and faction travel/Excursion perks bring capacity up to ${targetCapacity}.`; }
-    return { level, hasAirstrip, currentCapacity, targetCapacity, hasLargeSuitcase: maxAbroadQty >= 18, activeDestination, agencyStatus, agencyHeadline, agencyDetail };
+    const td = travelData || userData?.travel || {};
+    const rawDest = String(td.destination || '').trim();
+    const timeLeft = Math.max(0, Number(td.time_left ?? (td.timestamp ? (Number(td.timestamp) - Math.floor(Date.now() / 1000)) : 0) ?? 0));
+    const arrivalTs = td.timestamp ? Number(td.timestamp) : (timeLeft > 0 ? Math.floor(Date.now() / 1000) + timeLeft : 0);
+    const statusDesc = String(userData?.status?.description || '');
+    const isReturning = /returning|return/i.test(statusDesc) || (rawDest.toUpperCase() === 'TORN' && timeLeft > 0);
+    const isTraveling = timeLeft > 0 || /flying|traveling|travelling|returning/i.test(statusDesc);
+    const isAbroad = !isTraveling && activeDestination !== 'TORN' && activeDestination !== 'TORN CITY';
+    const flightPhase = isTraveling ? (isReturning ? 'returning' : 'outbound') : (isAbroad ? 'abroad' : 'torn');
+    const baseFlightSec = {
+      'JAPAN': 13500, 'UNITED KINGDOM': 9540, 'UAE': 10260, 'CHINA': 14400,
+      'SWITZERLAND': 9900, 'ARGENTINA': 12060, 'CANADA': 9540, 'CAYMAN ISLANDS': 7740,
+      'MEXICO': 6480, 'SOUTH AFRICA': 11880, 'HAWAII': 8100
+    };
+    const destKey = activeDestination.toUpperCase();
+    const fallbackTotalSec = baseFlightSec[destKey] || 10800;
+    const totalFlightSec = Math.max(Number(td.duration || 0), fallbackTotalSec, timeLeft);
+    return { level, hasAirstrip, currentCapacity, targetCapacity, hasLargeSuitcase: maxAbroadQty >= 18, activeDestination, flightPhase, timeLeft, arrivalTs, totalFlightSec, agencyStatus, agencyHeadline, agencyDetail };
   }
 
   // Dracula-bite sync spinner: pale vampire (slicked hair, high cape collar) leans in from the left; fangs bite a tilted human neck on the right; blood drips from the puncture
@@ -3832,7 +3849,30 @@ function resolveItemName(itemId) {
       root.innerHTML = `
         <div class="${noticeCls}"><div style="font-weight:700; font-size:14px;">${ts.agencyHeadline}</div><div class="muted" style="margin-top:3px;">${ts.agencyDetail}</div></div>
         <div class="kpi-grid">
-          <div class="card"><div class="muted">Current Location</div><div style="font-size:16px;font-weight:700;" class="tag-blue">${ts.activeDestination}</div><div class="muted">${ts.hasAirstrip ? 'PI Airstrip Active' : 'No PI Airstrip'}</div></div>
+          <div class="card" id="flightLocationCard" data-arrival="${ts.arrivalTs || 0}" data-total="${ts.totalFlightSec || 10800}" data-phase="${ts.flightPhase}" data-dest="${ts.activeDestination}">
+  <div class="muted">Current Location</div>
+  ${ts.flightPhase === 'outbound' ? `
+    <div style="font-size:15px;font-weight:700;" class="tag-blue">Torn &rarr; ${ts.activeDestination}</div>
+    <div class="flight-track" style="position:relative;height:6px;background:var(--panel-2);border-radius:999px;margin:10px 0 12px;overflow:visible;">
+      <div class="flight-fill" style="height:100%;width:15%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:999px;transition:width 1s linear;"></div>
+      <span class="flight-plane" style="position:absolute;top:50%;left:15%;transform:translate(-50%,-50%) rotate(0deg);font-size:13px;line-height:1;filter:drop-shadow(0 0 6px rgba(56,189,248,.75));">&#9992;</span>
+    </div>
+    <div class="muted flight-eta" style="font-size:12px;">Calculating ETA...</div>
+  ` : ts.flightPhase === 'returning' ? `
+    <div style="font-size:15px;font-weight:700;" class="tag-purple">${ts.activeDestination} &rarr; Torn</div>
+    <div class="flight-track" style="position:relative;height:6px;background:var(--panel-2);border-radius:999px;margin:10px 0 12px;overflow:visible;">
+      <div class="flight-fill" style="height:100%;width:15%;background:linear-gradient(90deg,#a78bfa,#38bdf8);border-radius:999px;transition:width 1s linear;"></div>
+      <span class="flight-plane" style="position:absolute;top:50%;left:15%;transform:translate(-50%,-50%) rotate(180deg);font-size:13px;line-height:1;filter:drop-shadow(0 0 6px rgba(167,139,250,.75));">&#9992;</span>
+    </div>
+    <div class="muted flight-eta" style="font-size:12px;">Calculating ETA...</div>
+  ` : ts.flightPhase === 'abroad' ? `
+    <div style="font-size:16px;font-weight:700;" class="tag-green">Abroad &middot; ${ts.activeDestination}</div>
+    <div class="muted">${ts.hasAirstrip ? 'PI Airstrip Active' : 'No PI Airstrip'}</div>
+  ` : `
+    <div style="font-size:16px;font-weight:700;" class="tag-blue">Torn City</div>
+    <div class="muted">${ts.hasAirstrip ? 'PI Airstrip Active' : 'No PI Airstrip'}</div>
+  `}
+</div>
           <div class="card"><div class="muted">Flight Inventory Capacity</div><div style="font-size:16px;font-weight:700;" class="tag-purple">${ts.currentCapacity} / ${ts.targetCapacity} items</div><div class="muted">${ts.hasLargeSuitcase ? 'Large Suitcase detected' : 'Upgrade gear toward 28'}</div></div>
           <div class="card"><div class="muted">Flights / Day (Habit vs Opt)</div><div style="font-size:16px;font-weight:700;" class="tag-green">${a.avgFlightsDay.toFixed(2)} / ${a.optFlightsDay.toFixed(2)}</div><div class="muted">Over ${a.spanDays.toFixed(1)} synced days</div></div>
           <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">${a.flightRows.length} abroad purchase batches</div></div>
@@ -4160,7 +4200,32 @@ function resolveItemName(itemId) {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pollLiveVitals(); });
   })();
 })();
-</script>
+
+setInterval(() => {
+  const card = document.getElementById('flightLocationCard');
+  if (!card) return;
+  const phase = card.dataset.phase;
+  if (phase !== 'outbound' && phase !== 'returning') return;
+  const arrival = Number(card.dataset.arrival || 0);
+  const total = Math.max(1, Number(card.dataset.total || 10800));
+  const rem = Math.max(0, arrival - Math.floor(Date.now() / 1000));
+  const pct = Math.max(0, Math.min(100, (1 - rem / total) * 100));
+  const fill = card.querySelector('.flight-fill');
+  const plane = card.querySelector('.flight-plane');
+  const eta = card.querySelector('.flight-eta');
+  if (fill) fill.style.width = pct.toFixed(1) + '%';
+  if (plane) {
+    const rot = phase === 'returning' ? 180 : 0;
+    plane.style.left = pct.toFixed(1) + '%';
+    plane.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
+  }
+  if (eta) {
+    const h = Math.floor(rem / 3600), m = Math.floor((rem % 3600) / 60), s = rem % 60;
+    const remStr = h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+    const tct = arrival ? new Date(arrival * 1000).toISOString().slice(11, 16) + ' TCT' : '';
+    eta.textContent = rem > 0 ? `${remStr} left${tct ? ` · ETA ${tct}` : ''}` : 'Landing...';
+  }
+}, 1000);</script>
 </body>
 </html>
 
