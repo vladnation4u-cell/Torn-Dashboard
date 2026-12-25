@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -3073,7 +3073,7 @@ function resolveItemName(itemId) {
       }
     }
 
-    const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => { const itemText = b.item || ${Math.max(1, Number(b.qty || 1))}x ;
+    const flightRows = abroadBuyEntries.slice().reverse().slice(0, 40).map((b) => { const itemText = b.item || `${Math.max(1, Number(b.qty || 1))}x `;
       const qty = Math.max(1, Number(b.qty || 1)), lot = b.lotRef;
       let statusLabel = `${qty} in inventory`, statusKind = 'inventory';
       if (lot) {
