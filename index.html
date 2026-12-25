@@ -3808,16 +3808,11 @@ function resolveItemName(itemId) {
         <div class="card">
           <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status (TCT)</h3>
           ${renderRangeToolbar('flights', state.flightRange, state.flightStartStr, state.flightEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought</th><th>Spend</th><th>Current Status</th></tr></thead><tbody>
-          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${r.item}</td><td>${r.spent > 0 ? fmtMoney(r.spent) : ' &middot; '}</td><td class="${cls}"><b>${r.statusLabel}</b></td></tr>`; }).join('') || `<tr><td colspan="5" class="muted">No abroad purchases in selected range.</td></tr>`}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought</th><th>Spend</th></tr></thead><tbody>
+          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${r.item}</td><td>${r.spent > 0 ? fmtMoney(r.spent) : ' &middot; '}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
           </tbody></table>
         </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Flight &amp; Travel Log Timestamps (TCT)</h3>
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Event</th><th>Route / Details</th></tr></thead><tbody>
-          ${rangedFlightTimeLogs.slice(0, 40).map((fl) => `<tr><td><b>${fl.day}</b> <span class="muted">${fl.time}</span></td><td><b>${fl.eventLabel}</b></td><td>${fl.routeOrDetail}</td></tr>`).join('') || `<tr><td colspan="3" class="muted">No travel timestamps in selected range.</td></tr>`}
-          </tbody></table>
-        </div>`;
+`;
       bindRangeToolbar('flights', (v) => { state.flightRange = v; }, (s, e) => { state.flightStartStr = s; state.flightEndStr = e; state.flightRange = 'custom'; });
     } else if (state.page === 'trading') {
       const rangedTrades = applyRangeFilter(a.tradeRows, state.sectionRange, state.sectionStartStr, state.sectionEndStr);
