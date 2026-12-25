@@ -3874,7 +3874,26 @@ function resolveItemName(itemId) {
   `}
 </div>
           <div class="card"><div class="muted">Flight Inventory Capacity</div><div style="font-size:16px;font-weight:700;" class="tag-purple">${ts.currentCapacity} / ${ts.targetCapacity} items</div><div class="muted">${ts.hasLargeSuitcase ? 'Large Suitcase detected' : 'Upgrade gear toward 28'}</div></div>
-          <div class="card"><div class="muted">Flights / Day (Habit vs Opt)</div><div style="font-size:16px;font-weight:700;" class="tag-green">${a.avgFlightsDay.toFixed(2)} / ${a.optFlightsDay.toFixed(2)}</div><div class="muted">Over ${a.spanDays.toFixed(1)} synced days</div></div>
+          <div class="card">${(() => {
+  const buyMap = new Map(), sellMap = new Map();
+  const addRow = (map, r) => {
+    const rawItem = String(r.item || '').trim();
+    const match = rawItem.match(/^(\d+(?:,\d+)*)\s*x\s+(.+)$/i);
+    const qty = match ? Number(match[1].replace(/,/g, '')) : Math.max(1, Number(r.qty || 1));
+    const name = (match ? match[2] : rawItem).trim();
+    if (!name || name === '-' || !Number.isFinite(qty) || qty <= 0) return;
+    map.set(name, (map.get(name) || 0) + qty);
+  };
+  for (const r of (rangedFlightRows || [])) {
+    if (r.isSell) addRow(sellMap, r);
+    else addRow(buyMap, r);
+  }
+  const topBuy = [...buyMap.entries()].sort((x, y) => y[1] - x[1])[0];
+  const topSell = [...sellMap.entries()].sort((x, y) => y[1] - x[1])[0];
+  const buyText = topBuy ? `${fmtNum(topBuy[1])}x ${topBuy[0]}` : 'No buys in range';
+  const sellText = topSell ? `${fmtNum(topSell[1])}x ${topSell[0]}` : 'No sells in range';
+  return `<div class="muted">Top Bought / Sold</div><div style="font-size:14px;font-weight:700;margin-top:3px;" class="tag-green">Buy: ${buyText}</div><div style="font-size:13px;font-weight:600;margin-top:3px;" class="tag-purple">Sell: ${sellText}</div>`;
+})()}</div>
           <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">${a.flightRows.length} abroad purchase batches</div></div>
         </div>
         <div class="card">
