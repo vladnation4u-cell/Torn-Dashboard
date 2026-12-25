@@ -1807,6 +1807,65 @@ const GYM_TIERS = [
     if (!isBooster) return null;
     return itemNamesMap?.[String(id)] ?? meta?.name ?? `Item #${id}`;
   }
+function normalizeFlightArea(areaOrDest, fallbackDest) {
+  const areaMap = {
+    1: 'TORN', 2: 'MEXICO', 3: 'CAYMAN ISLANDS', 4: 'CANADA', 5: 'UNITED KINGDOM',
+    6: 'UNITED KINGDOM', 7: 'ARGENTINA', 8: 'SWITZERLAND', 9: 'JAPAN', 10: 'UAE', 11: 'SOUTH AFRICA', 12: 'CHINA'
+  };
+  const cleanStr = (v) => String(v ?? '').trim().replace(/^in\s+/i, '').replace(/\s+/g, ' ').toUpperCase();
+  if (typeof areaOrDest === 'number' && areaMap[areaOrDest]) return areaMap[areaOrDest];
+  const s = cleanStr(areaOrDest);
+  if (/^\d+$/.test(s) && areaMap[Number(s)]) return areaMap[Number(s)];
+  if (s && s !== 'ABROAD' && s !== 'UNKNOWN' && s !== '-') return s;
+  if (typeof fallbackDest === 'number' && areaMap[fallbackDest]) return areaMap[fallbackDest];
+  const fb = cleanStr(fallbackDest);
+  return fb || 'ABROAD';
+}
+
+function resolveFlightRowDest(r, allRows, travelLegs) {
+  const ts = Number(r && (r.ts || r.timestamp) || 0);
+  const pickLegArea = (legs, maxDiff) => {
+    if (!Array.isArray(legs) || !legs.length || !ts) return '';
+    let best = null, bestDiff = Infinity;
+    for (const leg of legs) {
+      const lTs = Number(leg && (leg.ts || leg.timestamp) || 0);
+      if (!lTs) continue;
+      const diff = Math.abs(lTs - ts);
+      if (diff <= maxDiff && diff < bestDiff) {
+        const candidate = (leg.destination && Number(leg.destination) !== 1) ? leg.destination
+          : ((leg.origin && Number(leg.origin) !== 1) ? leg.origin : null);
+        if (candidate !== null && candidate !== undefined) { best = candidate; bestDiff = diff; }
+      }
+    }
+    if (best === null) return '';
+    const area = normalizeFlightArea(best, '');
+    return (area && area !== 'TORN' && area !== 'ABROAD' && area !== 'UNKNOWN') ? area : '';
+  };
+
+  if (r && r.isSell) {
+    const legArea = pickLegArea(travelLegs, 300);
+    if (legArea) return legArea;
+    if (Array.isArray(allRows) && ts) {
+      let bestBuy = null, bestDiff = Infinity;
+      for (const other of allRows) {
+        if (!other || other.isSell) continue;
+        const oTs = Number(other.ts || other.timestamp || 0);
+        if (!oTs) continue;
+        const diff = Math.abs(oTs - ts);
+        if (diff <= 300 && diff < bestDiff) { bestBuy = other; bestDiff = diff; }
+      }
+      if (bestBuy && bestBuy.dest) {
+        const buyArea = normalizeFlightArea(bestBuy.dest, bestBuy.dest);
+        if (buyArea && buyArea !== 'ABROAD' && buyArea !== 'UNKNOWN') return buyArea;
+      }
+    }
+    return pickLegArea(travelLegs, 7200) || normalizeFlightArea(r.dest, r.dest);
+  }
+
+  const ownArea = normalizeFlightArea(r && r.dest, r && r.dest);
+  if (ownArea && ownArea !== 'ABROAD' && ownArea !== 'UNKNOWN') return ownArea;
+  return pickLegArea(travelLegs, 7200) || ownArea;
+}
 function resolveItemName(itemId) {
     if (!itemId) return 'Unknown Item';
     const key = String(itemId);
@@ -2922,7 +2981,7 @@ function resolveItemName(itemId) {
     const curStats = statsSorted.reduce((s, x) => s + x[1], 0);
     const factionSummary = computeFactionSummary(u, state.factionData, curStats, logs);
 
-    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], odEvents = [], tradeRows = [], bazaarTiles = [], itemInventoryQueue = {};
+    const dayMap = {}, abroadBuyEntries = [], flightTimeLogEntries = [], travelLegs = [], odEvents = [], tradeRows = [], bazaarTiles = [], itemInventoryQueue = {};
     let bazaarBuy = 0, bazaarSell = 0, bazaarListCount = 0, bazaarListQty = 0, bazaarSoldProfitTotal = 0;
     let marketBuy = 0, marketSell = 0, abroadBuyTotal = 0, tradeIn = 0, tradeOut = 0, realizedProfitTotal = 0, totalXanax = 0, totalEcstasy = 0, bazaarUnmatchedSells = 0, consumptionSpendTotal = 0, consumptionQtyTotal = 0, washCandidates = [];
 
@@ -2964,6 +3023,7 @@ function resolveItemName(itemId) {
         const routeLabel = (depOrigin && arrDest && depOrigin !== arrDest) ? `${depOrigin} → ${arrDest}` : (arrDest || depOrigin || l.title);
         const durLabel = fmtDurationSec(dObj.duration), methodLabel = dObj.travel_method ? String(dObj.travel_method).toUpperCase() : '';
         flightTimeLogEntries.push({ ts: l.timestamp, dKey, day: dLabel, time: tLabel, eventLabel: l.title || 'Travel', routeOrDetail: durLabel ? `${routeLabel} (${durLabel}${methodLabel ? ` &middot; ${methodLabel}` : ''})` : routeLabel });
+        travelLegs.push({ ts: Number(l.timestamp || 0), origin: dObj.origin ?? null, destination: dObj.destination ?? null });
       }
 
       const usedItemId = dObj.item ?? dObj.item_id ?? l.item, usedAmount = Math.max(1, parseCleanInt(dObj.amount ?? dObj.quantity ?? dObj.qty ?? 1, 1));
@@ -3116,7 +3176,7 @@ function resolveItemName(itemId) {
         else if (sold > 0 && used === 0 && sent === 0) { statusLabel = 'Sold'; statusKind = 'sold'; }
         else { const parts = []; if (used > 0) parts.push(`used ${used}`); if (outCount > 0) parts.push(`sold ${outCount}`); parts.push('0 in inventory'); statusLabel = parts.join(', '); statusKind = 'depleted'; }
       }
-      return { dKey: b.dKey, day: b.day, time: b.time, dest: b.dest, item: `${qty}x ${b.itemName}`, spent: b.spent, statusLabel, statusKind };
+      return { ts: b.ts, dKey: b.dKey, day: b.day, time: b.time, dest: b.dest, item: `${qty}x ${b.itemName}`, spent: b.spent, isSell: Boolean(b.isSell), statusLabel, statusKind };
     });
 
     const latestGymId = logs.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).map((l)=>Number(l?.rawData?.gym ?? l?.rawData?.gym_id ?? l?.gym)).find((n)=>Number.isFinite(n)&&n>=1) ?? null; const gymProg = getGymProgression(curStats, latestGymId, u.player_id), chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
@@ -3348,7 +3408,7 @@ function resolveItemName(itemId) {
       ecstasyProjection: { energy: ecstasyEnergy, sessionGain: ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult, dailyGain: ecstasyEnergy * estGainPerE * sfMult * ecstasyHappyMult },
       lastDayRow, lastDayStackState, lastDayHasStack, avgXanaxDay, totalXanax, totalEcstasy, odEvents, odRatePct,
       liveDrugCd, liveBoosterCd, liveMedicalCd, hasDrugCdNow, hasBoosterCdNow, hasCdNow, habitDailyStats, optDailyStats,
-      flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), avgFlightsDay, optFlightsDay, abroadBuyTotal,
+      flightRows, flightTimeLogEntries: flightTimeLogEntries.slice().reverse(), travelLegs, avgFlightsDay, optFlightsDay, abroadBuyTotal,
       bazaarBuy, bazaarSell, bazaarListCount, bazaarListQty, bazaarSoldProfitTotal, bazaarUnmatchedSells, bazaarTiles: bazaarTiles.slice().reverse(),
       marketBuy, marketSell, tradeIn, tradeOut, tradeNetDay, realizedProfitTotal, realizedProfitDay, consumptionSpendTotal, consumptionQtyTotal,
       sellThroughRows: Object.entries(itemInventoryQueue).map(([k, lots]) => { const bq = lots.reduce((s, x) => s + x.qty, 0), sold = lots.reduce((s, x) => s + x.soldQty, 0), used = lots.reduce((s, x) => s + x.consumedQty, 0), sent = lots.reduce((s, x) => s + x.sentQty, 0), traded = lots.reduce((s, x) => s + (x.tradedQty || 0), 0); return { itemId: Number(k), name: resolveItemName(Number(k)), buyQty: bq, soldQty: sold, usedQty: used, sentQty: sent, tradedQty: traded, sellThroughPct: bq > 0 ? (sold / bq) * 100 : 0 }; }).sort((x, y) => y.buyQty - x.buyQty).slice(0, 30),
@@ -3900,7 +3960,7 @@ function resolveItemName(itemId) {
           <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status (TCT)</h3>
           ${renderRangeToolbar('flights', state.flightRange, state.flightStartStr, state.flightEndStr)}
           <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought / Price</th><th>Items Sold / Price</th></tr></thead><tbody>
-          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${!r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'}</td><td>${r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
+          ${rangedFlightRows.map((r) => { const destLabel = resolveFlightRowDest(r, a.flightRows || rangedFlightRows || [], a.travelLegs || []); const buyCell = !r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'; const sellCell = r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'; return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${destLabel}</b></td><td>${buyCell}</td><td>${sellCell}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
           </tbody></table>
         </div>
 `;
