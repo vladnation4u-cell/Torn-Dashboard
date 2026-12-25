@@ -3000,9 +3000,10 @@ function resolveItemName(itemId) {
 
         if (et === 'abroad_buy') {
           const cost = tradeParsed.totalMoney;
-          const destLabel = resolveLogDestination(l.title, dObj, l, '') || 'Abroad';
-          abroadBuyTotal += cost;
-          const buyEntry = { ts: l.timestamp, dKey, day: dLabel, time: tLabel, dest: destLabel, itemId: tradeParsed.itemId, itemName: itemLabel, qty, spent: cost, lotRef: null };
+          const isAbroadSell = /\b(sold|sell)\b/i.test(String(l.title || ''));
+          const destLabel = resolveLogDestination(l.title, dObj, l, '', !isAbroadSell) || 'Abroad';
+          if (!isAbroadSell) abroadBuyTotal += cost;
+          const buyEntry = { ts: l.timestamp, dKey, day: dLabel, time: tLabel, dest: destLabel, itemId: tradeParsed.itemId, itemName: itemLabel, qty, spent: cost, isSell: isAbroadSell, lotRef: null };
           abroadBuyEntries.push(buyEntry);
           pushBuyLot(tradeParsed.itemId, qty, cost, destLabel, buyEntry);
           if (tradeParsed.itemId && itemInventoryQueue[tradeParsed.itemId]) { const q = itemInventoryQueue[tradeParsed.itemId]; buyEntry.lotRef = q[q.length - 1]; }
@@ -3808,8 +3809,8 @@ function resolveItemName(itemId) {
         <div class="card">
           <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status (TCT)</h3>
           ${renderRangeToolbar('flights', state.flightRange, state.flightStartStr, state.flightEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought</th><th>Spend</th></tr></thead><tbody>
-          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${r.item}</td><td>${r.spent > 0 ? fmtMoney(r.spent) : ' &middot; '}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
+          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought / Price</th><th>Items Sold / Price</th></tr></thead><tbody>
+          ${rangedFlightRows.map((r) => { const cls = r.statusKind === 'sold' ? 'tag-green' : (r.statusKind === 'partial' ? 'tag-amber' : (r.statusKind === 'depleted' ? 'muted' : 'tag-blue')); return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${r.dest}</b></td><td>${!r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'}</td><td>${r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
           </tbody></table>
         </div>
 `;
