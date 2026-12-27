@@ -2918,7 +2918,11 @@ function resolveItemName(itemId) {
       const reqE = Math.max(1, Number(bridge.requiredE) || 1);
       return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE, ownerUserId: uid };
     }
-    const gymLogE = (typeof chrono !== "undefined" && Array.isArray(chrono)) ? chrono.filter(d => d && d.gymName === currentGym.name).reduce((s, d) => s + (Number(d.gymEnergy) || 0), 0) : 0; if (gymLogE > 0) return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, source: "logs" }; return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), source: "none" };
+    const gymLogE = (typeof chrono !== "undefined" && Array.isArray(chrono)) ? chrono.filter(d => d && d.gymName === currentGym.name).reduce((s, d) => s + (Number(d.gymEnergy) || 0), 0) : 0;
+    const span = Math.max(1, Number(nextGym.reqStats || 0) - Number(currentGym.reqStats || 0));
+    const statPct = Math.min(100, Math.max(0, ((Number(curStats || 0) - Number(currentGym.reqStats || 0)) / span) * 100));
+    if (gymLogE > 0) return { currentGym, nextGym, pctToNext: statPct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, source: "logs-est" };
+    return { currentGym, nextGym, pctToNext: statPct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), source: "stats-est" };
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
