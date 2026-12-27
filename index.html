@@ -3258,7 +3258,9 @@ function resolveItemName(itemId) {
       return { ts: b.ts, dKey: b.dKey, day: b.day, time: b.time, dest: b.dest, item: `${qty}x ${b.itemName}`, spent: b.spent, isSell: Boolean(b.isSell), statusLabel, statusKind };
     });
 
-    const latestGymId = logs.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).map((l)=>Number(l?.rawData?.gym ?? l?.rawData?.gym_id ?? l?.gym)).find((n)=>Number.isFinite(n)&&n>=1) ?? null; const gymProg = getGymProgression(curStats, latestGymId, u.player_id), chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
+    const chrono = Object.values(dayMap).sort((a, b) => a.key.localeCompare(b.key));
+    const latestGymId = logs.slice().sort((a,b)=>(b.timestamp||0)-(a.timestamp||0)).map((l)=>Number(l?.rawData?.gym ?? l?.rawData?.gym_id ?? l?.gym)).find((n)=>Number.isFinite(n)&&n>=1) ?? null;
+    const gymProg = getGymProgression(curStats, latestGymId, u.player_id);
     let realGainSum = 0, realEnergySum = 0;
     for (const d of chrono) if (d.gymGain > 0 && d.gymEnergy > 0) { realGainSum += d.gymGain; realEnergySum += d.gymEnergy; }
     const happyFactor = Math.max(0.5, maxH / 2500);
