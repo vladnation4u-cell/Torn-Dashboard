@@ -2886,6 +2886,7 @@ function resolveItemName(itemId) {
     const q = Math.floor(Number(m[2]) / 15) * 15;
     return `${dKey}T${m[1]}:${String(q).padStart(2, '0')}`;
   }
+  const GYM_ENERGY_TO_NEXT = {};
   function getGymProgression(curStats, latestGymId = null, activeUserId = null) {
     let idx = 0;
     const gNum = Number(latestGymId);
