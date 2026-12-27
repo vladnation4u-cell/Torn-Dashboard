@@ -2884,7 +2884,6 @@ function resolveItemName(itemId) {
     return `${dKey}T${m[1]}:${String(q).padStart(2, '0')}`;
   }
   function getGymProgression(curStats, latestGymId = null, activeUserId = null) {
-    // 1. Identify the gym name using the API ID
     let idx = 0;
     const gNum = Number(latestGymId);
     if (Number.isFinite(gNum) && gNum >= 1) {
@@ -2893,53 +2892,30 @@ function resolveItemName(itemId) {
     } else {
       for (let i = 0; i < GYM_TIERS.length; i++) if (curStats >= GYM_TIERS[i].reqStats) idx = i;
     }
-    const currentGym = GYM_TIERS[idx];
-    const nextGym = GYM_TIERS[idx + 1] || null;
-
+    const currentGym = GYM_TIERS[idx], nextGym = GYM_TIERS[idx + 1] || null;
     if (!nextGym) return { currentGym, nextGym: null, pctToNext: 100, statsNeeded: 0 };
-
-    // 2. ONLY use the Energy-based "bridge"
     const uid = String(activeUserId ?? "").trim();
     let bridge = null;
     if (uid) {
-        try {
-            const byUser = JSON.parse(localStorage.getItem("torn_gym_progress_by_user") || "{}");
-            bridge = byUser?.[uid]?.[String(currentGym.id)];
-        } catch (_) {}
-    }
-
-    if (bridge && Number(bridge.requiredE) > 0) {
-        const curE = Math.max(0, Number(bridge.currentE) || 0);
-        const reqE = Math.max(1, Number(bridge.requiredE) || 1);
-        const pct = Math.min(100, Math.max(0, (curE / reqE) * 100));
-        
-        if (localStorage.getItem('DEBUG_GYM_LOGS') === 'true') {
-          console.log(`[DEBUG GYM] Mode: Energy | Current: ${currentGym.name} | Next: ${nextGym.name} | curE: ${curE} | reqE: ${reqE} | pct: ${pct.toFixed(2)}% | stats: ${curStats}`);
+      try {
+        const byUser = JSON.parse(localStorage.getItem("torn_gym_progress_by_user") || "{}");
+        const mapSaved = byUser?.[uid]?.[String(currentGym.id)];
+        if (mapSaved && String(mapSaved.userId ?? uid) === uid && Number(mapSaved.requiredE) > 0) {
+          bridge = mapSaved;
+        } else {
+          const legacy = JSON.parse(localStorage.getItem("torn_gym_progress_override") || "null");
+          if (legacy && String(legacy.userId || "") === uid && Number(legacy.currentGymId) === Number(currentGym.id) && Number(legacy.requiredE) > 0) {
+            bridge = legacy;
+          }
         }
-
-        return { 
-          currentGym, 
-          nextGym, 
-          pctToNext: pct, 
-          statsNeeded: Math.max(0, nextGym.reqStats - curStats) 
-        };
+      } catch (_) {}
     }
-
-    // 3. Fallback to Stat-based calculation if bridge is missing
-    const statsRange = nextGym.reqStats - currentGym.reqStats;
-    const statsProgress = Math.max(0, curStats - currentGym.reqStats);
-    const pctToNext = Math.min(100, Math.max(0, (statsProgress / Math.max(1, statsRange)) * 100));
-
-    if (localStorage.getItem('DEBUG_GYM_LOGS') === 'true') {
-      console.log(`[DEBUG GYM] Mode: Stat (Fallback) | Current: ${currentGym.name} | Next: ${nextGym.name} | curStats: ${curStats} | reqStats: ${nextGym.reqStats} | pct: ${pctToNext.toFixed(2)}%`);
+    if (bridge) {
+      const curE = Math.max(0, Number(bridge.currentE) || 0);
+      const reqE = Math.max(1, Number(bridge.requiredE) || 1);
+      return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE, ownerUserId: uid };
     }
-
-    return { 
-      currentGym, 
-      nextGym, 
-      pctToNext, 
-      statsNeeded: Math.max(0, nextGym.reqStats - curStats) 
-    };
+    return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats) };
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
@@ -4351,3 +4327,22 @@ setInterval(() => {
   if (fill) fill.style.width = pct.toFixed(1) + '%';
   if (plane) {
     const rot = phase === 'returning' ? 180 : 0;
+    plane.style.left = pct.toFixed(1) + '%';
+    plane.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
+  }
+  if (eta) {
+    const h = Math.floor(rem / 3600), m = Math.floor((rem % 3600) / 60), s = rem % 60;
+    const remStr = h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+    const tct = arrival ? new Date(arrival * 1000).toISOString().slice(11, 16) + ' TCT' : '';
+    eta.textContent = rem > 0 ? `${remStr} left${tct ? ` Â· ETA ${tct}` : ''}` : 'Landing...';
+  }
+}, 1000);</script>
+</body>
+</html>
+
+
+
+
+
+
+
