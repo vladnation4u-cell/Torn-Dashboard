@@ -2898,7 +2898,31 @@ function resolveItemName(itemId) {
     const q = Math.floor(Number(m[2]) / 15) * 15;
     return `${dKey}T${m[1]}:${String(q).padStart(2, '0')}`;
   }
-  const GYM_ENERGY_TO_NEXT = {};
+  const GYM_ENERGY_TO_NEXT = {
+    1: 200,      // Premier Fitness -> Average Joes
+    2: 500,      // Average Joes -> Woody's Workout Club
+    3: 1000,     // Woody's Workout Club -> Beach Bods
+    4: 2000,     // Beach Bods -> Silver Gym
+    5: 2750,     // Silver Gym -> Pour Femme
+    6: 3000,     // Pour Femme -> Davies Den
+    7: 3500,     // Davies Den -> Global Gym
+    8: 4000,     // Global Gym -> Knuckle Heads
+    9: 6000,     // Knuckle Heads -> Pioneer Fitness
+    10: 7000,    // Pioneer Fitness -> Anabolic Anomalies
+    11: 8000,    // Anabolic Anomalies -> Core
+    12: 11000,   // Core -> Racing Fitness
+    13: 12420,   // Racing Fitness -> Complete Cardio
+    14: 18000,   // Complete Cardio -> Legs, Bums and Tums
+    15: 18100,   // Legs, Bums and Tums -> Deep Burn
+    16: 24140,   // Deep Burn -> Apollo Gym
+    17: 31260,   // Apollo Gym -> Gun Shop
+    18: 36610,   // Gun Shop -> Force Training
+    19: 46640,   // Force Training -> Cha Cha's
+    20: 56520,   // Cha Cha's -> Atlas
+    21: 67775,   // Atlas -> Last Round
+    22: 84535,   // Last Round -> The Edge
+    23: 106305   // The Edge -> George's
+  };
   function getGymProgression(curStats, latestGymId = null, activeUserId = null) {
     let idx = 0;
     const gNum = Number(latestGymId);
