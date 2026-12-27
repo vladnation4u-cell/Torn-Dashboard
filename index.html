@@ -2919,10 +2919,13 @@ function resolveItemName(itemId) {
       return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE, ownerUserId: uid };
     }
     const gymLogE = (typeof chrono !== "undefined" && Array.isArray(chrono)) ? chrono.filter(d => d && d.gymName === currentGym.name).reduce((s, d) => s + (Number(d.gymEnergy) || 0), 0) : 0;
-    const span = Math.max(1, Number(nextGym.reqStats || 0) - Number(currentGym.reqStats || 0));
-    const statPct = Math.min(100, Math.max(0, ((Number(curStats || 0) - Number(currentGym.reqStats || 0)) / span) * 100));
-    if (gymLogE > 0) return { currentGym, nextGym, pctToNext: statPct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, source: "logs-est" };
-    return { currentGym, nextGym, pctToNext: statPct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), source: "stats-est" };
+    const mappedReqE = Number(GYM_ENERGY_TO_NEXT[currentGym.id] || 0);
+    if (mappedReqE > 0) {
+      const pct = Math.min(100, Math.max(0, (gymLogE / mappedReqE) * 100));
+      return { currentGym, nextGym, pctToNext: pct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, energyRequired: mappedReqE, source: "logs-table" };
+    }
+    if (gymLogE > 0) return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, source: "logs-only" };
+    return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: 0, source: "none" };
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
