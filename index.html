@@ -1852,8 +1852,10 @@ function resolveFlightRowDest(r, allRows, travelLegs) {
     cleanPlaceLabel(r && (r.areaName || r.destinationName || r.location));
   if (directTextPlace && directTextPlace !== 'TORN') return directTextPlace;
 
+  const explicitArea = normalizeFlightArea(r && (r.areaId ?? r.destinationId ?? r.countryId ?? r.country), '');
+  if (explicitArea && explicitArea !== 'TORN' && explicitArea !== 'ABROAD' && explicitArea !== 'UNKNOWN') return explicitArea;
   const rawAreaStr = cleanPlaceLabel(r && r.area);
-  if (rawAreaStr && rawAreaStr !== 'TORN') return rawAreaStr;
+  if (rawAreaStr && rawAreaStr !== 'TORN' && rawAreaStr !== 'ABROAD') return rawAreaStr;
 
   const ts = Number(r && (r.ts || r.timestamp) || 0);
   const pickLegArea = (legs, maxDiff) => {
@@ -1864,8 +1866,9 @@ function resolveFlightRowDest(r, allRows, travelLegs) {
       if (!lTs) continue;
       const diff = Math.abs(lTs - ts);
       if (diff <= maxDiff && diff < bestDiff) {
-        const candidate = (leg.destination && Number(leg.destination) !== 1) ? leg.destination
-          : ((leg.origin && Number(leg.origin) !== 1) ? leg.origin : null);
+        const isTornLoc = (v) => v === 1 || String(v ?? '').trim().toLowerCase() === 'torn' || String(v ?? '').trim().toLowerCase() === 'torn city';
+        const candidate = (leg.destination != null && !isTornLoc(leg.destination)) ? leg.destination
+          : ((leg.origin != null && !isTornLoc(leg.origin)) ? leg.origin : null);
         if (candidate !== null && candidate !== undefined) { best = candidate; bestDiff = diff; }
       }
     }
@@ -2851,7 +2854,7 @@ function resolveItemName(itemId) {
       while (batches < maxBatches && !state.stopRequested) {
         batches++;
         const currentCount = (await getAllLogs()).length;
-        statusEl.innerHTML = `&bull; <b>${fullMode ? 'Full Sync' : 'Sync Latest'} (TCT):</b> Batch ${batches}/${maxBatches} &middot; Stored logs: <b>${fmtNum(currentCount)}</b> &middot; Oldest: <b>${fmtDateTCT(toTs)}</b>`;
+        statusEl.innerHTML = `&bull; <b>${fullMode ? 'Full Sync' : 'Sync Latest'}:</b> Batch ${batches}/${maxBatches} &middot; Stored logs: <b>${fmtNum(currentCount)}</b> &middot; Oldest: <b>${fmtDateTCT(toTs)}</b>`;
         const logResp = await fetchTornWithWait(`https://api.torn.com/user/?selections=log${toTs ? `&to=${toTs - 1}` : ''}&key=${encodeURIComponent(cfg.apiKey)}`, statusEl);
         if (!logResp) break;
         const entries = Object.entries(logResp.log || {});
@@ -2867,7 +2870,7 @@ function resolveItemName(itemId) {
       state.logs = await getAllLogs(); if (state.logs.length) { await saveLogsBatch(state.logs); }
       const earliestFinal = state.logs.length ? Math.min(...state.logs.map((l) => l.timestamp || Infinity)) : 0;
       const latestFinal = state.logs.length ? Math.max(...state.logs.map((l) => l.timestamp || 0)) : Math.floor(Date.now() / 1000);
-      statusEl.innerHTML = `&bull; <b>Sync Complete (TCT):</b> <b>${fmtNum(state.logs.length)}</b> logs &middot; Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> &middot; Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
+      statusEl.innerHTML = `&bull; <b>Sync Complete:</b> <b>${fmtNum(state.logs.length)}</b> logs &middot; Latest: <b>${fmtDateTimeTCT(latestFinal)}</b> &middot; Earliest: <b>${fmtDateTCT(earliestFinal)}</b>.`;
       recordNetworthSnapshot(userData);
       renderPage();
     } catch (err) {
@@ -2915,7 +2918,7 @@ function resolveItemName(itemId) {
       const reqE = Math.max(1, Number(bridge.requiredE) || 1);
       return { currentGym, nextGym, pctToNext: Math.min(100, Math.max(0, (curE / reqE) * 100)), statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: curE, energyRequired: reqE, ownerUserId: uid };
     }
-    const span = Math.max(1, nextGym.reqStats - currentGym.reqStats); const statPct = Math.min(100, Math.max(0, ((curStats - currentGym.reqStats) / span) * 100)); return { currentGym, nextGym, pctToNext: statPct, statsNeeded: Math.max(0, nextGym.reqStats - curStats), source: "stats" };
+    const gymLogE = (typeof chrono !== "undefined" && Array.isArray(chrono)) ? chrono.filter(d => d && d.gymName === currentGym.name).reduce((s, d) => s + (Number(d.gymEnergy) || 0), 0) : 0; if (gymLogE > 0) return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), energyCurrent: gymLogE, source: "logs" }; return { currentGym, nextGym, pctToNext: null, statsNeeded: Math.max(0, nextGym.reqStats - curStats), source: "none" };
   }
   function getGymTierAtStats(statTotal) { let tier = GYM_TIERS[0]; for (const g of GYM_TIERS) if (statTotal >= g.reqStats) tier = g; return tier.name; }
 
@@ -3656,10 +3659,10 @@ function resolveItemName(itemId) {
     const x = (i) => pad + (i / (series.length - 1)) * (w - pad * 2), y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
     const hPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.hNW).toFixed(1)}`).join(' ');
     const oPath = series.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.oNW).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text><text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime} TCT)</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text></svg>`;
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; display:block;"><line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#2a2a35" /><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${h - pad}" stroke="#2a2a35" /><path d="${hPath}" fill="none" stroke="#fbbf24" stroke-width="2.5" /><path d="${oPath}" fill="none" stroke="#34d399" stroke-width="2.5" stroke-dasharray="6,4" /><text x="${pad}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day 0 (${formatter(series[0].hNW)})</text><text x="${w - pad - 175}" y="${h - 10}" fill="#a1a1aa" font-size="11">Day ${series[series.length - 1].day} (${series[series.length - 1].tctDate} ${series[series.length - 1].tctTime})</text><text x="${pad + 6}" y="${pad + 12}" fill="#34d399" font-size="11">Peak: ${formatter(maxV)}</text></svg>`;
   }
 
-  // Actual networth snapshots taken at each sync (one per TCT day); complements the simulated trajectory chart.
+  // Actual networth snapshots taken at each sync (one Per day); complements the simulated trajectory chart.
   function recordNetworthSnapshot(userData) {
     try {
       const nw = userData?.networth || {}, total = Number(nw.total || 0);
@@ -3669,14 +3672,14 @@ function resolveItemName(itemId) {
       const idx = hist.findIndex((h) => h.dKey === dKey);
       const snap = { dKey, ts, total, bank: Number(nw.bank || 0) };
       if (idx >= 0) hist[idx] = snap; else hist.push(snap);
-      localStorage.setItem(NW_HISTORY_KEY, JSON.stringify(hist.slice(-8000))); // one entry per TCT day; 8000 covers a 20+ year career (~180KB)
+      localStorage.setItem(NW_HISTORY_KEY, JSON.stringify(hist.slice(-8000))); // one entry Per day; 8000 covers a 20+ year career (~180KB)
     } catch {}
   }
 
   function renderNetworthHistory() {
     let hist = [];
     try { hist = JSON.parse(localStorage.getItem(NW_HISTORY_KEY) || '[]'); } catch {}
-    if (hist.length < 2) return `<div class="muted" style="margin-top:6px;">Snapshots build from each sync &middot; one per TCT day. ${hist.length} so far (2 needed for a chart).</div>`;
+    if (hist.length < 2) return `<div class="muted" style="margin-top:6px;">Snapshots build from each sync &middot; one Per day. ${hist.length} so far (2 needed for a chart).</div>`;
     const w = 860, h = 210, pad = 32;
     const vals = hist.map((p) => p.total), maxV = Math.max(...vals), minV = Math.min(...vals), span = Math.max(maxV - minV, 1);
     const x = (i) => pad + (i / (hist.length - 1)) * (w - pad * 2), y = (v) => h - pad - ((v - minV) / span) * (h - pad * 2);
@@ -3738,12 +3741,12 @@ function resolveItemName(itemId) {
             </div>
           </div>
           ${renderChartSvg(chartSeries, isStatsMode ? fmtNum : fmtMoney)}
-          <div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) &middot; Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
+          <div class="muted" style="margin-top:6px;">Last Sync: <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Cycle: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate}) &middot; Gym Stat Gap: <b class="tag-green">+${fmtNum(targetPt.oS - targetPt.hS)}</b></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Projected Gym Stats &amp; Networth by Cycle (TCT)</h3>
+          <h3 style="margin-top:0;">Projected Gym Stats &amp; Networth by Cycle</h3>
           ${renderRangeToolbar('overview', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path Stats</th><th>Optimized Potential Stats</th><th>Stat Gap</th><th>Current Path NW</th><th>Optimized Potential NW</th></tr></thead><tbody>
+          <table><thead><tr><th>Cycle</th><th>Date</th><th>Current Path Stats</th><th>Optimized Potential Stats</th><th>Stat Gap</th><th>Current Path NW</th><th>Optimized Potential NW</th></tr></thead><tbody>
           ${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtNum(m.hS)} <span class="muted">(${m.hGym})</span></td><td class="tag-green">${fmtNum(m.oS)} <span class="muted">(${m.oGym})</span></td><td class="tag-blue">+${fmtNum(m.statDelta)}</td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No milestones in selected range.</td></tr>`}
           </tbody></table>
         </div>
@@ -3874,7 +3877,7 @@ function resolveItemName(itemId) {
           </tbody></table>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Daily Gym Log &amp; Exact Stats Gained (TCT)</h3>
+          <h3 style="margin-top:0;">Daily Gym Log &amp; Exact Stats Gained</h3>
           <div class="controls-row">
             <label class="muted">Filter: <select id="gymViewSelect"><option value="everyday" ${state.gymFilter === 'everyday' ? 'selected' : ''}>Everyday</option><option value="missed_gains" ${state.gymFilter === 'missed_gains' ? 'selected' : ''}>Missed Gains</option><option value="on_target" ${state.gymFilter === 'on_target' ? 'selected' : ''}>On Target</option></select></label>
             <button class="secondary preset-btn ${state.gymPreset === 'last7d' ? 'active' : ''}" data-preset="last7d">Last 7d</button>
@@ -3891,7 +3894,7 @@ function resolveItemName(itemId) {
               <button id="btnApplyRange" class="secondary">Apply</button>
             </span>
           </div>
-          <table><thead><tr><th>Date (TCT)</th><th>Trains</th><th>Stats Gained</th><th>Amplifier</th><th>Optimized Potential</th></tr></thead><tbody>
+          <table><thead><tr><th>Date</th><th>Trains</th><th>Stats Gained</th><th>Amplifier</th><th>Optimized Potential</th></tr></thead><tbody>
           ${filteredRows.slice(0, 60).map((r) => {
             let badges = '';
             if (r.isWarStack) badges += `<span class="badge badge-war">War Stack</span>`;
@@ -3924,7 +3927,7 @@ function resolveItemName(itemId) {
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Logged Overdoses (ODs)</h3>
-          ${a.odEvents.length ? `<table><thead><tr><th>Date &amp; Time (TCT)</th><th>Log Event</th></tr></thead><tbody>${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b> <span class="muted">${o.time || ''}</span></td><td>${o.title}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No overdose events found in synced logs.</div>`}
+          ${a.odEvents.length ? `<table><thead><tr><th>Date &amp; Time</th><th>Log Event</th></tr></thead><tbody>${a.odEvents.slice().reverse().slice(0, 25).map((o) => `<tr><td><b>${o.day}</b> <span class="muted">${o.time || ''}</span></td><td>${o.title}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No overdose events found in synced logs.</div>`}
         </div>`;
       const gymPlanEl = document.getElementById('gymPlanSelect'); if (gymPlanEl) gymPlanEl.addEventListener('change', (e) => { state.buildType = e.target.value; saveConfig(); renderPage(); });
       const statFocusEl = document.getElementById('statFocusSelect'); if (statFocusEl) statFocusEl.addEventListener('change', (e) => { state.statFocus = e.target.value; saveConfig(); renderPage(); });
@@ -3944,14 +3947,14 @@ function resolveItemName(itemId) {
           <div class="card" id="flightLocationCard" data-arrival="${ts.arrivalTs || 0}" data-total="${ts.totalFlightSec || 10800}" data-phase="${ts.flightPhase}" data-dest="${ts.activeDestination}">
   <div class="muted">Current Location</div>
   ${ts.flightPhase === 'outbound' ? `
-    <div style="font-size:15px;font-weight:700;" class="tag-blue">Torn &rarr; ${ts.activeDestination}</div>
+    <div style="font-size:15px;font-weight:700;" class="tag-blue">${(ts.activeDestination && ts.activeDestination !== 'Torn') ? `Torn &rarr; ${ts.activeDestination}` : 'Torn City'}</div>
     <div class="flight-track" style="position:relative;height:6px;background:var(--panel-2);border-radius:999px;margin:10px 0 12px;overflow:visible;">
       <div class="flight-fill" style="height:100%;width:15%;background:linear-gradient(90deg,#38bdf8,#818cf8);border-radius:999px;transition:width 1s linear;"></div>
       <span class="flight-plane" style="position:absolute;top:50%;left:15%;transform:translate(-50%,-50%) rotate(0deg);font-size:13px;line-height:1;filter:drop-shadow(0 0 6px rgba(56,189,248,.75));">&#9992;</span>
     </div>
     <div class="muted flight-eta" style="font-size:12px;">Calculating ETA...</div>
   ` : ts.flightPhase === 'returning' ? `
-    <div style="font-size:15px;font-weight:700;" class="tag-purple">${ts.activeDestination} &rarr; Torn</div>
+    <div style="font-size:15px;font-weight:700;" class="tag-purple">${(ts.activeDestination && ts.activeDestination !== 'Torn') ? `${ts.activeDestination} &rarr; Torn` : 'Torn City'}</div>
     <div class="flight-track" style="position:relative;height:6px;background:var(--panel-2);border-radius:999px;margin:10px 0 12px;overflow:visible;">
       <div class="flight-fill" style="height:100%;width:15%;background:linear-gradient(90deg,#a78bfa,#38bdf8);border-radius:999px;transition:width 1s linear;"></div>
       <span class="flight-plane" style="position:absolute;top:50%;left:15%;transform:translate(-50%,-50%) rotate(180deg);font-size:13px;line-height:1;filter:drop-shadow(0 0 6px rgba(167,139,250,.75));">&#9992;</span>
@@ -3989,10 +3992,10 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Abroad Buy Spend</div><div style="font-size:16px;font-weight:700;" class="tag-amber">${fmtMoney(a.abroadBuyTotal)}</div><div class="muted">${a.flightRows.length} abroad purchase batches</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status (TCT)</h3>
+          <h3 style="margin-top:0;">Abroad Purchases &amp; Current Inventory Status</h3>
           ${renderRangeToolbar('flights', state.flightRange, state.flightStartStr, state.flightEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Country / Destination</th><th>Items Bought / Price</th><th>Items Sold / Price</th></tr></thead><tbody>
-          ${rangedFlightRows.map((r) => { const destLabel = resolveFlightRowDest(r, a.flightRows || rangedFlightRows || [], a.travelLegs || []); const buyCell = !r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'; const sellCell = r.isSell ? `${r.item}${r.spent > 0 ? ` <span class="muted">(${fmtMoney(r.spent)})</span>` : ''}` : '&middot;'; return `<tr><td><b>${r.day}</b> <span class="muted">${r.time}</span></td><td><b>${destLabel}</b></td><td>${buyCell}</td><td>${sellCell}</td></tr>`; }).join('') || `<tr><td colspan="4" class="muted">No abroad purchases in selected range.</td></tr>`}
+          <table><thead><tr><th>Date &amp; Time</th><th>Abroad Buys</th><th>Abroad Sells</th></tr></thead><tbody>
+          ${rangedFlightRows.map((r) => { const destLabel = resolveFlightRowDest(r, a.flightRows || rangedFlightRows || [], a.travelLegs || []); const priceTag = r.spent > 0 ? ' <span class="muted">(' + fmtMoney(r.spent) + ')</span>' : ''; const buyCell = !r.isSell ? '<b>' + destLabel + '</b> &middot; ' + r.item + priceTag : '&middot;'; const sellCell = r.isSell ? '<b>' + destLabel + '</b> &middot; ' + r.item + priceTag : '&middot;'; return '<tr><td><b>' + r.day + '</b> <span class="muted">' + r.time + '</span></td><td>' + buyCell + '</td><td>' + sellCell + '</td></tr>'; }).join('') || '<tr><td colspan="3" class="muted">No abroad purchases in selected range.</td></tr>'}
           </tbody></table>
         </div>
 `;
@@ -4019,9 +4022,9 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Bazaar Buy Spend</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtMoney(bBuy.reduce((s, t) => s + Math.abs(t.amount), 0))}</div><div class="muted">Sold revenue: ${fmtMoney(bSell.reduce((s, t) => s + t.amount, 0))} &middot; FIFO profit: ${fmtSignedMoney(a.bazaarSoldProfitTotal)}</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Trading & Market Log (TCT)</h3>
+          <h3 style="margin-top:0;">Trading & Market Log</h3>
           ${renderRangeToolbar('trading', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}
-          <table><thead><tr><th>Date &amp; Time (TCT)</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
+          <table><thead><tr><th>Date &amp; Time</th><th>Trader</th><th>Channel</th><th>Action</th><th>Item</th><th>Cash Flow</th><th>Realized Profit</th></tr></thead><tbody>
           ${rangedTrades.slice(0, 60).map((tr) => `<tr><td><b>${tr.day}</b> <span class="muted">${tr.time}</span></td><td>${tr.partnerDisplay || tr.partnerId || ' &middot; '}</td><td>${tr.channel}</td><td>${tr.action}</td><td>${tr.item}</td><td class="${tr.amount >= 0 ? 'tag-green' : 'tag-red'}">${tr.amount !== 0 ? fmtSignedMoney(tr.amount) : ' &middot; '}</td><td class="${tr.profit === null ? 'muted' : (tr.profit >= 0 ? 'tag-green' : 'tag-red')}">${tr.profit === null ? ' &middot; ' : fmtSignedMoney(tr.profit)}</td></tr>`).join('') || `<tr><td colspan="7" class="muted">No trading logs in selected range.</td></tr>`}
           </tbody></table>
         </div>
@@ -4059,7 +4062,7 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Bazaar Networth Value</div><div style="font-size:17px;font-weight:700;" class="tag-purple">${fmtMoney(a.curBazaar)}</div><div class="muted">Current stock value</div></div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;">Bazaar Activity Tiles (TCT)</h3>
+          <h3 style="margin-top:0;">Bazaar Activity Tiles</h3>
           <div class="controls-row"><label class="muted">Type: <select id="bazaarActionSelect"><option value="all" ${state.bazaarActionFilter === 'all' ? 'selected' : ''}>All (Sold / Listed / Buy)</option><option value="sold" ${state.bazaarActionFilter === 'sold' ? 'selected' : ''}>Sold Only</option><option value="listed" ${state.bazaarActionFilter === 'listed' ? 'selected' : ''}>Listed Only</option><option value="buy" ${state.bazaarActionFilter === 'buy' ? 'selected' : ''}>Buy Only</option></select></label></div>
           ${renderRangeToolbar('bazaar', state.bazaarRange, state.bazaarStartStr, state.bazaarEndStr)}
           <div class="tile-grid">
@@ -4150,12 +4153,12 @@ function resolveItemName(itemId) {
         <div class="kpi-grid">
           <div class="card"><div class="muted">Total Networth</div><div style="font-size:17px;font-weight:700;" class="tag-blue">${fmtMoney(a.curNW)}</div><div class="muted">Wallet: ${fmtMoney(a.wallet)}</div></div>
           <div class="card"><div class="muted">Bank Balance</div><div style="font-size:17px;font-weight:700;" class="tag-green">${fmtMoney(a.curBank)}</div><div class="muted">Assumes 65% APR via manual term-deposit reinvestment</div></div>
-          <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${fmtMoney(a.curStocks + a.curBazaar)}</div><div class="muted">Stocks ${fmtMoney(a.curStocks)} &middot; Bazaar ${fmtMoney(a.curBazaar)}</div></div>
-          <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per TCT day</div></div>
+          <div class="card"><div class="muted">Stocks &amp; Bazaar</div><div style="font-size:15px;font-weight:700;" class="tag-purple">${(ts.activeDestination && ts.activeDestination !== 'Torn') ? `${ts.activeDestination} &rarr; Torn` : 'Torn City'}</div>
+          <div class="card"><div class="muted">Daily Cashflow (Current Path vs Optimized)</div><div style="font-size:14px;font-weight:700;"><span class="tag-amber">${fmtSignedMoney(a.habitDailyCash)}</span> / <span class="tag-green">${fmtSignedMoney(a.optDailyCash)}</span></div><div class="muted">Per day</div></div>
         </div>
-        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync (TCT): <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate} TCT) &middot; Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
+        <div class="card"><h3 style="margin-top:0;">Networth Trajectory: Current Path (Amber) vs. Optimized Potential (Green)</h3>${renderChartSvg(activeSeries, fmtMoney)}<div class="muted" style="margin-top:6px;">Last Sync: <b>${fmtDateTimeTCT(a.latestTs)}</b> &middot; Horizon: <b>Next ${a.horizonDays}d</b> (${activeSeries[0].tctDate} → ${targetPt.tctDate}) &middot; Gap: <b class="tag-green">${fmtSignedMoney(targetPt.oNW - targetPt.hNW)}</b></div></div>
         <div class="card"><h3 style="margin-top:0;">Networth History (Actual Snapshots)</h3>${renderNetworthHistory()}</div>
-        <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle (TCT)</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date (TCT)</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
+        <div class="card"><h3 style="margin-top:0;">Networth Milestones by Cycle</h3>${renderRangeToolbar('networth', state.sectionRange, state.sectionStartStr, state.sectionEndStr)}<table><thead><tr><th>Cycle</th><th>Date</th><th>Current Path NW</th><th>Optimized Potential NW</th><th>Networth Gap</th></tr></thead><tbody>${rangedMilestones.map((m) => `<tr><td><b>Next ${m.day}d</b></td><td><b>${m.tctDate}</b></td><td class="tag-amber">${fmtMoney(m.hNW)}</td><td class="tag-green">${fmtMoney(m.oNW)}</td><td class="tag-green"><b>${fmtSignedMoney(m.nwDelta)}</b></td></tr>`).join('') || `<tr><td colspan="5" class="muted">No milestones in selected range.</td></tr>`}</tbody></table></div>`;
       bindRangeToolbar('networth', (v) => { state.sectionRange = v; }, (s, e) => { state.sectionStartStr = s; state.sectionEndStr = e; state.sectionRange = 'custom'; });
     } else if (state.page === 'combat') {
       const c = a.combatStats;
@@ -4165,7 +4168,7 @@ function resolveItemName(itemId) {
           <div class="card"><div class="muted">Current Respect</div><div style="font-size:17px;font-weight:700;" class="tag-red">${fmtNum(c.currentRespect)}</div><div class="muted">${fmtNum(c.attacks)} attacked &middot; ${fmtNum(c.attacked)} attacked you</div></div>
           <div class="card"><div class="muted">Respect Gained (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-green">+${fmtNum(c.respectGained)}</div><div class="muted">Biggest single gain: ${fmtNum(c.biggestGain)}</div></div>
           <div class="card"><div class="muted">Respect Lost (Lifetime)</div><div style="font-size:17px;font-weight:700;" class="tag-red">-${fmtNum(c.respectLost)}</div><div class="muted">Lost fights: ${fmtNum(c.lostAttacks)}</div></div>
-          <div class="card"><div class="muted">Logged Attacks / Defends</div><div style="font-size:15px;font-weight:700;" class="tag-blue">${fmtNum(c.attackCount)} / ${fmtNum(c.defendCount)}</div><div class="muted">${fmtNum(c.attackWarHits + c.defendWarHits)} war hits in synced logs</div></div>
+          <div class="card"><div class="muted">Logged Attacks / Defends</div><div style="font-size:15px;font-weight:700;" class="tag-blue">${(ts.activeDestination && ts.activeDestination !== 'Torn') ? `Torn &rarr; ${ts.activeDestination}` : 'Torn City'}</div>
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Attack &amp; Defend Breakdown (Synced Logs)</h3>
@@ -4178,7 +4181,7 @@ function resolveItemName(itemId) {
         </div>
         <div class="card">
           <h3 style="margin-top:0;">Recent Combat Log (Last ${c.recent.length})</h3>
-          ${c.recent.length ? `<table><thead><tr><th>Time (TCT)</th><th>Event</th><th>Side</th><th>Respect</th><th></th></tr></thead><tbody>${c.recent.map((r) => `<tr><td><b>${fmtDateTimeTCT(r.timestamp)}</b></td><td>${r.title}</td><td>${r.combatDirection === 'out' ? '<span class="tag-blue">Out</span>' : '<span class="tag-purple">In</span>'}</td><td class="${r.combatDirection === 'in' ? 'tag-red' : 'tag-green'}">${r.combatDirection === 'in' ? '-' : '+'}${fmtNum(r.combatRespect)}</td><td>${r.combatIsWar ? warBadge : ''}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No attack/defend events in synced logs yet.</div>`}
+          ${c.recent.length ? `<table><thead><tr><th>Time</th><th>Event</th><th>Side</th><th>Respect</th><th></th></tr></thead><tbody>${c.recent.map((r) => `<tr><td><b>${fmtDateTimeTCT(r.timestamp)}</b></td><td>${r.title}</td><td>${r.combatDirection === 'out' ? '<span class="tag-blue">Out</span>' : '<span class="tag-purple">In</span>'}</td><td class="${r.combatDirection === 'in' ? 'tag-red' : 'tag-green'}">${r.combatDirection === 'in' ? '-' : '+'}${fmtNum(r.combatRespect)}</td><td>${r.combatIsWar ? warBadge : ''}</td></tr>`).join('')}</tbody></table>` : `<div class="muted">No attack/defend events in synced logs yet.</div>`}
         </div>`;
     }
   }
@@ -4275,7 +4278,7 @@ function resolveItemName(itemId) {
 
   (async function init() {
     loadCachedItems(); if (!Object.keys(state.itemsCatalog || {}).length) { for (const [k,v] of Object.entries(TORN_CATALOG_NAMES)) state.itemsCatalog[k] = { name: v }; } loadConfig();
-    try { await loadWashSet(); state.logs = await getAllLogs(); if (state.logs.length) document.getElementById('syncStatus').innerHTML = `&bull; Loaded <b>${fmtNum(state.logs.length)}</b> cached logs (TCT). Click <b>Sync Latest</b> to update.`; } catch {}
+    try { await loadWashSet(); state.logs = await getAllLogs(); if (state.logs.length) document.getElementById('syncStatus').innerHTML = `&bull; Loaded <b>${fmtNum(state.logs.length)}</b> cached logs. Click <b>Sync Latest</b> to update.`; } catch {}
 
     const cfgKey = document.getElementById('apiKey').value.trim();
     if (cfgKey) {
@@ -4333,7 +4336,7 @@ setInterval(() => {
   if (eta) {
     const h = Math.floor(rem / 3600), m = Math.floor((rem % 3600) / 60), s = rem % 60;
     const remStr = h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
-    const tct = arrival ? new Date(arrival * 1000).toISOString().slice(11, 16) + ' TCT' : '';
+    const tct = arrival ? new Date(arrival * 1000).toISOString().slice(11, 16)  + '' : '';
     eta.textContent = rem > 0 ? `${remStr} left${tct ? ` · ETA ${tct}` : ''}` : 'Landing...';
   }
 }, 1000);</script>
