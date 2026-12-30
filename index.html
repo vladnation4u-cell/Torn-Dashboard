@@ -159,19 +159,35 @@ const TORN_FLIGHT_DESTINATIONS = {
   "south africa": "South Africa"
 };
 
-function resolveFlightDestination(input) {
-  if (input == null || input === "") return null;
-  if (typeof input === "number" || /^\d+$/.test(String(input).trim())) {
-    const id = Number(input);
-    return TORN_FLIGHT_IDS[id] || ("Area #" + id);
-  }
-  const cleaned = String(input).trim().toLowerCase().replace(/^(in|to|from)\s+/i, "").replace(/\s+/g, " ");
-  if (TORN_FLIGHT_DESTINATIONS[cleaned]) return TORN_FLIGHT_DESTINATIONS[cleaned];
-  for (const [k, v] of Object.entries(TORN_FLIGHT_DESTINATIONS)) {
-    if (cleaned.includes(k)) return v;
-  }
-  return String(input).trim();
-}
+    function normalizeDest(rawDest, logsData) {
+        let dest = rawDest || 'TORN';
+
+        // Step 1: Try COUNTRY_ID_MAP for numeric API destination IDs
+        if (typeof dest === 'number' || /^\d+$/.test(String(dest).trim())) {
+            dest = COUNTRY_ID_MAP[Number(dest)];
+        }
+
+        // Step 2: If not resolved by map, try torn logs as fallback
+        if (!dest && logsData && logsData.log && Array.isArray(logsData.log)) {
+            const travelLogs = logsData.log.filter(log => log.details && log.details.category === 'Travel');
+            for (const log of travelLogs.slice(-20)) {
+                const data = log.data || {};
+                if (data.destination !== undefined && data.destination !== null) {
+                    const resolved = COUNTRY_ID_MAP[data.destination];
+                    if (resolved) {
+                        dest = resolved;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Step 3: Normalize known variations
+        dest = (dest || 'TORN').toUpperCase();
+        if (dest === 'TORN CITY') dest = 'TORN';
+
+        return dest;
+    }
 const GYM_TIERS = [
   { id: 1,  name: "Premier Fitness",      reqStats: 0 },
   { id: 2,  name: "Average Joes",         reqStats: 200 },
@@ -207,18 +223,19 @@ const GYM_TIERS = [
 ];
 
   const COUNTRY_ID_MAP = {
-  1: 'MEXICO',
-  2: 'CAYMAN ISLANDS',
-  3: 'CANADA',
-  4: 'HAWAII',
-  5: 'UNITED KINGDOM',
-  6: 'ARGENTINA',
-  7: 'SWITZERLAND',
-  8: 'JAPAN',
-  9: 'CHINA',
-  10: 'UAE',
-  11: 'SOUTH AFRICA'
-};
+    1: 'TORN',
+    2: 'MEXICO',
+    3: 'CAYMAN ISLANDS',
+    4: 'CANADA',
+    5: 'JAPAN',
+    6: 'HAWAII',
+    7: 'UNITED KINGDOM',
+    8: 'ARGENTINA',
+    9: 'SWITZERLAND',
+    10: 'CHINA',
+    11: 'UNITED ARAB EMIRATES',
+    12: 'SOUTH AFRICA'
+  };
   const KNOWN_COUNTRIES = ['torn', 'mexico', 'cayman islands', 'cayman', 'canada', 'hawaii', 'united kingdom', 'argentina', 'switzerland', 'japan', 'china', 'uae', 'south africa'];
   // Fictional illustrative OC archetypes for the projection model &middot; NOT real Torn organized crimes; success scores are invented placeholders
   const OC_TEMPLATES = [
