@@ -1875,8 +1875,17 @@ function normalizeFlightArea(areaOrDest, fallbackDest, entryText = '') {
   return 'ABROAD';
 }
 
+function getRawAreaId(r) {
+  const v = r && r.rawData ? r.rawData.area : (r ? r.areaId : null);
+  return (typeof v === "number" && Number.isFinite(v)) ? v : null;
+}
+
 function resolveFlightRowDest(r, allRows, travelLegs) {
   if (!r) return "";
+  // Captured only for diagnostics; intentionally NOT mapped to a country.
+  const rawAreaId = getRawAreaId(r);
+  void rawAreaId;
+
   const candidates = [
     r.rawData && typeof r.rawData.area === "string" ? r.rawData.area : "",
     typeof r.area === "string" ? r.area : "",
