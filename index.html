@@ -2363,29 +2363,9 @@ function resolveStrictStayWindowCountry(ts, legs = []) {
   return "";
 }
 
-function resolveRowWithDualLayer(row, allRows, travelLegs, origResolver) {
-  const rawText = row && (row.text || row.rawText || row.title || row.logText || "");
-  const explicitTx = parseTornExplicitTxCountry(rawText);
-  if (explicitTx) return explicitTx;
-
-  const itemName = String((row && (row.itemName || row.item || row.name)) || "").trim().toLowerCase();
-  const baseOut = origResolver(row, allRows, travelLegs);
-
-  const ts = Number(row && (row.ts || row.timestamp) || 0);
-  const sources = [];
-  if (Array.isArray(travelLegs)) sources.push(...travelLegs);
-  if (Array.isArray(allRows)) sources.push(...allRows);
-  const timelineLegs = buildTornFlightTimelines(sources);
-  const stayCountry = resolveStrictStayWindowCountry(ts, timelineLegs);
-
-  if (stayCountry) return stayCountry;
-  if (KNOWN_UK_ITEMS.has(itemName) && (!baseOut || baseOut === "CHINA" || baseOut === "ABROAD")) {
-    return "UNITED KINGDOM";
-  }
-  if (!row?.isSell && /xanax/i.test(itemName) && baseOut === "JAPAN") {
-    return "TORN";
-  }
-  return baseOut;
+function resolveRowWithDualLayer(row) {
+  const rawText = String((row && (row.text || row.rawText || row.title || row.logText)) || "");
+  return parseTornExplicitTxCountry(rawText) || "?";
 }
 
   function resolveLogDestination(title, rawData = {}, extraObj = null, fallbackDest = '', preferOrigin = false) {
