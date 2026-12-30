@@ -2345,20 +2345,47 @@ function resolveCountryFromFlightTimeline(ts, legs = [], maxSec = 7200) {
   return best;
 }
 
+const KNOWN_UK_ITEMS = new Set([
+  "nessie plushie",
+  "red fox plushie",
+  "heather"
+]);
+
+function resolveStrictStayWindowCountry(ts, legs = []) {
+  if (!ts || !Array.isArray(legs) || !legs.length) return "";
+  const grace = 15;
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    if (!leg.destination || leg.destination === "TORN" || !leg.landedTs) continue;
+    const nextBoardTs = legs[i + 1] && legs[i + 1].boardedTs ? legs[i + 1].boardedTs : Infinity;
+    if (ts >= leg.landedTs - grace && ts <= nextBoardTs + grace) return leg.destination;
+  }
+  return "";
+}
+
 function resolveRowWithDualLayer(row, allRows, travelLegs, origResolver) {
   const rawText = row && (row.text || row.rawText || row.title || row.logText || "");
   const explicitTx = parseTornExplicitTxCountry(rawText);
   if (explicitTx) return explicitTx;
+
+  const itemName = String((row && (row.itemName || row.item || row.name)) || "").trim().toLowerCase();
+  const baseOut = origResolver(row, allRows, travelLegs);
 
   const ts = Number(row && (row.ts || row.timestamp) || 0);
   const sources = [];
   if (Array.isArray(travelLegs)) sources.push(...travelLegs);
   if (Array.isArray(allRows)) sources.push(...allRows);
   const timelineLegs = buildTornFlightTimelines(sources);
-  const timelineCountry = resolveCountryFromFlightTimeline(ts, timelineLegs);
-  if (timelineCountry) return timelineCountry;
+  const stayCountry = resolveStrictStayWindowCountry(ts, timelineLegs);
 
-  return origResolver(row, allRows, travelLegs);
+  if (stayCountry) return stayCountry;
+  if (KNOWN_UK_ITEMS.has(itemName) && (!baseOut || baseOut === "CHINA" || baseOut === "ABROAD")) {
+    return "UNITED KINGDOM";
+  }
+  if (!row?.isSell && /xanax/i.test(itemName) && baseOut === "JAPAN") {
+    return "TORN";
+  }
+  return baseOut;
 }
 
   function resolveLogDestination(title, rawData = {}, extraObj = null, fallbackDest = '', preferOrigin = false) {
