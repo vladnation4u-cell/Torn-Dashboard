@@ -1876,58 +1876,24 @@ function normalizeFlightArea(areaOrDest, fallbackDest, entryText = '') {
 }
 
 function resolveFlightRowDest(r, allRows, travelLegs) {
-  const directTextPlace =
-    extractPlaceFromLogText(r && (r.text || r.rawText || r.title)) ||
-    cleanPlaceLabel(r && (r.areaName || r.destinationName || r.location));
-  if (directTextPlace && directTextPlace !== 'TORN') return directTextPlace;
-
-  const explicitArea = normalizeFlightArea(r && (r.areaId ?? r.destinationId ?? r.countryId ?? r.country), '');
-  if (explicitArea && explicitArea !== 'TORN' && explicitArea !== 'ABROAD' && explicitArea !== 'UNKNOWN') return explicitArea;
-  const rawAreaStr = cleanPlaceLabel(r && r.area);
-  if (rawAreaStr && rawAreaStr !== 'TORN' && rawAreaStr !== 'ABROAD') return rawAreaStr;
-
-  const ts = Number(r && (r.ts || r.timestamp) || 0);
-  const pickLegArea = (legs, maxDiff) => {
-    if (!Array.isArray(legs) || !legs.length || !ts) return '';
-    let best = null, bestDiff = Infinity;
-    for (const leg of legs) {
-      const lTs = Number(leg && (leg.ts || leg.timestamp) || 0);
-      if (!lTs) continue;
-      const diff = Math.abs(lTs - ts);
-      if (diff <= maxDiff && diff < bestDiff) {
-        const isTornLoc = (v) => v === 1 || String(v ?? '').trim().toLowerCase() === 'torn' || String(v ?? '').trim().toLowerCase() === 'torn city';
-        const candidate = (leg.destination != null && !isTornLoc(leg.destination)) ? leg.destination
-          : ((leg.origin != null && !isTornLoc(leg.origin)) ? leg.origin : null);
-        if (candidate !== null && candidate !== undefined) { best = candidate; bestDiff = diff; }
-      }
-    }
-    if (best === null) return '';
-    const area = normalizeFlightArea(best, '');
-    return (area && area !== 'TORN' && area !== 'ABROAD' && area !== 'UNKNOWN') ? area : '';
-  };
-  if (r && r.isSell) {
-    const legArea = pickLegArea(travelLegs, 300);
-    if (legArea) return legArea;
-    if (Array.isArray(allRows) && ts) {
-      let bestBuy = null, bestDiff = Infinity;
-      for (const other of allRows) {
-        if (!other || other.isSell) continue;
-        const oTs = Number(other.ts || other.timestamp || 0);
-        if (!oTs) continue;
-        const diff = Math.abs(oTs - ts);
-        if (diff <= 300 && diff < bestDiff) { bestBuy = other; bestDiff = diff; }
-      }
-      if (bestBuy && bestBuy.dest) {
-        const buyArea = normalizeFlightArea(bestBuy.dest, bestBuy.dest);
-        if (buyArea && buyArea !== 'ABROAD' && buyArea !== 'UNKNOWN') return buyArea;
-      }
-    }
-    return pickLegArea(travelLegs, 7200) || normalizeFlightArea(r.dest, r.dest);
+  if (!r) return "";
+  const candidates = [
+    r.rawData && typeof r.rawData.area === "string" ? r.rawData.area : "",
+    typeof r.area === "string" ? r.area : "",
+    typeof r.rawText === "string" ? r.rawText : "",
+    typeof r.text === "string" ? r.text : "",
+    typeof r.title === "string" ? r.title : ""
+  ];
+  for (const s of candidates) {
+    const parsed = parseTornExplicitTxCountry(s);
+    if (parsed) return parsed;
   }
-
-  const ownArea = normalizeFlightArea(r && r.dest, r && r.dest);
-  if (ownArea && ownArea !== 'ABROAD' && ownArea !== 'UNKNOWN') return ownArea;
-  return pickLegArea(travelLegs, 7200) || ownArea;
+  if (typeof resolveRowWithDualLayer === "function") {
+    const dual = resolveRowWithDualLayer(r, allRows, travelLegs);
+    if (dual) return String(dual).trim().toUpperCase();
+  }
+  const dest = String(r.dest || r.destination || "").trim().toUpperCase();
+  return (dest && dest !== "ABROAD" && dest !== "UNKNOWN") ? dest : "";
 }
 window.__tornFlightDebug = { normalizeFlightArea, resolveFlightRowDest, parseTornExplicitTxCountry, buildTornFlightTimelines, resolveCountryFromFlightTimeline };
 const __origResolveFlightRowDest = resolveFlightRowDest;
@@ -2205,16 +2171,32 @@ function parseFlightDurationSec(text = "") {
 }
 
 function parseTornExplicitTxCountry(text = "") {
-  const s = String(text || "");
+  const s = String(text || "").trim();
+  if (!s) return "";
+  const norm = (raw) => {
+    const cleaned = String(raw || "").trim();
+    if (!cleaned) return "";
+    if (typeof normalizeTornPlace === "function") {
+      const p = normalizeTornPlace(cleaned);
+      if (p && p !== "TORN") return String(p).toUpperCase();
+    }
+    const up = cleaned.toUpperCase();
+    return up !== "TORN" ? up : "";
+  };
   let m = s.match(/\bbought\b.+?\bfrom\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
   if (m) {
-    const c = normalizeTornPlace(m[1]);
-    if (c && c !== "TORN") return c;
+    const c = norm(m[1]);
+    if (c) return c;
   }
   m = s.match(/\bsold\b.+?\b(?:in|from)\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
   if (m) {
-    const c = normalizeTornPlace(m[1]);
-    if (c && c !== "TORN") return c;
+    const c = norm(m[1]);
+    if (c) return c;
+  }
+  m = s.match(/^(?:from|in|to)\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+  if (m) {
+    const c = norm(m[1]);
+    if (c) return c;
   }
   return "";
 }
