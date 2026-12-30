@@ -1929,7 +1929,11 @@ function resolveFlightRowDest(r, allRows, travelLegs) {
   if (ownArea && ownArea !== 'ABROAD' && ownArea !== 'UNKNOWN') return ownArea;
   return pickLegArea(travelLegs, 7200) || ownArea;
 }
-window.__tornFlightDebug = { normalizeFlightArea, resolveFlightRowDest };
+window.__tornFlightDebug = { normalizeFlightArea, resolveFlightRowDest, parseTornExplicitTxCountry, buildTornFlightTimelines, resolveCountryFromFlightTimeline };
+const __origResolveFlightRowDest = resolveFlightRowDest;
+resolveFlightRowDest = function(r, allRows, legs) {
+  return resolveRowWithDualLayer(r, allRows, legs, __origResolveFlightRowDest);
+};
 function resolveItemName(itemId) {
     if (!itemId) return 'Unknown Item';
     const key = String(itemId);
@@ -2160,6 +2164,202 @@ function resolveItemName(itemId) {
       display: name && id ? `${name} [${id}]` : (id ? `[${id}]` : (name || ' &middot; '))
     };
   }
+
+
+const TORN_TEXT_COUNTRY_ALIASES = {
+  "torn": "TORN",
+  "torn city": "TORN",
+  "mexico": "MEXICO",
+  "cayman islands": "CAYMAN ISLANDS",
+  "canada": "CANADA",
+  "japan": "JAPAN",
+  "hawaii": "HAWAII",
+  "united kingdom": "UNITED KINGDOM",
+  "uk": "UNITED KINGDOM",
+  "argentina": "ARGENTINA",
+  "switzerland": "SWITZERLAND",
+  "china": "CHINA",
+  "uae": "UNITED ARAB EMIRATES",
+  "united arab emirates": "UNITED ARAB EMIRATES",
+  "south africa": "SOUTH AFRICA"
+};
+
+function normalizeTornPlace(raw = "") {
+  const cleaned = String(raw || "").replace(/<\/?[^>]+>/g, "").trim().toLowerCase();
+  if (!cleaned) return "";
+  return TORN_TEXT_COUNTRY_ALIASES[cleaned] || cleaned.toUpperCase();
+}
+
+function parseTornLogTimestamp(text = "") {
+  const m = String(text || "").match(/\b(\d{2}):(\d{2}):(\d{2})\s*-\s*(\d{2})\/(\d{2})\/(\d{2,4})\b/);
+  if (!m) return 0;
+  const [, hh, mm, ss, dd, mo, yy] = m;
+  const year = yy.length === 2 ? 2000 + Number(yy) : Number(yy);
+  return Math.floor(Date.UTC(year, Number(mo) - 1, Number(dd), Number(hh), Number(mm), Number(ss)) / 1000);
+}
+
+function parseFlightDurationSec(text = "") {
+  const m = String(text || "").match(/\b(?:(\d+)\s*h\s*)?(\d+)\s*m\b/i);
+  if (!m) return 0;
+  return (Number(m[1] || 0) * 3600) + (Number(m[2] || 0) * 60);
+}
+
+function parseTornExplicitTxCountry(text = "") {
+  const s = String(text || "");
+  let m = s.match(/\bbought\b.+?\bfrom\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+  if (m) {
+    const c = normalizeTornPlace(m[1]);
+    if (c && c !== "TORN") return c;
+  }
+  m = s.match(/\bsold\b.+?\b(?:in|from)\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+  if (m) {
+    const c = normalizeTornPlace(m[1]);
+    if (c && c !== "TORN") return c;
+  }
+  return "";
+}
+
+function parseTornFlightLogLine(text = "", fallbackTs = 0) {
+  const s = String(text || "");
+  const ts = Number(fallbackTs || 0) || parseTornLogTimestamp(s);
+
+  let m = s.match(/\bboarded\b.+?\bfrom\s+([A-Za-z\s]+?)\s+to\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+  if (m) {
+    const origin = normalizeTornPlace(m[1]);
+    const destination = normalizeTornPlace(m[2]);
+    const durationSec = parseFlightDurationSec(s);
+    return {
+      kind: "boarded",
+      ts,
+      durationSec,
+      expectedArrivalTs: ts && durationSec ? ts + durationSec : 0,
+      origin,
+      destination,
+      country: destination !== "TORN" ? destination : origin
+    };
+  }
+
+  m = s.match(/\b(?:arrived|landed)\s+(?:in|at)\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+  if (m) {
+    return { kind: "landed", ts, country: normalizeTornPlace(m[1]) };
+  }
+
+  const txCountry = parseTornExplicitTxCountry(s);
+  if (txCountry) {
+    return { kind: /\bsold\b/i.test(s) ? "sell" : "buy", ts, country: txCountry };
+  }
+  return null;
+}
+
+function buildTornFlightTimelines(entries = []) {
+  const events = (Array.isArray(entries) ? entries : [])
+    .map((entry) => {
+      const rawText = entry && (entry.text || entry.rawText || entry.title || entry.logText || "");
+      const entryTs = Number(entry && (entry.ts || entry.timestamp) || 0);
+      const parsed = parseTornFlightLogLine(rawText, entryTs);
+      return parsed && parsed.ts ? parsed : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.ts - b.ts);
+
+  const legs = [];
+  let openBoard = null;
+
+  for (const ev of events) {
+    if (ev.kind === "boarded") {
+      if (openBoard) {
+        legs.push({
+          origin: openBoard.origin,
+          destination: openBoard.destination,
+          boardedTs: openBoard.ts,
+          landedTs: openBoard.expectedArrivalTs || 0,
+          direction: openBoard.destination === "TORN" ? "returning" : "outbound"
+        });
+      }
+      openBoard = ev;
+    } else if (ev.kind === "landed") {
+      if (openBoard) {
+        legs.push({
+          origin: openBoard.origin,
+          destination: ev.country || openBoard.destination,
+          boardedTs: openBoard.ts,
+          landedTs: ev.ts,
+          direction: ev.country === "TORN" ? "returning" : "outbound"
+        });
+        openBoard = null;
+      } else {
+        legs.push({
+          origin: "",
+          destination: ev.country,
+          boardedTs: 0,
+          landedTs: ev.ts,
+          direction: ev.country === "TORN" ? "returning" : "outbound"
+        });
+      }
+    }
+  }
+
+  if (openBoard) {
+    legs.push({
+      origin: openBoard.origin,
+      destination: openBoard.destination,
+      boardedTs: openBoard.ts,
+      landedTs: openBoard.expectedArrivalTs || 0,
+      direction: openBoard.destination === "TORN" ? "returning" : "outbound"
+    });
+  }
+  return legs;
+}
+
+function resolveCountryFromFlightTimeline(ts, legs = [], maxSec = 7200) {
+  if (!ts || !Array.isArray(legs) || !legs.length) return "";
+  const grace = 15;
+
+  for (let i = 0; i < legs.length; i++) {
+    const leg = legs[i];
+    if (!leg.destination || leg.destination === "TORN" || !leg.landedTs) continue;
+    const nextBoardTs = legs[i + 1] && legs[i + 1].boardedTs ? legs[i + 1].boardedTs : Infinity;
+    if (ts >= leg.landedTs - grace && ts <= nextBoardTs + grace) return leg.destination;
+  }
+
+  for (const leg of legs) {
+    const endTs = leg.landedTs || (leg.boardedTs ? leg.boardedTs + 14400 : 0);
+    if (leg.boardedTs && ts >= leg.boardedTs - grace && ts <= endTs + grace) {
+      return leg.destination !== "TORN" ? leg.destination : leg.origin;
+    }
+  }
+
+  let best = "", bestDiff = Infinity;
+  for (const leg of legs) {
+    const place = leg.destination !== "TORN" ? leg.destination : leg.origin;
+    if (!place || place === "TORN") continue;
+    for (const anchor of [leg.landedTs, leg.boardedTs]) {
+      if (!anchor) continue;
+      const diff = Math.abs(ts - anchor);
+      if (diff <= maxSec && diff < bestDiff) {
+        best = place;
+        bestDiff = diff;
+      }
+    }
+  }
+  return best;
+}
+
+function resolveRowWithDualLayer(row, allRows, travelLegs, origResolver) {
+  const rawText = row && (row.text || row.rawText || row.title || row.logText || "");
+  const explicitTx = parseTornExplicitTxCountry(rawText);
+  if (explicitTx) return explicitTx;
+
+  const ts = Number(row && (row.ts || row.timestamp) || 0);
+  const sources = [];
+  if (Array.isArray(travelLegs)) sources.push(...travelLegs);
+  if (Array.isArray(allRows)) sources.push(...allRows);
+  const timelineLegs = buildTornFlightTimelines(sources);
+  const timelineCountry = resolveCountryFromFlightTimeline(ts, timelineLegs);
+  if (timelineCountry) return timelineCountry;
+
+  return origResolver(row, allRows, travelLegs);
+}
 
   function resolveLogDestination(title, rawData = {}, extraObj = null, fallbackDest = '', preferOrigin = false) {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
