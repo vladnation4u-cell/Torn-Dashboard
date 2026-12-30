@@ -2364,33 +2364,45 @@ function resolveStrictStayWindowCountry(ts, legs = []) {
 }
 
 function resolveRowWithDualLayer(row) {
-  const rawText = String((row && (row.text || row.rawText || row.title || row.logText)) || "");
-  return parseTornExplicitTxCountry(rawText) || "?";
+  if (!row) return "";
+  const candidates = [
+    row.rawData && typeof row.rawData.area === "string" ? row.rawData.area : "",
+    typeof row.area === "string" ? row.area : "",
+    typeof row.rawText === "string" ? row.rawText : "",
+    typeof row.text === "string" ? row.text : "",
+    typeof row.title === "string" ? row.title : ""
+  ];
+  for (const s of candidates) {
+    if (!s) continue;
+    if (typeof parseTornExplicitTxCountry === "function") {
+      const p = parseTornExplicitTxCountry(s);
+      if (p) return String(p).trim().toUpperCase();
+    }
+    const m = String(s).match(/\b(?:from|in|to)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
+    if (m) return m[1].trim().toUpperCase();
+  }
+  return "";
 }
 
-  function resolveLogDestination(title, rawData = {}, extraObj = null, fallbackDest = '', preferOrigin = false) {
-    const d = (rawData && typeof rawData === 'object') ? rawData : {};
-    const ext = (extraObj && typeof extraObj === 'object') ? extraObj : {};
-    const titleStr = String(title || '');
-    const titleLower = titleStr.toLowerCase();
-    const toPhrase = extractToCountryPhrase(titleStr);
-    const fromPhrase = extractFromCountryPhrase(titleStr);
-
-    if (titleLower.includes('arrived in ') || titleLower.includes('flying to ') || titleLower.includes('traveling to ') || titleLower.includes('travelling to ')) {
-      if (toPhrase) return toPhrase;
+  function resolveLogDestination(title, data, logObj) {
+  const candidates = [
+    data && typeof data.area === "string" ? data.area : "",
+    logObj && logObj.rawData && typeof logObj.rawData.area === "string" ? logObj.rawData.area : "",
+    logObj && typeof logObj.rawText === "string" ? logObj.rawText : "",
+    logObj && typeof logObj.text === "string" ? logObj.text : "",
+    typeof title === "string" ? title : ""
+  ];
+  for (const s of candidates) {
+    if (!s) continue;
+    if (typeof parseTornExplicitTxCountry === "function") {
+      const p = parseTornExplicitTxCountry(s);
+      if (p) return String(p).trim().toUpperCase();
     }
-    if (preferOrigin || titleLower.includes('abroad buy') || titleLower.includes('bought ') || titleLower.includes('left ')) {
-      if (fromPhrase) return fromPhrase;
-      const originExtracted = extractDestinationFromTextOrData(titleStr, d, true, ext);
-      if (originExtracted) return originExtracted;
-      if (!preferOrigin && toPhrase) return toPhrase;
-    }
-
-    const extracted = extractDestinationFromTextOrData(titleStr, d, preferOrigin, ext);
-    if (extracted) return extracted;
-    if (fallbackDest && fallbackDest !== 'CAYMAN ISLANDS') return fallbackDest;
-    return '';
+    const m = String(s).match(/\b(?:from|in|to)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
+    if (m) return m[1].trim().toUpperCase();
   }
+  return "";
+}
 
   function extractTradeEvent(title, rawData = {}, category = '') {
     const d = (rawData && typeof rawData === 'object') ? rawData : {};
