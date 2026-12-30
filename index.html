@@ -2354,8 +2354,68 @@ function resolveStrictStayWindowCountry(ts, legs = []) {
   return "";
 }
 
+function parseTornLogLineTs(line) {
+  const m = String(line || "").match(/(\d{2}):(\d{2}):(\d{2})\s*-\s*(\d{2})\/(\d{2})\/(\d{2})/);
+  if (!m) return 0;
+  const [, hh, mm, ss, dd, mo, yy] = m.map(Number);
+  return Math.floor(Date.UTC(2000 + yy, mo - 1, dd, hh, mm, ss) / 1000);
+}
+
+function buildProseFlightBrackets(sources) {
+  const events = [];
+  const pushText = (txt, fallbackTs = 0) => {
+    const s = String(txt || "");
+    if (!s) return;
+    for (const rawLine of s.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const ts = parseTornLogLineTs(line) || Number(fallbackTs || 0);
+      if (!ts) continue;
+      let m = line.match(/boarded\b.+?from\s+([A-Za-z\s]+?)\s+to\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+      if (m) {
+        events.push({ ts, kind: "board", from: m[1].trim().toUpperCase(), to: m[2].trim().toUpperCase() });
+        continue;
+      }
+      m = line.match(/arrived\s+in\s+([A-Za-z\s]+?)(?=\s*$|[.;|])/i);
+      if (m) {
+        events.push({ ts, kind: "arrive", place: m[1].trim().toUpperCase() });
+      }
+    }
+  };
+  for (const src of (sources || [])) {
+    if (!src) continue;
+    if (typeof src === "string") pushText(src);
+    else {
+      const ts = Number(src.ts || src.timestamp || 0);
+      pushText(src.rawText || src.text || src.title || "", ts);
+    }
+  }
+  events.sort((a, b) => a.ts - b.ts);
+  const brackets = [];
+  let activePlace = "";
+  let activeStart = 0;
+  for (const ev of events) {
+    if (ev.kind === "arrive") {
+      activePlace = ev.place && ev.place !== "TORN" ? ev.place : "";
+      activeStart = ev.ts;
+    } else if (ev.kind === "board") {
+      if (activePlace && ev.from === activePlace) {
+        brackets.push({ place: activePlace, startTs: activeStart - 15, endTs: ev.ts + 15 });
+      }
+      if (ev.to && ev.to !== "TORN") {
+        brackets.push({ place: ev.to, startTs: ev.ts, endTs: ev.ts + 6 * 3600 });
+      }
+      activePlace = "";
+      activeStart = 0;
+    }
+  }
+  return brackets;
+}
+
 function resolveRowWithDualLayer(row, allRows, travelLegs) {
   if (!row) return "";
+
+  // 1. Primary: explicit text on the row itself
   const candidates = [
     row.rawData && typeof row.rawData.area === "string" ? row.rawData.area : "",
     typeof row.area === "string" ? row.area : "",
@@ -2363,24 +2423,26 @@ function resolveRowWithDualLayer(row, allRows, travelLegs) {
     typeof row.text === "string" ? row.text : "",
     typeof row.title === "string" ? row.title : ""
   ];
-  let explicit = "";
   for (const s of candidates) {
     if (!s) continue;
     if (typeof parseTornExplicitTxCountry === "function") {
       const p = parseTornExplicitTxCountry(s);
-      if (p) { explicit = String(p).trim().toUpperCase(); break; }
+      if (p) return String(p).trim().toUpperCase();
     }
     const m = String(s).match(/\b(?:from|in)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
-    if (m) { explicit = m[1].trim().toUpperCase(); break; }
+    if (m) return m[1].trim().toUpperCase();
   }
 
-  // Safety bracket cross-check only (no numeric ID mapping)
+  // 2. Secondary: structured flight timelines + prose boarded/arrived log brackets
   const ts = Number(row.ts || row.timestamp || 0);
-  let bracketCountry = "";
+  const sources = [];
+  if (Array.isArray(travelLegs)) sources.push(...travelLegs);
+  if (Array.isArray(allRows)) sources.push(...allRows);
+  if (typeof window !== "undefined" && window.__tornFlightLogsText) {
+    sources.push(window.__tornFlightLogsText);
+  }
+
   if (ts && typeof buildTornFlightTimelines === "function") {
-    const sources = [];
-    if (Array.isArray(travelLegs)) sources.push(...travelLegs);
-    if (Array.isArray(allRows)) sources.push(...allRows);
     const legs = buildTornFlightTimelines(sources);
     for (let i = 0; i < legs.length; i++) {
       const leg = legs[i];
@@ -2388,13 +2450,26 @@ function resolveRowWithDualLayer(row, allRows, travelLegs) {
       const nextBoardTs = legs[i + 1] && legs[i + 1].boardedTs ? legs[i + 1].boardedTs : Infinity;
       if (ts >= leg.landedTs - 15 && ts <= nextBoardTs + 15) {
         const dest = String(leg.destination || "").trim().toUpperCase();
-        if (dest && !/^\d+$/.test(dest)) { bracketCountry = dest; break; }
+        if (dest && !/^\d+$/.test(dest)) return dest;
       }
     }
   }
 
-  if (explicit) return explicit;
-  return bracketCountry;
+  if (ts) {
+    const brackets = buildProseFlightBrackets(sources);
+    for (const b of brackets) {
+      if (ts >= b.startTs && ts <= b.endTs) return b.place;
+    }
+  }
+
+  // 3. Last-resort fallback: COUNTRY_ID_MAP (never UAE on unverified 10 if text/brackets exist)
+  const rawArea = row.rawData && row.rawData.area != null ? row.rawData.area : row.areaId;
+  const areaNum = (typeof rawArea === "number") ? rawArea : (/^\d+$/.test(String(rawArea || "").trim()) ? Number(String(rawArea).trim()) : NaN);
+  if (Number.isFinite(areaNum) && areaNum !== 1 && typeof COUNTRY_ID_MAP !== "undefined" && COUNTRY_ID_MAP[areaNum]) {
+    return String(COUNTRY_ID_MAP[areaNum]).trim().toUpperCase();
+  }
+
+  return "";
 }
 
   function resolveLogDestination(title, data, logObj) {
