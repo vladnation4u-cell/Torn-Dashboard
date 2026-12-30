@@ -2363,7 +2363,7 @@ function resolveStrictStayWindowCountry(ts, legs = []) {
   return "";
 }
 
-function resolveRowWithDualLayer(row) {
+function resolveRowWithDualLayer(row, allRows, travelLegs) {
   if (!row) return "";
   const candidates = [
     row.rawData && typeof row.rawData.area === "string" ? row.rawData.area : "",
@@ -2372,16 +2372,38 @@ function resolveRowWithDualLayer(row) {
     typeof row.text === "string" ? row.text : "",
     typeof row.title === "string" ? row.title : ""
   ];
+  let explicit = "";
   for (const s of candidates) {
     if (!s) continue;
     if (typeof parseTornExplicitTxCountry === "function") {
       const p = parseTornExplicitTxCountry(s);
-      if (p) return String(p).trim().toUpperCase();
+      if (p) { explicit = String(p).trim().toUpperCase(); break; }
     }
-    const m = String(s).match(/\b(?:from|in|to)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
-    if (m) return m[1].trim().toUpperCase();
+    const m = String(s).match(/\b(?:from|in)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
+    if (m) { explicit = m[1].trim().toUpperCase(); break; }
   }
-  return "";
+
+  // Safety bracket cross-check only (no numeric ID mapping)
+  const ts = Number(row.ts || row.timestamp || 0);
+  let bracketCountry = "";
+  if (ts && typeof buildTornFlightTimelines === "function") {
+    const sources = [];
+    if (Array.isArray(travelLegs)) sources.push(...travelLegs);
+    if (Array.isArray(allRows)) sources.push(...allRows);
+    const legs = buildTornFlightTimelines(sources);
+    for (let i = 0; i < legs.length; i++) {
+      const leg = legs[i];
+      if (!leg || !leg.landedTs) continue;
+      const nextBoardTs = legs[i + 1] && legs[i + 1].boardedTs ? legs[i + 1].boardedTs : Infinity;
+      if (ts >= leg.landedTs - 15 && ts <= nextBoardTs + 15) {
+        const dest = String(leg.destination || "").trim().toUpperCase();
+        if (dest && !/^\d+$/.test(dest)) { bracketCountry = dest; break; }
+      }
+    }
+  }
+
+  if (explicit) return explicit;
+  return bracketCountry;
 }
 
   function resolveLogDestination(title, data, logObj) {
@@ -2398,7 +2420,7 @@ function resolveRowWithDualLayer(row) {
       const p = parseTornExplicitTxCountry(s);
       if (p) return String(p).trim().toUpperCase();
     }
-    const m = String(s).match(/\b(?:from|in|to)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
+    const m = String(s).match(/\b(?:from|in)\s+([A-Za-z][A-Za-z\s]{1,30})$/i);
     if (m) return m[1].trim().toUpperCase();
   }
   return "";
